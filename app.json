@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "MOMENTO",
+    "slug": "momento-mobile",
+    "scheme": "momento",
+    "userInterfaceStyle": "automatic",
+    "plugins": [["expo-router", {"root": "./src/app"}]],
+    "android": {"package": "ru.momento.expo"},
+    "ios": {"bundleIdentifier": "ru.momento.expo"},
+    "web": {"bundler": "metro"}
+  }
+}

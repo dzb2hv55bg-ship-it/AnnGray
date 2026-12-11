@@ -1,3 +1,5 @@
+> Новый клиент в корне проекта запускается через Expo. [Структура и команды](docs/EXPO-APP.md). Ниже сохранена документация исходного Android-клиента.
+
 # MOMENTO Android — development build
 
 This repository is the first implementation scaffold, not a finished or installable release.

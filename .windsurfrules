@@ -1,0 +1,4 @@
+Разрабатывай новые экраны, функции и компоненты приложения исключительно на React Native + Expo + TypeScript + Expo Router + NativeWind (Tailwind CSS).
+Использование Flutter, Dart, Swift и Kotlin для разработки приложения категорически запрещено. Существующий нативный код хранится для истории и миграции.
+Используй SafeAreaView из react-native-safe-area-context, KeyboardAvoidingView для экранов с вводом и области нажатия не менее 44 pt.
+Следуй документации MOMENTO и используй общие компоненты и токены темы.

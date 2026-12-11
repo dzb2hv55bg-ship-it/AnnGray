@@ -8,3 +8,8 @@
 *.jks
 *.apk
 .env
+
+# Expo and Metro outputs
+/.expo/
+/dist/
+/node_modules/
