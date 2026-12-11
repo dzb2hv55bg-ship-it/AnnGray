@@ -33,18 +33,20 @@ jobs:
         run: npm ci --no-audit --no-fund --prefix backend
       - name: Verify project
         run: bash scripts/verify_project.sh
-      - name: Run available tests
-        run: bash scripts/run_tests.sh
-      - name: Require HTTPS API configuration before Android compilation
+      - name: Run backend and repository tests
         env:
-          MOMENTO_API_URL: ${{ vars.MOMENTO_API_URL }}
-        run: |
-          python3 scripts/check_api_url.py "$MOMENTO_API_URL"
+          RUN_ANDROID_TESTS: '0'
+        run: bash scripts/run_tests.sh
       - name: Android unit tests and lint (full log)
         shell: bash
         run: |
           set -o pipefail
           ./gradlew clean :app:testDebugUnitTest :app:lintDebug -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --warning-mode all --no-daemon 2>&1 | tee android-tests-lint.log
+      - name: Require HTTPS API configuration before Android compilation
+        env:
+          MOMENTO_API_URL: ${{ vars.MOMENTO_API_URL }}
+        run: |
+          python3 scripts/check_api_url.py "$MOMENTO_API_URL"
       - name: Compile debug APK for live authentication (full stacktrace)
         shell: bash
         env:
@@ -81,7 +83,6 @@ jobs:
           if-no-files-found: error
   instrumented:
     if: github.event_name == 'workflow_dispatch'
-    needs: debug
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
