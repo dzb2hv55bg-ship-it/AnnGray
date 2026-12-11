@@ -120,6 +120,8 @@ class RepositoryScreenshotTest {
                     compose.onAllNodes(hasTestTag("room-video-rendered")).fetchSemanticsNodes().size == 1
                 }
                 capture(output, mode, "13-day-playback")
+                compose.onNodeWithContentDescription("Включить звук").performClick()
+                compose.onNodeWithContentDescription("Выключить звук").assertIsDisplayed()
                 back(scenario)
                 compose.onNodeWithText("Моментов: 1").assertIsDisplayed()
                 back(scenario)

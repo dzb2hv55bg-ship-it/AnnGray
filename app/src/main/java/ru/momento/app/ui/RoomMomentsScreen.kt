@@ -14,6 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -178,14 +184,26 @@ fun MomentPlaylistPlayer(playlistId: String, title: String, moments: List<LocalM
             LinearProgressIndicator(progress = { (index + 1).toFloat() / ordered.size }, modifier = Modifier.fillMaxWidth())
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (error != null) TextButton(onClick = { error = null; player.prepare(); player.playWhenReady = true; playing = true }) { Text("Повторить") }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("Назад") }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                IconButton(onClick = { index-- }, enabled = index > 0) {
+                    Icon(Icons.Default.SkipPrevious, contentDescription = "Предыдущий момент")
+                }
                 Button(onClick = {
                     if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
                     playing = !playing
                 }) { Text(if (playing) "Пауза" else "Играть") }
-                OutlinedButton(onClick = { muted = !muted }) { Text(if (muted) "Звук вкл." else "Без звука") }
-                OutlinedButton(onClick = { if (index < ordered.lastIndex) index++ }, enabled = index < ordered.lastIndex) { Text("Далее") }
+                IconButton(onClick = { index++ }, enabled = index < ordered.lastIndex) {
+                    Icon(Icons.Default.SkipNext, contentDescription = "Следующий момент")
+                }
+                IconButton(onClick = { muted = !muted }) {
+                    Icon(
+                        if (muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                        contentDescription = if (muted) "Включить звук" else "Выключить звук"
+                    )
+                }
             }
         }
         TextButton(onClick = onBack) { Text("Закрыть просмотр") }
