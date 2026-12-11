@@ -399,13 +399,13 @@ fun MomentoApp() {
                 },
                 onClose = { selectedTab = if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
             )
-            Tab.PROFILE -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                item { MomentoScreenHeading("Профиль", "Личные моменты и настройки") }
-                item {
-                    VideoAvatarSection(savedMoments)
-                }
-                item { ProfileAuthSection(
+            Tab.PROFILE -> ProfileExperience(
+                moments = savedMoments,
+                roomCount = localSpaces.size,
+                publicRoomCount = localSpaces.count { it.visibility == "PUBLIC" },
+                heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
+                avatarSection = { VideoAvatarSection(savedMoments) },
+                authSection = { ProfileAuthSection(
                     accessToken = authSession?.accessToken.orEmpty(),
                     client = authClient,
                     busy = logoutBusy,
@@ -432,8 +432,8 @@ fun MomentoApp() {
                             logoutBusy = false
                         }
                     }
-                ) }
-                item { MomentoReminderPolicyCard(
+                ) },
+                reminderCard = { MomentoReminderPolicyCard(
                     enabled = remindersEnabled,
                     onToggle = { enabled ->
                         if (enabled) {
@@ -449,14 +449,12 @@ fun MomentoApp() {
                     },
                     permissionGranted = android.os.Build.VERSION.SDK_INT < 33 ||
                         androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                ) }
-                item { MomentoSectionTitle("Мои материалы") }
-                item { Button(onClick = { selectedTab = Tab.ARCHIVE }) { Text("Личный архив моментов") } }
-                item { Button(onClick = { selectedTab = Tab.CALENDAR }) { Text("Календарь жизни") } }
-                item { Button(onClick = { selectedTab = Tab.CAPSULES }) { Text("Капсулы времени") } }
-                item { MomentoPrimaryAction("Записать личный момент", onClick = { activeRoomId = null; selectedTab = Tab.RECORD }) }
-                /* Button(onClick = { activeRoomId = null; selectedTab = Tab.RECORD }) { Text("Записать личный момент") }
-                Button(onClick = { selectedTab = Tab.SPACES }) { Text("Вернуться к комнатам") } */
+                ) },
+                onOpenArchive = { selectedTab = Tab.ARCHIVE },
+                onOpenCalendar = { selectedTab = Tab.CALENDAR },
+                onOpenCapsules = { selectedTab = Tab.CAPSULES },
+                onRecord = { activeRoomId = null; selectedTab = Tab.RECORD }
+            )
             }
             }
         }
