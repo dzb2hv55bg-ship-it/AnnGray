@@ -34,7 +34,7 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
             NavigationBarItem(
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
-                icon = { Icon(icons[index], contentDescription = label) },
+                icon = { Icon(icons[index], contentDescription = null) },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(

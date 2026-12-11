@@ -7,6 +7,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -55,28 +60,55 @@ fun LifeCalendarScreen(moments: List<LocalMoment>) {
         )
         return
     }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Календарь жизни", style = MaterialTheme.typography.headlineSmall)
-        Text("Только видео, сохранённые на этом устройстве", style = MaterialTheme.typography.bodySmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LifePeriod.entries.forEach { option ->
-                FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })
+    LazyColumn(
+        state = daysScroll,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(MomentoTokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Календарь жизни", Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+        }
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LifePeriod.entries.forEach { option ->
+                    FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })
+                }
             }
         }
-        Text("Моментов: ${groups.values.sumOf { it.size }}")
+        item {
+            Text("Моментов: ${groups.values.sumOf { it.size }}", style = MaterialTheme.typography.labelLarge)
+        }
         if (groups.isEmpty()) {
-            Text("В выбранном периоде пока нет моментов")
-        } else {
-            LazyColumn(state = daysScroll, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(groups.entries.toList(), key = { it.key }) { entry ->
-                    val date = runCatching { dayFormatter.parse(entry.key) }.getOrNull()
-                    Card(onClick = { selectedDay = entry.key }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(date?.let { displayFormatter.format(it) } ?: entry.key, style = MaterialTheme.typography.titleMedium)
-                            Text("Видео: ${entry.value.size}")
-                            Text("Смотреть день", color = MaterialTheme.colorScheme.primary)
-                        }
+            item {
+                MomentoStatePanel(
+                    "В выбранном периоде пока нет моментов",
+                    "Сохранённые на устройстве видео появятся здесь по датам."
+                )
+            }
+        }
+        items(groups.entries.toList(), key = { it.key }) { (day, clips) ->
+            val date = dayFormatter.parse(day)?.let(displayFormatter::format) ?: day
+            Card(
+                onClick = { selectedDay = day },
+                modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(MomentoTokens.cardRadius)
+            ) {
+                Row(
+                    Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.padding(10.dp))
                     }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(date, style = MaterialTheme.typography.titleMedium)
+                        Text("Видео: ${clips.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Смотреть день", Modifier.widthIn(max = 86.dp),
+                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
