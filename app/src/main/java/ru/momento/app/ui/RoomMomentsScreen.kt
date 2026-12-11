@@ -120,7 +120,7 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     var error by remember(room.id) { mutableStateOf<String?>(null) }
     val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
     val lastIndex by rememberUpdatedState(ordered.lastIndex)
-    var firstFrameRendered by remember(player, index) { mutableStateOf(false) }
+    var firstFrameRendered by remember(player) { mutableStateOf(false) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -140,6 +140,7 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     }
     LaunchedEffect(ordered, index, player) {
         val moment = ordered.getOrNull(index)
+        firstFrameRendered = false
         error = null
         if (moment == null) player.clearMediaItems()
         else {

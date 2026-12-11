@@ -103,6 +103,9 @@ class RepositoryScreenshotTest {
                     compose.onAllNodes(hasTestTag("room-video-rendered")).fetchSemanticsNodes().size == 1
                 }
                 capture(output, mode, "10-playback")
+                awaitText("Играть")
+                tap("Играть")
+                compose.onNodeWithText("Пауза").assertIsDisplayed()
                 back(scenario)
                 tap("Профиль")
                 compose.onNodeWithText("Обо мне").assertIsDisplayed()
