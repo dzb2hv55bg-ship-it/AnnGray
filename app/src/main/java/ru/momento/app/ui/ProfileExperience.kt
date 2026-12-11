@@ -67,8 +67,8 @@ internal data class ProfileStats(
 
 private fun computeProfileStats(moments: List<LocalMoment>): ProfileStats {
     if (moments.isEmpty()) return ProfileStats(0, 0, 0, 0, null)
-    val epochDays = moments.map { TimeUnit.MILLISECONDS.toDays(it.capturedAtMillis) }.sorted()
-    val today = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis())
+    val epochDays = moments.map { TimeUnit.MILLISECONDS.toDays(it.capturedAtMillis).toInt() }.sorted()
+    val today = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis()).toInt()
     // Streak: consecutive days ending today or yesterday with at least one moment.
     val daySet = epochDays.toSet()
     var streak = 0
@@ -96,7 +96,7 @@ private fun MomentoProfileStatsCard(stats: ProfileStats, roomCount: Int, publicR
             Text("Моя статистика", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCell("Моментов", stats.totalMoments.toString(), Modifier.weight(1f))
-                StatCell("Стрик, дней", stats.streak.toString(), Modifier.weight(1f))
+                StatCell("Стрик, дней", stats.streakDays.toString(), Modifier.weight(1f))
                 StatCell("За неделю", stats.thisWeekMoments.toString(), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
