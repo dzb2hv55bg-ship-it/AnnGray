@@ -135,6 +135,8 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     var paused by remember(roomId) { mutableStateOf(false) }
     var muted by remember(roomId) { mutableStateOf(false) }
     var videoRetry by remember(roomId) { mutableIntStateOf(0) }
+    var videoError by remember(roomId) { mutableStateOf<String?>(null) }
+    var videoProgress by remember(roomId) { mutableIntStateOf(0) }
     val player = remember(context, roomId) { ExoPlayer.Builder(context).build() }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -159,8 +161,6 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         player.volume = if (muted) 0f else 1f
     }
 
-    var videoError by remember(roomId) { mutableStateOf<String?>(null) }
-    var videoProgress by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId, currentIndex, moments, accessToken, videoRetry) {
         player.stop(); player.clearMediaItems()
         cachedVideo = null
