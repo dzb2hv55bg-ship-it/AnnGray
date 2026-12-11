@@ -14,11 +14,12 @@ private val LightColors = lightColorScheme(
     surface = Color.White, onSurface = Color(0xFF172B4D),
     onSurfaceVariant = Color(0xFF65758B), outline = Color(0xFFDCE4EF)
 )
+/** 22. AMOLED-pure black dark theme. */
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF9FC6FF), onPrimary = Color(0xFF00325B),
     primaryContainer = Color(0xFF164A80), onPrimaryContainer = Color(0xFFD5E6FF),
-    secondary = Color(0xFFB6C8E4), background = Color(0xFF0D1422),
-    surface = Color(0xFF172237), onSurface = Color(0xFFE8EFFB),
+    secondary = Color(0xFFB6C8E4), background = Color(0xFF000000),
+    surface = Color(0xFF0E0E0E), onSurface = Color(0xFFE8EFFB),
     onSurfaceVariant = Color(0xFFB8C5D9), outline = Color(0xFF52647E)
 )
 

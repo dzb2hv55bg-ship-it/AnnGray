@@ -127,10 +127,12 @@ internal fun MomentoRoomTile(
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.VideoLibrary, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+            MomentoStoryRing(hasNew = metadata.contains("Черновик").not() && footer == null) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.VideoLibrary, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,

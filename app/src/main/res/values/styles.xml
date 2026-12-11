@@ -1,8 +1,15 @@
 <resources>
+    <!-- 26. Splash screen base: brand colors, drawn before Compose starts. -->
     <style name="Theme.Momento" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:statusBarColor">#F5F7FA</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F5F7FA</item>
+    </style>
+    <!-- 26. Splash variant with brand gradient background. -->
+    <style name="Theme.Momento.Splash" parent="Theme.Momento">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">#287FE8</item>
     </style>
 </resources>

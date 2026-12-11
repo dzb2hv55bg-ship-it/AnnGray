@@ -72,7 +72,8 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         }
         if (!loading && error == null) LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text("Мои комнаты в подписках", style = MaterialTheme.typography.titleMedium) }
-            if (followed.isEmpty()) item { MomentoStatePanel("Пока нет подписок", "Подпишись на интересные комнаты, чтобы видеть новые моменты здесь.") }
+            if (followed.isEmpty()) item { MomentoEmptyState(emoji = "🫶", title = "Пока нет подписок",
+                message = "Подпишись на интересные комнаты, чтобы видеть новые моменты здесь.") }
             items(followed, key = { "follow_${it.id}" }) { room ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -93,7 +94,8 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 }
             }
             item { Text("Новые моменты", style = MaterialTheme.typography.titleMedium) }
-            if (updates.isEmpty()) item { MomentoStatePanel("Нет новых моментов", "Когда авторы опубликуют видео, они появятся здесь.") }
+            if (updates.isEmpty()) item { MomentoEmptyState(emoji = "⏳", title = "Нет новых моментов",
+                message = "Когда авторы опубликуют видео, они появятся здесь.") }
             items(updates, key = { "update_${it.momentId}" }) { update ->
                 TextButton(onClick = { onOpenRoom(update.spaceId) }) { Text("${update.roomName} — новый момент") }
             }

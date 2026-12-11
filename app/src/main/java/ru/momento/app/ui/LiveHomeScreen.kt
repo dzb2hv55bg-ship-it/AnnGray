@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,8 +42,14 @@ fun LiveHomeScreen(
             Text("Живые истории по 2–5 секунд", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Button(onClick = onRecord, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50.dp)) {
-                Text("◉  Записать момент")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                MomentoPulsingRecordButton(isRecording = false, onClick = onRecord)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Записать момент", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("2–5 секунд — и воспоминание сохранено", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         item {
@@ -57,7 +64,13 @@ fun LiveHomeScreen(
         }
         item { Text("Мои истории", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         if (rooms.isEmpty()) item {
-            Text("Комнат пока нет. Создай первую и запиши живой момент.")
+            MomentoEmptyState(
+                emoji = "🎬",
+                title = "Комнат пока нет",
+                message = "Создай первую и запиши живой момент.",
+                actionLabel = "+ Создать комнату",
+                onAction = onCreate
+            )
         }
         items(rooms.take(5), key = { it.id }) { room ->
             Card(modifier = Modifier.fillMaxWidth().clickable { onOpen(room.id) }, shape = RoundedCornerShape(20.dp)) {

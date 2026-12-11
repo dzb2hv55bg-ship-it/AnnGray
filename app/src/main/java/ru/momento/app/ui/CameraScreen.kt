@@ -193,8 +193,10 @@ fun CameraScreen(
                 }
             }
             if (isRecording) {
-                Box(Modifier.align(Alignment.TopCenter).padding(16.dp).clip(CircleShape).background(Color.Red).padding(horizontal = 14.dp, vertical = 6.dp)) {
-                    Text("● REC  ${secondsLeft}", color = Color.White)
+                Row(Modifier.align(Alignment.TopCenter).padding(16.dp).clip(CircleShape).background(Color.Red).padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MomentoLiveDot()
+                    Text("REC  ${secondsLeft}", color = Color.White, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -202,6 +204,11 @@ fun CameraScreen(
         errorMessage?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(8.dp)) }
 
         MomentoRecordingStatus(isRecording, secondsElapsed)
+        if (isRecording) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                MomentoRecordProgressRing(progress = secondsElapsed / 5f)
+            }
+        }
         Text(if (isRecording) "Не закрывай камеру до сохранения" else "Только камера · без загрузки готовых видео",
             color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
             Button(

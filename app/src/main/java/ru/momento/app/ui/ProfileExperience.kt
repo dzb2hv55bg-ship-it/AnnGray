@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -105,12 +106,15 @@ private fun MomentoProfileStatsCard(stats: ProfileStats, roomCount: Int, publicR
                 StatCell("Рекорд стрика", stats.bestStreakDays.toString(), Modifier.weight(1f))
             }
             if (stats.streakDays > 0) {
-                Text(
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MomentoStreakBadge(days = stats.streakDays)
+                    Text(
                     if (stats.streakDays == 1) "Ты на стрике: 1 день. Не прерывай!"
                     else "Ты на стрике: ${stats.streakDays} дней подряд. Так держать!",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
-                )
+                    )
+                }
             } else {
                 Text("Запиши момент сегодня, чтобы начать стрик.",
                     style = MaterialTheme.typography.bodyMedium,
