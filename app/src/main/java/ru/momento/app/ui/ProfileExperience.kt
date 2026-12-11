@@ -23,6 +23,7 @@ internal fun ProfileExperience(
     moments: List<LocalMoment>,
     roomCount: Int,
     publicRoomCount: Int,
+    accountId: String,
     heading: @Composable () -> Unit,
     avatarSection: @Composable () -> Unit,
     authSection: @Composable () -> Unit,
@@ -39,8 +40,10 @@ internal fun ProfileExperience(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { heading() }
+        item { MomentoProfileIdentityCard(accountId) }
         item { avatarSection() }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
+        item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
         item { authSection() }
         item { reminderCard() }
         item { MomentoSectionTitle("Мои материалы") }
@@ -180,6 +183,94 @@ private fun MomentoProfileExportCard(moments: List<LocalMoment>, stats: ProfileS
                 context.startActivity(Intent.createChooser(intent, "Отправить сводку архива"))
             }, enabled = moments.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                 Text("Отправить сводку архива")
+            }
+        }
+    }
+}
+
+/** Local profile identity: display name and bio, stored in app-private preferences. */
+internal object ProfileIdentity {
+    private const val PREFS = "momento_profile_identity"
+    fun read(context: android.content.Context): Pair<String, String> {
+        val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        return p.getString("displayName", "").orEmpty() to p.getString("bio", "").orEmpty()
+    }
+    fun write(context: android.content.Context, name: String, bio: String) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString("displayName", name.trim().take(60)).putString("bio", bio.trim().take(160)).apply()
+    }
+}
+
+@Composable
+internal fun MomentoProfileIdentityCard(accountId: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).first) }
+    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).second) }
+    var editing by remember { mutableStateOf(false) }
+    Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Обо мне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (!editing) {
+                Text(if (name.isBlank()) "Без имени" else name,
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (bio.isNotBlank()) Text(bio, style = MaterialTheme.typography.bodyMedium)
+                else Text("Добавь пару слов о себе — это видишь только ты.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { editing = true }) { Text(if (name.isBlank()) "Заполнить профиль" else "Редактировать") }
+            } else {
+                OutlinedTextField(value = name, onValueChange = { name = it.take(60) },
+                    label = { Text("Имя") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = bio, onValueChange = { bio = it.take(160) },
+                    label = { Text("О себе") }, modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text("${bio.length} / 160") })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { ProfileIdentity.write(context, name, bio); editing = false }) { Text("Сохранить") }
+                    TextButton(onClick = {
+                        name = ProfileIdentity.read(context).first; bio = ProfileIdentity.read(context).second; editing = false
+                    }) { Text("Отмена") }
+                }
+            }
+        }
+    }
+}
+
+internal data class ProfileAchievement(val emoji: String, val title: String, val description: String, val unlocked: Boolean)
+
+private fun computeAchievements(stats: ProfileStats, roomCount: Int, publicRoomCount: Int): List<ProfileAchievement> = listOf(
+    ProfileAchievement("🎬", "Первый момент", "Записать первый момент", stats.totalMoments >= 1),
+    ProfileAchievement("🔥", "Стрик 3 дня", "Моменты три дня подряд", stats.bestStreakDays >= 3),
+    ProfileAchievement("⚡", "Стрик 7 дней", "Моменты целую неделю подряд", stats.bestStreakDays >= 7),
+    ProfileAchievement("💎", "Стрик 30 дней", "Месяц без пропусков", stats.bestStreakDays >= 30),
+    ProfileAchievement("📼", "10 моментов", "Десять моментов в архиве", stats.totalMoments >= 10),
+    ProfileAchievement("🏛", "50 моментов", "Полсотни моментов", stats.totalMoments >= 50),
+    ProfileAchievement("🏠", "Своя комната", "Создать первую комнату", roomCount >= 1),
+    ProfileAchievement("🌍", "Публичная комната", "Опубликовать комнату для всех", publicRoomCount >= 1)
+)
+
+@Composable
+private fun MomentoProfileAchievementsCard(stats: ProfileStats, roomCount: Int, publicRoomCount: Int) {
+    val achievements = remember(stats, roomCount, publicRoomCount) { computeAchievements(stats, roomCount, publicRoomCount) }
+    val unlocked = achievements.count { it.unlocked }
+    Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Достижения", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Открыто $unlocked из ${achievements.size}",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            achievements.forEach { a ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (a.unlocked) a.emoji else "🔒", style = MaterialTheme.typography.headlineSmall)
+                    Column(Modifier.weight(1f)) {
+                        Text(a.title, style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (a.unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (a.unlocked) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(a.description, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
