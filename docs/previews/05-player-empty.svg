@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="393" height="852" viewBox="0 0 393 852">
+<rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(242, 242, 242)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(248, 245, 239)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="0" y="14.64" fill="rgb(23, 100, 192)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="700">MOMENTO</text>
+<text x="0" y="51.39" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Моменты дня</text>
+<rect x="0" y="60" width="393" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="16" y="88.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">К дневнику</text>
+<text x="0" y="120.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Нет доступных моментов</text>
+</svg>

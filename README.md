@@ -1,5 +1,27 @@
 > Новый клиент в корне проекта запускается через Expo. [Структура и команды](docs/EXPO-APP.md). Ниже сохранена документация исходного Android-клиента.
 
+## MOMENTO — галерея Expo
+
+SVG 393×852 получены из веб-рендера Expo. Камера и плеер показаны в веб-состояниях без живого видео.
+
+![Дизайн-система и иконки](docs/previews/00-design-system-and-icons.svg)
+
+### Светлая тема
+
+![Дневник](docs/previews/01-diary.svg)
+![Камера](docs/previews/02-camera.svg)
+![Комнаты](docs/previews/03-rooms.svg)
+![Профиль](docs/previews/04-profile.svg)
+![Моменты дня](docs/previews/05-player-empty.svg)
+
+### Тёмная тема
+
+![Дневник](docs/previews/01-diary-dark.svg)
+![Камера](docs/previews/02-camera-dark.svg)
+![Комнаты](docs/previews/03-rooms-dark.svg)
+![Профиль](docs/previews/04-profile-dark.svg)
+![Моменты дня](docs/previews/05-player-empty-dark.svg)
+
 # MOMENTO Android — development build
 
 This repository is the first implementation scaffold, not a finished or installable release.

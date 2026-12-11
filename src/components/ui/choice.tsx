@@ -12,7 +12,7 @@ export function Choice({ label, selected, onPress }: {
       onPress={onPress}
       className={selected
         ? 'min-h-12 justify-center rounded-full bg-brand px-4 dark:bg-night-brand'
-        : 'min-h-12 justify-center rounded-full bg-white px-4 dark:bg-night-surface'}
+        : 'min-h-12 justify-center rounded-full bg-paper px-4 dark:bg-night-surface'}
     >
       <Text className={selected ? 'font-semibold text-white dark:text-ink' : 'font-semibold text-ink dark:text-night-ink'}>
         {label}
