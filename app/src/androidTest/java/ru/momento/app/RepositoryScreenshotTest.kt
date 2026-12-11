@@ -2,9 +2,11 @@ package ru.momento.app
 
 import android.Manifest
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onFirst
@@ -71,7 +73,8 @@ class RepositoryScreenshotTest {
                 compose.onNodeWithText("Создать комнату").assertIsDisplayed()
                 capture(output, mode, "05-room-creation")
                 scrollTo("Название комнаты")
-                compose.onNodeWithText("Название комнаты").performTextInput("Прогулка")
+                compose.onNode(hasText("Название комнаты") and hasSetTextAction())
+                    .performTextInput("Прогулка")
                 scrollTo("Сохранить черновик")
                 tap("Сохранить черновик")
                 awaitText("Мои комнаты")
@@ -133,7 +136,11 @@ class RepositoryScreenshotTest {
 
     private fun capture(output: File, mode: String, name: String) {
         compose.waitForIdle()
-        val screenshot = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        // Compose semantics can be updated before SurfaceFlinger presents the new frame.
+        SystemClock.sleep(200)
+        val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
             File(output, "$mode-$name.png").outputStream().use {
                 check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))

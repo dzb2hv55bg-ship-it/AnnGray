@@ -126,7 +126,9 @@ private fun ColumnScope.PublicRooms(
             if (BuildConfig.MOMENTO_API_CONFIGURED)
                 "Не удалось связаться с сервером. Проверь интернет и попробуй ещё раз."
             else "Сервер MOMENTO пока не подключён к этой сборке. Гостевой интерфейс доступен офлайн.",
-            "Повторить", onRetry, isError = BuildConfig.MOMENTO_API_CONFIGURED
+            actionLabel = if (BuildConfig.MOMENTO_API_CONFIGURED) "Повторить" else null,
+            onAction = if (BuildConfig.MOMENTO_API_CONFIGURED) onRetry else null,
+            isError = BuildConfig.MOMENTO_API_CONFIGURED
         )
     } else if (!loading && rooms.isEmpty()) {
         MomentoStatePanel(

@@ -283,7 +283,13 @@ fun MomentoApp() {
         },
         bottomBar = {
             val mainTabs = listOf(Tab.RECORD, Tab.SPACES, Tab.SUBSCRIPTIONS, Tab.PROFILE)
-            MomentoNavigationBar(mainTabs.indexOf(selectedTab).coerceAtLeast(0)) { index ->
+            val primaryTab = when (selectedTab) {
+                Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.ROOM_DETAIL, Tab.ROOM_PLAYER -> Tab.SPACES
+                Tab.ARCHIVE, Tab.CALENDAR, Tab.CAPSULES -> Tab.PROFILE
+                else -> selectedTab
+            }
+            MomentoNavigationBar(mainTabs.indexOf(primaryTab)) { index ->
+                archiveError = null
                 selectedTab = mainTabs[index]
             }
         }
