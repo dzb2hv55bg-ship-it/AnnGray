@@ -531,8 +531,21 @@ const server = http.createServer(async (req, res) => {
       const path=join(storageDir,key);
       let info;
       try {info=await stat(path);} catch {return send(res,404,{error:'VIDEO_UNAVAILABLE'});}
-      res.writeHead(200,{'content-type':'video/mp4','content-length':info.size,
-        'cache-control':'private, no-store','x-content-type-options':'nosniff'});
+      // HTTP Range support: enables Media3 progressive streaming without full-file download.
+      const rangeHeader=req.headers.range;
+      const baseHeaders={'content-type':'video/mp4','cache-control':'private, no-store','x-content-type-options':'nosniff','accept-ranges':'bytes'};
+      if(rangeHeader){
+        const rangeMatch=/^bytes=([0-9]+)-([0-9]*)$/.exec(rangeHeader.trim());
+        if(!rangeMatch){res.writeHead(416,{'content-range':`bytes */${info.size}`});return res.end();}
+        let start=Number(rangeMatch[1]);
+        let end=rangeMatch[2]?Number(rangeMatch[2]):info.size-1;
+        if(start>=info.size||start>end){res.writeHead(416,{'content-range':`bytes */${info.size}`});return res.end();}
+        end=Math.min(end,info.size-1);
+        res.writeHead(206,{...baseHeaders,'content-length':end-start+1,'content-range':`bytes ${start}-${end}/${info.size}`});
+        createReadStream(path,{start,end}).on('error',()=>res.destroy()).pipe(res);
+        return;
+      }
+      res.writeHead(200,{...baseHeaders,'content-length':info.size});
       createReadStream(path).on('error',()=>res.destroy()).pipe(res);
       return;
     }
