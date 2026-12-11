@@ -131,6 +131,7 @@ fun CreateRoomScreen(onSave: (String, String, String, String) -> Unit, onCancel:
     var topic by rememberSaveable { mutableStateOf("День") }
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { MomentoScreenHeading("Создать комнату", "Выбери, с кем будешь делиться живыми моментами") }
+        item { OutlinedTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text("Название комнаты") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), singleLine = true) }
         item { MomentoSectionTitle("Видимость") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -149,7 +150,6 @@ fun CreateRoomScreen(onSave: (String, String, String, String) -> Unit, onCancel:
                 }
             }
         }
-        item { OutlinedTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text("Название комнаты") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), singleLine = true) }
         item { OutlinedTextField(value = description, onValueChange = { description = it.take(500) }, label = { Text("Описание (необязательно)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), minLines = 3) }
         item { MomentoStatePanel("Сначала черновик", when (visibility) { "PRIVATE" -> "Личная комната видна только тебе. Публикация не выполняется автоматически."; "LINK" -> "Совместная комната требует приглашения и серверной проверки доступа."; else -> "Открытая комната станет доступна другим только после отдельной публикации на сервере." }) }
         item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic) }, enabled = name.trim().isNotEmpty()) }

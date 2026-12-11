@@ -12,7 +12,6 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -71,9 +70,9 @@ class RepositoryScreenshotTest {
                 tap("+ Создать")
                 compose.onNodeWithText("Создать комнату").assertIsDisplayed()
                 capture(output, mode, "05-room-creation")
-                compose.onNodeWithText("Название комнаты").performScrollTo().performTextInput("Прогулка")
-                compose.onAllNodes(hasScrollAction()).onFirst()
-                    .performScrollToNode(hasText("Сохранить черновик"))
+                scrollTo("Название комнаты")
+                compose.onNodeWithText("Название комнаты").performTextInput("Прогулка")
+                scrollTo("Сохранить черновик")
                 tap("Сохранить черновик")
                 awaitText("Мои комнаты")
                 capture(output, mode, "06-rooms")
@@ -90,16 +89,18 @@ class RepositoryScreenshotTest {
                 compose.onNodeWithContentDescription("Записать момент").performClick()
                 awaitText("Отменить запись")
                 capture(output, mode, "09-recording")
-                awaitText("Смотреть", timeout = 20_000)
-                tap("Смотреть")
+                val play = hasText("Смотреть") and hasClickAction() and isEnabled()
+                compose.waitUntil(20_000) {
+                    compose.onAllNodes(play).fetchSemanticsNodes().size == 1
+                }
+                compose.onNode(play).performClick()
                 awaitText("Момент 1 из 1")
                 capture(output, mode, "10-playback")
                 back(scenario)
                 tap("Профиль")
                 compose.onNodeWithText("Обо мне").assertIsDisplayed()
                 capture(output, mode, "11-profile")
-                compose.onAllNodes(hasScrollAction()).onFirst()
-                    .performScrollToNode(hasText("Календарь жизни"))
+                scrollTo("Календарь жизни")
                 tap("Календарь жизни")
                 compose.onNodeWithText("Моментов: 1").assertIsDisplayed()
                 capture(output, mode, "12-calendar")
@@ -112,6 +113,10 @@ class RepositoryScreenshotTest {
     }
 
     private fun tap(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
+
+    private fun scrollTo(text: String) {
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text))
+    }
 
     private fun awaitText(text: String, timeout: Long = 10_000) {
         compose.waitUntil(timeout) {
