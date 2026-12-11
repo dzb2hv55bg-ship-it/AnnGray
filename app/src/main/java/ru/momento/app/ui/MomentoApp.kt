@@ -372,8 +372,8 @@ fun MomentoApp() {
             }
             Tab.ROOM_PLAYER -> {
                 val room = localSpaces.firstOrNull { it.id == activeRoomId }
-                if (room == null) Text("Комната не найдена") else RoomVlogPlayer(
-                    room, activeRoomLinks.mapNotNull { link -> savedMoments.firstOrNull { it.id == link.momentId } },
+                if (room == null) Text("Комната не найдена") else MomentPlaylistPlayer(
+                    room.id, room.name, activeRoomLinks.mapNotNull { link -> savedMoments.firstOrNull { it.id == link.momentId } },
                     onBack = { selectedTab = Tab.ROOM_DETAIL }
                 )
             }

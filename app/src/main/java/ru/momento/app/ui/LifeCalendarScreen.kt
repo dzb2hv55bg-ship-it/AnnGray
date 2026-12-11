@@ -1,6 +1,9 @@
 package ru.momento.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -16,10 +19,12 @@ import java.util.Locale
 /** Local-only calendar. Server-side history is not silently mixed into this view. */
 private enum class LifePeriod(val title: String) { WEEK("Неделя"), MONTH("Месяц"), ALL("Всё время") }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LifeCalendarScreen(moments: List<LocalMoment>) {
-    var period by remember { mutableStateOf(LifePeriod.MONTH) }
-    val today = remember { Calendar.getInstance() }
+    var period by rememberSaveable { mutableStateOf(LifePeriod.MONTH) }
+    var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
+    val daysScroll = rememberLazyListState()
     val start = remember(period) {
         Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
@@ -38,10 +43,22 @@ fun LifeCalendarScreen(moments: List<LocalMoment>) {
             .groupBy { dayFormatter.format(Date(it.capturedAtMillis)) }
             .toSortedMap(reverseOrder())
     }
+    val openDay = selectedDay
+    if (openDay != null) {
+        val clips = groups[openDay].orEmpty()
+        BackHandler { selectedDay = null }
+        MomentPlaylistPlayer(
+            playlistId = openDay,
+            title = dayFormatter.parse(openDay)?.let(displayFormatter::format) ?: openDay,
+            moments = clips,
+            onBack = { selectedDay = null }
+        )
+        return
+    }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Календарь жизни", style = MaterialTheme.typography.headlineSmall)
         Text("Только видео, сохранённые на этом устройстве", style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LifePeriod.entries.forEach { option ->
                 FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })
             }
@@ -50,13 +67,14 @@ fun LifeCalendarScreen(moments: List<LocalMoment>) {
         if (groups.isEmpty()) {
             Text("В выбранном периоде пока нет моментов")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(state = daysScroll, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(groups.entries.toList(), key = { it.key }) { entry ->
                     val date = runCatching { dayFormatter.parse(entry.key) }.getOrNull()
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(onClick = { selectedDay = entry.key }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(date?.let { displayFormatter.format(it) } ?: entry.key, style = MaterialTheme.typography.titleMedium)
                             Text("Видео: ${entry.value.size}")
+                            Text("Смотреть день", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

@@ -114,6 +114,14 @@ class RepositoryScreenshotTest {
                 tap("Календарь жизни")
                 compose.onNodeWithText("Моментов: 1").assertIsDisplayed()
                 capture(output, mode, "12-calendar")
+                tap("Смотреть день")
+                awaitText("Момент 1 из 1")
+                compose.waitUntil(15_000) {
+                    compose.onAllNodes(hasTestTag("room-video-rendered")).fetchSemanticsNodes().size == 1
+                }
+                capture(output, mode, "13-day-playback")
+                back(scenario)
+                compose.onNodeWithText("Моментов: 1").assertIsDisplayed()
                 back(scenario)
                 compose.onNodeWithText("Личные моменты и настройки").assertIsDisplayed()
             }

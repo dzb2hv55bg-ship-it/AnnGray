@@ -111,14 +111,14 @@ private fun nextSeries(series: String): String {
 /** One player per room; clips are chronological, never auto-played simultaneously. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> Unit) {
+fun MomentPlaylistPlayer(playlistId: String, title: String, moments: List<LocalMoment>, onBack: () -> Unit) {
     val context = LocalContext.current
     val ordered = remember(moments) { moments.sortedWith(compareBy<LocalMoment> { it.capturedAtMillis }.thenBy { it.id }) }
-    var index by remember(room.id) { mutableIntStateOf(0) }
-    var playing by remember(room.id) { mutableStateOf(true) }
-    var muted by remember(room.id) { mutableStateOf(true) }
-    var error by remember(room.id) { mutableStateOf<String?>(null) }
-    val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
+    var index by remember(playlistId) { mutableIntStateOf(0) }
+    var playing by remember(playlistId) { mutableStateOf(true) }
+    var muted by remember(playlistId) { mutableStateOf(true) }
+    var error by remember(playlistId) { mutableStateOf<String?>(null) }
+    val player = remember(context, playlistId) { ExoPlayer.Builder(context).build() }
     val lastIndex by rememberUpdatedState(ordered.lastIndex)
     var firstFrameRendered by remember(player) { mutableStateOf(false) }
     DisposableEffect(player) {
@@ -158,9 +158,9 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
         player.volume = if (muted) 0f else 1f
     }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(room.name, style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         Text("Момент ${if (ordered.isEmpty()) 0 else index + 1} из ${ordered.size}")
-        if (ordered.isEmpty()) Text("В комнате пока нет доступных видео") else {
+        if (ordered.isEmpty()) Text("Нет доступных видео") else {
             AndroidView(
                 factory = { PlayerView(it).apply { useController = false; this.player = player } },
                 update = { it.player = player },
