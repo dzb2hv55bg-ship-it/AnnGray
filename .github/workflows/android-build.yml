@@ -98,6 +98,15 @@ jobs:
           packages: 'platform-tools'
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
       - run: bash scripts/restore_gradle_wrapper.sh
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          if [ ! -c /dev/kvm ]; then
+            echo "::error::This runner does not provide /dev/kvm for the x86_64 Android emulator."
+            exit 1
+          fi
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          emulator -accel-check
       - name: Run instrumented tests on emulator
         env:
           ORG_GRADLE_PROJECT_momentoAllowOfflinePreview: 'true'
@@ -107,6 +116,7 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          disable-linux-hw-accel: false
           script: ./gradlew :app:connectedDebugAndroidTest --stacktrace --no-daemon
   release:
     if: github.event_name == 'workflow_dispatch'
