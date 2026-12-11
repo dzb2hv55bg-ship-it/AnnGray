@@ -10,7 +10,7 @@ db = (root/'app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt').read_t
 scheduler = (root/'app/src/main/java/ru/momento/app/data/RoomAlarmScheduler.kt').read_text()
 assert 'showPicker' not in room and 'onAdd:' not in room
 assert 'onMove:' not in room and 'fun moveMoment(' not in db
-assert 'onSaved(output, duration)' in camera
+assert 'onSaved(output, duration, destinationRoomId)' in camera
 assert 'duration in 2_000L..5_000L' in camera
 assert 'latestRecording.value?.stop()' in camera
 assert 'onReminder' in room and 'RoomAlarmScheduler.configure' in app

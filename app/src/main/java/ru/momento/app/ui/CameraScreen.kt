@@ -286,8 +286,9 @@ fun CameraScreen(
                                             val retriever = MediaMetadataRetriever()
                                             try {
                                                 retriever.setDataSource(output.absolutePath)
-                                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                                                    ?.toLongOrNull()?.takeIf { it in 2_000L..5_000L }
+                                                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                                    ?.toLongOrNull() ?: 0L
+                                                duration.takeIf { duration in 2_000L..5_000L }
                                             } catch (_: Exception) {
                                                 null
                                             } finally {
