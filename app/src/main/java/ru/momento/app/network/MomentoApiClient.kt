@@ -367,7 +367,7 @@ class MomentoApiClient(
         }
     }
 
-    private fun requestWithRetry(
+    private suspend fun requestWithRetry(
         method: String,
         path: String,
         accessToken: String,
@@ -384,7 +384,7 @@ class MomentoApiClient(
             } catch (e: java.io.IOException) {
                 lastError = e
             }
-            if (attempt < 2) Thread.sleep(1000L * (attempt + 1) * (attempt + 1))
+            if (attempt < 2) delay(1000L * (attempt + 1) * (attempt + 1))
         }
         throw lastError ?: java.io.IOException("Сеть недоступна")
     }
