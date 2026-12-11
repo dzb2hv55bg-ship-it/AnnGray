@@ -160,10 +160,12 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     }
 
     var videoError by remember(roomId) { mutableStateOf<String?>(null) }
+    var videoProgress by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId, currentIndex, moments, accessToken, videoRetry) {
         player.stop(); player.clearMediaItems()
         cachedVideo = null
         videoError = null
+        videoProgress = 0
         val selected = moments.getOrNull(currentIndex) ?: return@LaunchedEffect
         // Never share cached private video across accounts. The token itself is not logged or stored.
         val identity = if (accessToken.isBlank()) "guest" else MessageDigest.getInstance("SHA-256")
@@ -173,7 +175,8 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
             // Always reauthorize server videos, including previously cached private videos.
             // Offline playback of private server content is deliberately disabled.
             file.delete()
-            cachedVideo = api.downloadMomentVideo(accessToken, selected.id, file)
+            videoProgress = 0
+            cachedVideo = api.downloadMomentVideo(accessToken, selected.id, file) { percent -> videoProgress = percent }
             player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
             player.prepare()
             player.playWhenReady = !paused
@@ -216,7 +219,18 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
                                 drag = 0f
                             })
                         })
-                } else if (videoError == null) CircularProgressIndicator()
+                } else if (videoError == null) {
+                    if (videoProgress > 0) {
+                        Column {
+                            LinearProgressIndicator(
+                                progress = { videoProgress / 100f },
+                                modifier = Modifier.fillMaxWidth())
+                            Text("Загрузка видео… $videoProgress%",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else CircularProgressIndicator()
+                }
                 if (videoError != null) TextButton(onClick = { videoRetry++ }) { Text("Повторить загрузку") }
                 Row {
                     TextButton(onClick = { paused = !paused }) { Text(if (paused) "Играть" else "Пауза") }
