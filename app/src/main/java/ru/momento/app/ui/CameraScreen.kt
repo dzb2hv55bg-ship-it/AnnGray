@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -193,7 +194,9 @@ fun CameraScreen(
                                         val capture = VideoCapture.withOutput(recorder)
                                         provider.unbindAll()
                                         val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
-                                        camera.cameraControl.setZoomRatio(cameraState.value.zoomRatio)
+                                        camera.cameraInfo.zoomState.value?.let { zoom ->
+                                            camera.cameraControl.setZoomRatio(cameraState.floatValue.coerceIn(zoom.minZoomRatio, zoom.maxZoomRatio))
+                                        }
                                         videoCapture = capture
                                         cameraProvider = provider
                                         activeCamera = camera

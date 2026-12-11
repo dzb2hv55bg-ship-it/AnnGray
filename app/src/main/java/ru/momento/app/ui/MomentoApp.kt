@@ -1,5 +1,6 @@
 package ru.momento.app.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ private enum class Tab(val label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MomentoApp() {
-    val launchActivity = LocalContext.current as? android.app.Activity
+    val launchActivity = LocalActivity.current
     val initialRoom = launchActivity?.intent?.getStringExtra("record_room_id")
     var selectedTab by rememberSaveable { mutableStateOf(if (initialRoom != null) Tab.RECORD else Tab.SPACES) }
     var archiveError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -362,7 +363,7 @@ fun MomentoApp() {
                 }
             }
             Tab.CALENDAR -> LifeCalendarScreen(savedMoments)
-            Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), remember { ru.momento.app.network.MomentoApiClient() })
+            Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), remember { ru.momento.app.network.MomentoApiClient() }, accountId, savedMoments.toList())
             Tab.RECORD -> CameraScreen(
                 verifiedOwnerId = accountId,
                 roomNames = localSpaces.map { it.id to it.name },

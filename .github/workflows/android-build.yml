@@ -19,26 +19,18 @@ jobs:
         with:
           node-version: '22'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install Android SDK (cmdline-tools)
-        run: |
-          set -euo pipefail
-          export ANDROID_HOME="$HOME/android-sdk"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -sSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/clt.zip
-          python3 -c "import zipfile; zipfile.ZipFile('/tmp/clt.zip').extractall('$ANDROID_HOME/cmdline-tools')"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          chmod +x "$ANDROID_HOME/cmdline-tools/latest/bin/"*
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools'
+      - name: Install Android platform and build tools
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
       - name: Restore and verify official Wrapper JAR
         run: bash scripts/restore_gradle_wrapper.sh
       - name: Verify Wrapper distribution
         run: ./gradlew --version
       - name: Install backend dependencies
-        run: npm install --no-audit --no-fund --prefix backend
+        run: npm ci --no-audit --no-fund --prefix backend
       - name: Verify project
         run: bash scripts/verify_project.sh
       - name: Run available tests
@@ -100,9 +92,15 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools'
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
       - run: bash scripts/restore_gradle_wrapper.sh
       - name: Run instrumented tests on emulator
+        env:
+          ORG_GRADLE_PROJECT_momentoAllowOfflinePreview: 'true'
+          ORG_GRADLE_PROJECT_momentoRequireLiveAuth: 'false'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -140,10 +138,15 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
       - uses: android-actions/setup-android@v3
         if: steps.signing.outputs.enabled == 'true'
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools'
       - name: Build signed release
         if: steps.signing.outputs.enabled == 'true'
+        env:
+          ORG_GRADLE_PROJECT_momentoApiBaseUrl: ${{ vars.MOMENTO_API_URL }}
         run: |
-          sdkmanager 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools'
+          sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
           bash scripts/restore_gradle_wrapper.sh
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/momento-release.jks"
           export MOMENTO_KEYSTORE="$RUNNER_TEMP/momento-release.jks"

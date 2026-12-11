@@ -7,7 +7,5 @@
                 android:angle="315"/>
         </shape>
     </item>
-    <item android:gravity="center">
-        <bitmap android:src="@mipmap/ic_launcher" android:gravity="center"/>
-    </item>
+    <item android:drawable="@mipmap/ic_launcher" android:gravity="center" />
 </layer-list>

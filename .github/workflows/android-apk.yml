@@ -21,8 +21,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools'
+
+      - name: Install Android platform and build tools
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+
+      - name: Restore and verify Gradle Wrapper
+        run: bash scripts/restore_gradle_wrapper.sh
 
       - name: Build debug APK (offline UI preview)
         run: ./gradlew assembleDebug -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace

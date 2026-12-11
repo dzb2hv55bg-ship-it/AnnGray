@@ -38,7 +38,8 @@ internal fun ProfileExperience(
     onOpenCapsules: () -> Unit,
     onRecord: () -> Unit
 ) {
-    val stats = remember(moments) { computeProfileStats(moments) }
+    val snapshot = moments.toList()
+    val stats = remember(snapshot) { computeProfileStats(snapshot) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(MomentoTokens.screenPadding),
@@ -48,6 +49,7 @@ internal fun ProfileExperience(
         item { MomentoProfileIdentityCard(accountId) }
         item { avatarSection() }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
+        item { MomentoYearInMoments(moments = snapshot) }
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
         item { authSection() }
         item { reminderCard() }
@@ -128,7 +130,6 @@ private fun MomentoProfileStatsCard(stats: ProfileStats, roomCount: Int, publicR
         }
     }
 
-    MomentoYearInMoments(moments = moments)
 }
 
 @Composable
@@ -202,12 +203,12 @@ private fun MomentoProfileExportCard(moments: List<LocalMoment>, stats: ProfileS
 /** Local profile identity: display name and bio, stored in app-private preferences. */
 internal object ProfileIdentity {
     private const val PREFS = "momento_profile_identity"
-    fun read(context: android.content.Context): Pair<String, String> {
-        val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    fun read(context: android.content.Context, accountId: String): Pair<String, String> {
+        val p = context.getSharedPreferences("${PREFS}_${accountId}", android.content.Context.MODE_PRIVATE)
         return p.getString("displayName", "").orEmpty() to p.getString("bio", "").orEmpty()
     }
-    fun write(context: android.content.Context, name: String, bio: String) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    fun write(context: android.content.Context, accountId: String, name: String, bio: String) {
+        context.getSharedPreferences("${PREFS}_${accountId}", android.content.Context.MODE_PRIVATE)
             .edit().putString("displayName", name.trim().take(60)).putString("bio", bio.trim().take(160)).apply()
     }
 }
@@ -215,9 +216,9 @@ internal object ProfileIdentity {
 @Composable
 internal fun MomentoProfileIdentityCard(accountId: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).first) }
-    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).second) }
-    var editing by remember { mutableStateOf(false) }
+    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).first) }
+    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).second) }
+    var editing by remember(accountId) { mutableStateOf(false) }
     Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,9 +238,9 @@ internal fun MomentoProfileIdentityCard(accountId: String) {
                     label = { Text("О себе") }, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${bio.length} / 160") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { ProfileIdentity.write(context, name, bio); editing = false }) { Text("Сохранить") }
+                    Button(onClick = { ProfileIdentity.write(context, accountId, name, bio); editing = false }) { Text("Сохранить") }
                     TextButton(onClick = {
-                        name = ProfileIdentity.read(context).first; bio = ProfileIdentity.read(context).second; editing = false
+                        name = ProfileIdentity.read(context, accountId).first; bio = ProfileIdentity.read(context, accountId).second; editing = false
                     }) { Text("Отмена") }
                 }
             }

@@ -8,6 +8,7 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <application android:name=".MomentoApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="MOMENTO"
         android:supportsRtl="true"
         android:theme="@style/Theme.Momento">

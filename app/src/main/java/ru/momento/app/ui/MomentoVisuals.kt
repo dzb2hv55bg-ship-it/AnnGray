@@ -29,26 +29,6 @@ internal object MomentoPalette {
     val flame = Color(0xFFFF7043)
 }
 
-/** 1. Breathing (pulsing) record button like Snapchat. */
-@Composable
-internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "pulse")
-    val scale by infinite.animateFloat(
-        initialValue = 1f, targetValue = if (isRecording) 1.15f else 1.08f,
-        animationSpec = infiniteRepeatable(tween(900, easing = EaseInOutSine), RepeatMode.Reverse),
-        label = "pulseScale"
-    )
-    Box(modifier.size(74.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().scale(scale).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)))
-        FilledIconButton(onClick = onClick, modifier = Modifier.size(62.dp), shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-            Text(if (isRecording) "■" else "●", color = Color.White,
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
 /** 2. Progress ring around the record button showing the 5s limit. */
 @Composable
 internal fun MomentoRecordProgressRing(progress: Float, modifier: Modifier = Modifier) {
@@ -117,8 +97,10 @@ internal fun MomentoStreakBadge(days: Int, modifier: Modifier = Modifier) {
 @Composable
 internal fun MomentoConfettiBurst(visible: Boolean, modifier: Modifier = Modifier) {
     if (!visible) return
-    val infinite = rememberInfiniteTransition(label = "confetti")
-    val progress by infinite.animateFloat(0f, 1f, tween(1400, easing = LinearEasing), label = "confettiP")
+    val animation = remember { Animatable(0f) }
+    LaunchedEffect(animation) { animation.animateTo(1f, tween(1400, easing = LinearEasing)) }
+    val progress = animation.value
+    if (progress >= 1f) return
     val colors = listOf(Color(0xFFFF6B6B), Color(0xFFFFD93D), Color(0xFF6BCB77), Color(0xFF4D96FF))
     Box(modifier.fillMaxSize()) {
         colors.forEachIndexed { i, c ->
@@ -126,25 +108,6 @@ internal fun MomentoConfettiBurst(visible: Boolean, modifier: Modifier = Modifie
             Box(Modifier.offset(x = (40 * kotlin.math.sin(Math.toRadians(angle.toDouble()))).dp,
                 y = (40 * kotlin.math.cos(Math.toRadians(angle.toDouble())) * (1 - progress)).dp)
                 .size((10 - 6 * progress).dp).background(c, RoundedCornerShape(3.dp)))
-        }
-    }
-}
-
-/** 20. Beautiful empty state with emoji, text and action. */
-@Composable
-internal fun MomentoEmptyState(emoji: String, title: String, message: String,
-                               actionLabel: String? = null, onAction: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val infinite = rememberInfiniteTransition(label = "empty")
-        val dy by infinite.animateFloat(-6f, 6f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "dy")
-        Text(emoji, style = MaterialTheme.typography.displayMedium,
-            modifier = Modifier.offset(y = dy.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(message, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction, shape = RoundedCornerShape(50)) { Text(actionLabel) }
         }
     }
 }
