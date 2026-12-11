@@ -403,6 +403,7 @@ fun MomentoApp() {
                 moments = savedMoments,
                 roomCount = localSpaces.size,
                 publicRoomCount = localSpaces.count { it.visibility == "PUBLIC" },
+                accountId = accountId,
                 heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
                 avatarSection = { VideoAvatarSection(savedMoments) },
                 authSection = { ProfileAuthSection(
