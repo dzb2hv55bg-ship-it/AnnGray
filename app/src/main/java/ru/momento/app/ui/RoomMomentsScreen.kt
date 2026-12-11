@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -108,6 +109,7 @@ private fun nextSeries(series: String): String {
 }
 
 /** One player per room; clips are chronological, never auto-played simultaneously. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -117,12 +119,17 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     var muted by remember(room.id) { mutableStateOf(true) }
     var error by remember(room.id) { mutableStateOf<String?>(null) }
     val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
+    val lastIndex by rememberUpdatedState(ordered.lastIndex)
+    var firstFrameRendered by remember(player, index) { mutableStateOf(false) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
-                    if (index < ordered.lastIndex) index++ else playing = false
+                    if (index < lastIndex) index++ else playing = false
                 }
+            }
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
             }
             override fun onPlayerError(exception: androidx.media3.common.PlaybackException) {
                 error = "Не удалось воспроизвести момент"
@@ -156,7 +163,9 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
             AndroidView(
                 factory = { PlayerView(it).apply { useController = false; this.player = player } },
                 update = { it.player = player },
-                modifier = Modifier.fillMaxWidth().weight(1f).pointerInput(index, ordered.size) {
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .testTag(if (firstFrameRendered) "room-video-rendered" else "room-video-buffering")
+                    .pointerInput(index, ordered.size) {
                     var drag = 0f
                     detectHorizontalDragGestures(onHorizontalDrag = { _, amount -> drag += amount }, onDragEnd = {
                         if (drag < -60 && index < ordered.lastIndex) index++
@@ -168,7 +177,7 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
             LinearProgressIndicator(progress = { (index + 1).toFloat() / ordered.size }, modifier = Modifier.fillMaxWidth())
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (error != null) TextButton(onClick = { error = null; player.prepare(); player.playWhenReady = true; playing = true }) { Text("Повторить") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("Назад") }
                 Button(onClick = {
                     if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)

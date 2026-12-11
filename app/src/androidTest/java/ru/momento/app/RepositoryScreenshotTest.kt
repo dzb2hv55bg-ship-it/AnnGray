@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onFirst
@@ -98,6 +99,9 @@ class RepositoryScreenshotTest {
                 }
                 compose.onNode(play).performClick()
                 awaitText("Момент 1 из 1")
+                compose.waitUntil(15_000) {
+                    compose.onAllNodes(hasTestTag("room-video-rendered")).fetchSemanticsNodes().size == 1
+                }
                 capture(output, mode, "10-playback")
                 back(scenario)
                 tap("Профиль")

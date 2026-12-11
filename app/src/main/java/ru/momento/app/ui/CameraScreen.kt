@@ -97,6 +97,7 @@ fun CameraScreen(
     val minZoom = zoomRange?.minZoomRatio ?: 1f
     val maxZoom = zoomRange?.maxZoomRatio ?: 1f
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var previewStreaming by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var isBusy by remember { mutableStateOf(false) }
@@ -193,6 +194,9 @@ fun CameraScreen(
                         factory = { viewContext ->
                             PreviewView(viewContext).also { previewView ->
                                 previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
+                                previewView.previewStreamState.observe(lifecycleOwner) { state ->
+                                    previewStreaming = state == PreviewView.StreamState.STREAMING
+                                }
                                 val future = ProcessCameraProvider.getInstance(viewContext)
                                 future.addListener({
                                     if (!screenActive.get()) return@addListener
@@ -217,8 +221,13 @@ fun CameraScreen(
                                 }, mainExecutor)
                             }
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        onRelease = { it.previewStreamState.removeObservers(lifecycleOwner) },
+                        update = {}
                     )
+                    if (!previewStreaming && errorMessage == null) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    }
                 }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -241,16 +250,12 @@ fun CameraScreen(
         errorMessage?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(8.dp)) }
 
         MomentoRecordingStatus(isRecording, secondsElapsed)
-        if (isRecording) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MomentoRecordProgressRing(progress = secondsElapsed / 5f)
-            }
-        }
         Text(if (isRecording) "Не закрывай камеру до сохранения" else "Только камера · без загрузки готовых видео",
             color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+        Box(Modifier.padding(bottom = 16.dp).size(92.dp), contentAlignment = Alignment.Center) {
             Button(
                 onClick = {
-                    if (isBusy) return@Button
+                    if (isBusy || !previewStreaming) return@Button
                     val capture = videoCapture ?: return@Button
                     val directory = File(context.filesDir, "moments_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(verifiedOwnerId).removeSuffix(".db")}").apply { mkdirs() }
                     if (!directory.isDirectory || StatFs(directory.absolutePath).availableBytes < 30L * 1024 * 1024) {
@@ -318,8 +323,8 @@ fun CameraScreen(
                         errorMessage = "Не удалось начать запись: ${e.localizedMessage ?: "ошибка камеры"}"
                     }
                 },
-                enabled = hasCameraPermission && videoCapture != null && !isBusy,
-                modifier = Modifier.padding(bottom = 20.dp).size(86.dp).semantics {
+                enabled = hasCameraPermission && previewStreaming && videoCapture != null && !isBusy,
+                modifier = Modifier.size(82.dp).semantics {
                     contentDescription = "Записать момент"
                 },
                 shape = CircleShape,
@@ -331,6 +336,8 @@ fun CameraScreen(
                             if (isBusy) MaterialTheme.shapes.small else CircleShape))
                 }
             }
+            if (isRecording) MomentoRecordProgressRing(progress = secondsElapsed / 5f, modifier = Modifier.size(92.dp))
+        }
             if (isRecording && secondsElapsed >= 2) {
                 OutlinedButton(onClick = { recording?.stop() }, modifier = Modifier.padding(bottom = 8.dp)) { Text("Завершить момент") }
             }
