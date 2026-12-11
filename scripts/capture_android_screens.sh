@@ -33,7 +33,7 @@ for mode in light dark; do
     adb shell am instrument -w -r -e momentoCaptureScreens true -e momentoTheme "$mode" \
         "${test_filter[@]}" ru.momento.app.test/androidx.test.runner.AndroidJUnitRunner \
         | tr -d '\r' | tee "$output/instrumentation-$mode.log"
-    if ! rg -q '^OK \([1-9][0-9]* tests?\)$' "$output/instrumentation-$mode.log"; then
+    if ! grep -Eq '^OK \([1-9][0-9]* tests?\)$' "$output/instrumentation-$mode.log"; then
         passed=false
     fi
     while IFS= read -r name; do

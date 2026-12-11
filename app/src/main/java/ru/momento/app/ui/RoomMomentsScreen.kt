@@ -35,39 +35,70 @@ fun RoomMomentsScreen(
     onPublish: () -> Unit,
     onBack: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(room.name, style = MaterialTheme.typography.headlineSmall)
-        Text("${room.topic} · ${links.size} моментов · ${if (room.status == "DRAFT") "Черновик" else room.status}")
-        Text("Только живая запись камерой. Моменты идут в хронологическом порядке. Публикация выполняется только по явному подтверждению.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRecord) { Text("Записать момент") }
-            OutlinedButton(onClick = onPlay, enabled = links.isNotEmpty()) { Text("Смотреть") }
+    val momentsById = remember(moments.toList()) { moments.associateBy { it.id } }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { TextButton(onClick = onBack) { Text("Назад к комнатам") } }
+        item { Text(room.name, style = MaterialTheme.typography.headlineSmall) }
+        item {
+            Text("${room.topic} · ${links.size} моментов · ${if (room.status == "DRAFT") "Черновик" else room.status}")
         }
-        if (room.visibility == "PUBLIC") {
-            Button(onClick = onPublish, enabled = links.isNotEmpty() && !room.publicationRequested) {
-                Text(if (room.status == "PUBLISHED") "Опубликовать новые моменты" else if (room.publicationRequested) "Ожидает публикации" else "Опубликовать открытый влог")
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onRecord) { Text("Записать момент") }
+                OutlinedButton(onClick = onPlay, enabled = links.any { it.momentId in momentsById }) {
+                    Text("Смотреть")
+                }
             }
         }
-        Text("Напоминания настраиваются в профиле: пять случайных сигналов на аккаунт, а не на комнату.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (links.isEmpty()) MomentoEmptyState(emoji = "🎥", title = "В комнате пока нет моментов",
-            message = "Запиши первый живой момент — он появится здесь.", actionLabel = "Записать", onAction = onRecord)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(links, key = { it.momentId }) { link ->
-                val moment = moments.firstOrNull { it.id == link.momentId }
-                if (moment != null) Card(onClick = onPlay, shape = RoundedCornerShape(20.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("Момент ${link.position + 1} · ${moment.durationMillis / 1000.0} сек")
-                        Text(link.series, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { onSeries(link.momentId, nextSeries(link.series)) }) { Text("Серия +") }
-                            TextButton(onClick = { onRemove(link.momentId) }) { Text("Убрать") }
-                        }
+        if (room.visibility == "PUBLIC") {
+            item {
+                Button(onClick = onPublish, enabled = links.isNotEmpty() && !room.publicationRequested) {
+                    Text(when {
+                        room.status == "PUBLISHED" -> "Опубликовать новые моменты"
+                        room.publicationRequested -> "Ожидает публикации"
+                        else -> "Опубликовать открытый влог"
+                    })
+                }
+            }
+        }
+        if (links.isEmpty()) {
+            item {
+                MomentoEmptyState(
+                    emoji = "🎥",
+                    title = "В комнате пока нет моментов",
+                    message = "Запиши первый живой момент — он появится здесь."
+                )
+            }
+        }
+        items(links, key = { it.momentId }) { link ->
+            val moment = momentsById[link.momentId]
+            if (moment != null) Card(onClick = onPlay, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("Момент ${link.position + 1} · ${moment.durationMillis / 1000.0} сек")
+                    Text(link.series, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { onSeries(link.momentId, nextSeries(link.series)) }) { Text("Серия +") }
+                        TextButton(onClick = { onRemove(link.momentId) }) { Text("Убрать") }
                     }
                 }
             }
         }
-        TextButton(onClick = onBack) { Text("Назад к комнатам") }
+        item {
+            Text(
+                "Только живая запись камерой. Моменты идут в хронологическом порядке. Публикация выполняется только по явному подтверждению.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Text(
+                "Напоминания настраиваются в профиле: пять случайных сигналов на аккаунт, а не на комнату.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -139,7 +170,10 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
             if (error != null) TextButton(onClick = { error = null; player.prepare(); player.playWhenReady = true; playing = true }) { Text("Повторить") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("Назад") }
-                Button(onClick = { playing = !playing }) { Text(if (playing) "Пауза" else "Играть") }
+                Button(onClick = {
+                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                    playing = !playing
+                }) { Text(if (playing) "Пауза" else "Играть") }
                 OutlinedButton(onClick = { muted = !muted }) { Text(if (muted) "Звук вкл." else "Без звука") }
                 OutlinedButton(onClick = { if (index < ordered.lastIndex) index++ }, enabled = index < ordered.lastIndex) { Text("Далее") }
             }
