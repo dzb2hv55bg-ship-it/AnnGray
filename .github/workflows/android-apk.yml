@@ -33,7 +33,7 @@ jobs:
         run: bash scripts/restore_gradle_wrapper.sh
 
       - name: Build debug APK (offline UI preview)
-        run: ./gradlew assembleDebug -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace
+        run: ./gradlew assembleDebug -PmomentoCompactApk=true -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

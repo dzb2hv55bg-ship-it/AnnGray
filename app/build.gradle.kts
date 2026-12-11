@@ -73,6 +73,13 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            if (providers.gradleProperty("momentoCompactApk").orNull == "true") {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            }
+        }
         getByName("release") {
             isMinifyEnabled = false
             if (!providers.environmentVariable("MOMENTO_KEYSTORE").orNull.isNullOrBlank()) {
