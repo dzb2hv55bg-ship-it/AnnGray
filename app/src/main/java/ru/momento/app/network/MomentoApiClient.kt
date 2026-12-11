@@ -2,6 +2,7 @@ package ru.momento.app.network
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import ru.momento.app.BuildConfig
@@ -82,32 +83,50 @@ class MomentoApiClient(
     }
     /** All subscription data comes from the server; never fabricate a local subscription. */
     suspend fun getSubscriptions(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
-        request("GET", "/v1/me/subscriptions", accessToken)
+        requestWithRetry("GET", "/v1/me/subscriptions", accessToken)
     }
 
     suspend fun getSubscriptionUpdates(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
-        request("GET", "/v1/me/subscription-updates", accessToken)
+        requestWithRetry("GET", "/v1/me/subscription-updates", accessToken)
     }
 
     suspend fun setRoomFollow(accessToken: String, roomId: String, follow: Boolean): JSONObject = withContext(Dispatchers.IO) {
-        request(if (follow) "PUT" else "DELETE", "/v1/spaces/${roomId.asUuidPathSegment()}/subscription", accessToken)
+        requestWithRetry(if (follow) "PUT" else "DELETE", "/v1/spaces/${roomId.asUuidPathSegment()}/subscription", accessToken)
     }
 
     suspend fun setAuthorFollow(accessToken: String, authorId: String, follow: Boolean): JSONObject = withContext(Dispatchers.IO) {
-        request(if (follow) "PUT" else "DELETE", "/v1/authors/${authorId.asUuidPathSegment()}/subscription", accessToken)
+        requestWithRetry(if (follow) "PUT" else "DELETE", "/v1/authors/${authorId.asUuidPathSegment()}/subscription", accessToken)
     }
 
     suspend fun publishRoom(accessToken: String, roomId: String): JSONObject = withContext(Dispatchers.IO) {
-        request("POST", "/v1/spaces/${roomId.asUuidPathSegment()}/publish", accessToken, JSONObject())
+        requestWithRetry("POST", "/v1/spaces/${roomId.asUuidPathSegment()}/publish", accessToken, JSONObject())
     }
 
     suspend fun attachUploadedMoment(accessToken: String, roomId: String, momentId: String): JSONObject = withContext(Dispatchers.IO) {
-        request("POST", "/v1/spaces/${roomId.asUuidPathSegment()}/moments", accessToken,
+        requestWithRetry("POST", "/v1/spaces/${roomId.asUuidPathSegment()}/moments", accessToken,
             JSONObject().put("momentId", momentId.asUuidPathSegment()))
     }
 
-    /** Authenticated private video retrieval. Cache files remain inside app-private storage. */
-    suspend fun downloadMomentVideo(accessToken: String, momentId: String, target: File): File = withContext(Dispatchers.IO) {
+    /** Authenticated private video retrieval with retry and progress. Cache files remain inside app-private storage. */
+    suspend fun downloadMomentVideo(accessToken: String, momentId: String, target: File,
+                                    onProgress: (suspend (Int) -> Unit)? = null): File = withContext(Dispatchers.IO) {
+        var lastError: Exception? = null
+        for (attempt in 0 until 3) {
+            try {
+                return@withContext downloadMomentVideoOnce(accessToken, momentId, target, onProgress)
+            } catch (e: MomentoApiException) {
+                if (e.statusCode !in listOf(408, 429, 500, 502, 503, 504)) throw e
+                lastError = e
+            } catch (e: IOException) {
+                lastError = e
+            }
+            if (attempt < 2) delay(1000L * (attempt + 1) * (attempt + 1))
+        }
+        throw lastError ?: IOException("Сеть недоступна")
+    }
+
+    private suspend fun downloadMomentVideoOnce(accessToken: String, momentId: String, target: File,
+                                                 onProgress: (suspend (Int) -> Unit)?): File = withContext(Dispatchers.IO) {
         val base = baseUrl.trimEnd('/')
         require(base.startsWith("https://")) { "Для видео требуется HTTPS" }
         val connection = (URL("$base/v1/moments/${momentId.asUuidPathSegment()}/video")
@@ -130,7 +149,19 @@ class MomentoApiClient(
             if (size < 1 || size > MAX_UPLOAD_BYTES) throw IOException("Недопустимый размер видео")
             val temporary = File(target.parentFile, target.name + ".part")
             try {
-                connection.inputStream.use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
+                connection.inputStream.use { input -> temporary.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var copied = 0L
+                    var lastReported = -1
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        copied += read
+                        val percent = if (size > 0) (copied * 100 / size).toInt().coerceIn(0, 100) else 0
+                        if (percent != lastReported) { lastReported = percent; onProgress?.invoke(percent) }
+                    }
+                } }
                 if (temporary.length() != size) throw IOException("Видео получено не полностью")
                 if (!temporary.renameTo(target)) throw IOException("Не удалось сохранить видео")
                 target
@@ -139,7 +170,7 @@ class MomentoApiClient(
     }
 
     suspend fun listSpaces(accessToken: String): List<RemoteSpace> = withContext(Dispatchers.IO) {
-        val response = request("GET", "/v1/spaces", accessToken)
+        val response = requestWithRetry("GET", "/v1/spaces", accessToken)
         val items = response.optJSONArray("items") ?: JSONArray()
         buildList(items.length()) {
             for (index in 0 until items.length()) {
@@ -152,7 +183,7 @@ class MomentoApiClient(
     suspend fun discoverSpaces(accessToken: String, query: String = ""): List<RemoteSpace> = withContext(Dispatchers.IO) {
         require(query.length <= 120) { "Слишком длинный поисковый запрос" }
         val encoded = java.net.URLEncoder.encode(query, Charsets.UTF_8.name())
-        val response = request("GET", "/v1/discovery/spaces?q=$encoded", accessToken)
+        val response = requestWithRetry("GET", "/v1/discovery/spaces?q=$encoded", accessToken)
         val items = response.optJSONArray("items") ?: JSONArray()
         buildList(items.length()) {
             for (index in 0 until items.length()) add(items.getJSONObject(index).toRemoteSpace())
@@ -160,11 +191,11 @@ class MomentoApiClient(
     }
 
     suspend fun joinPublicSpace(accessToken: String, spaceId: String): JSONObject = withContext(Dispatchers.IO) {
-        request("POST", "/v1/spaces/${spaceId.asUuidPathSegment()}/join", accessToken, JSONObject())
+        requestWithRetry("POST", "/v1/spaces/${spaceId.asUuidPathSegment()}/join", accessToken, JSONObject())
     }
 
     suspend fun listJoinRequests(accessToken: String, spaceId: String): List<JoinRequest> = withContext(Dispatchers.IO) {
-        val response = request("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/join-requests", accessToken)
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/join-requests", accessToken)
         val items = response.optJSONArray("items") ?: JSONArray()
         buildList(items.length()) {
             for (index in 0 until items.length()) {
@@ -176,7 +207,7 @@ class MomentoApiClient(
 
     suspend fun reviewJoinRequest(accessToken: String, spaceId: String, requestId: String, approve: Boolean): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().put("decision", if (approve) "APPROVED" else "REJECTED")
-        request("POST", "/v1/spaces/${spaceId.asUuidPathSegment()}/join-requests/${requestId.asUuidPathSegment()}/review", accessToken, body)
+        requestWithRetry("POST", "/v1/spaces/${spaceId.asUuidPathSegment()}/join-requests/${requestId.asUuidPathSegment()}/review", accessToken, body)
     }
 
     suspend fun createSyncedRoom(accessToken: String, localId: String, name: String, description: String, visibility: String): String = withContext(Dispatchers.IO) {
@@ -185,7 +216,7 @@ class MomentoApiClient(
             .put("name",name).put("description",description).put("kind","CIRCLE")
             .put("visibility",visibility)
             .put("joinPolicy",if (visibility == "PUBLIC") "OPEN" else "INVITE_ONLY")
-        request("POST","/v1/spaces",accessToken,body).getString("id")
+        requestWithRetry("POST","/v1/spaces",accessToken,body).getString("id")
     }
 
     suspend fun createPrivateCircle(accessToken: String, name: String): RemoteSpace = withContext(Dispatchers.IO) {
@@ -197,7 +228,7 @@ class MomentoApiClient(
             .put("kind", "CIRCLE")
             .put("visibility", "PRIVATE")
             .put("joinPolicy", "INVITE_ONLY")
-        request("POST", "/v1/spaces", accessToken, body).toRemoteSpace()
+        requestWithRetry("POST", "/v1/spaces", accessToken, body).toRemoteSpace()
     }
 
     suspend fun createInvite(
@@ -210,17 +241,17 @@ class MomentoApiClient(
         require(maxUses == null || maxUses in 1..500)
         val body = JSONObject().put("expiresInHours", expiresInHours)
         if (maxUses != null) body.put("maxUses", maxUses)
-        val response = request("POST", "/v1/spaces/${spaceId.asPathSegment()}/invites", accessToken, body)
+        val response = requestWithRetry("POST", "/v1/spaces/${spaceId.asPathSegment()}/invites", accessToken, body)
         CreatedInvite(response.getString("inviteId"), response.getString("inviteUrl"), response.getString("expiresAt"))
     }
 
     suspend fun revokeInvite(accessToken: String, spaceId: String, inviteId: String) = withContext(Dispatchers.IO) {
-        request("DELETE", "/v1/spaces/${spaceId.asUuidPathSegment()}/invites/${inviteId.asUuidPathSegment()}", accessToken)
+        requestWithRetry("DELETE", "/v1/spaces/${spaceId.asUuidPathSegment()}/invites/${inviteId.asUuidPathSegment()}", accessToken)
     }
 
     suspend fun acceptInvite(accessToken: String, token: String): String = withContext(Dispatchers.IO) {
         require(token.matches(Regex("[A-Za-z0-9_-]{40,64}"))) { "Некорректное приглашение" }
-        request("POST", "/v1/invites/${token.asPathSegment()}/accept", accessToken, JSONObject())
+        requestWithRetry("POST", "/v1/invites/${token.asPathSegment()}/accept", accessToken, JSONObject())
             .getString("spaceId")
     }
 
@@ -241,7 +272,7 @@ class MomentoApiClient(
                 append("&beforeId=").append(cursor.beforeId.asUuidPathSegment())
             }
         }
-        val response = request("GET", "/v1/spaces/$id/moments$query", accessToken)
+        val response = requestWithRetry("GET", "/v1/spaces/$id/moments$query", accessToken)
         val array = response.optJSONArray("items") ?: JSONArray()
         val items = buildList(array.length()) {
             for (index in 0 until array.length()) {
@@ -270,7 +301,7 @@ class MomentoApiClient(
 
     /** Server-side capsules only; local moments have no server UUID until uploaded. */
     suspend fun listCapsules(accessToken: String): List<RemoteCapsule> = withContext(Dispatchers.IO) {
-        val items = request("GET", "/v1/me/capsules", accessToken).optJSONArray("items") ?: JSONArray()
+        val items = requestWithRetry("GET", "/v1/me/capsules", accessToken).optJSONArray("items") ?: JSONArray()
         buildList(items.length()) {
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
@@ -287,12 +318,12 @@ class MomentoApiClient(
 
     suspend fun createCapsule(accessToken: String, remoteMomentId: String, releaseAtIso: String): JSONObject = withContext(Dispatchers.IO) {
         require(releaseAtIso.matches(Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z"))) { "Некорректная дата открытия" }
-        request("POST", "/v1/me/capsules", accessToken,
+        requestWithRetry("POST", "/v1/me/capsules", accessToken,
             JSONObject().put("momentId", remoteMomentId.asUuidPathSegment()).put("releaseAt", releaseAtIso))
     }
 
     suspend fun cancelCapsule(accessToken: String, capsuleId: String): Unit = withContext(Dispatchers.IO) {
-        request("DELETE", "/v1/me/capsules/${capsuleId.asUuidPathSegment()}", accessToken)
+        requestWithRetry("DELETE", "/v1/me/capsules/${capsuleId.asUuidPathSegment()}", accessToken)
     }
 
     /** Upload a locally recorded MP4; only successful server acknowledgement returns an ID.
@@ -334,6 +365,28 @@ class MomentoApiClient(
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun requestWithRetry(
+        method: String,
+        path: String,
+        accessToken: String,
+        body: JSONObject? = null
+    ): JSONObject {
+        var lastError: Exception? = null
+        for (attempt in 0 until 3) {
+            try {
+                return request(method, path, accessToken, body)
+            } catch (e: MomentoApiException) {
+                // Retry only transient server/network failures; 4xx are the caller's problem.
+                if (e.statusCode !in listOf(408, 429, 500, 502, 503, 504)) throw e
+                lastError = e
+            } catch (e: java.io.IOException) {
+                lastError = e
+            }
+            if (attempt < 2) Thread.sleep(1000L * (attempt + 1) * (attempt + 1))
+        }
+        throw lastError ?: java.io.IOException("Сеть недоступна")
     }
 
     private fun request(
