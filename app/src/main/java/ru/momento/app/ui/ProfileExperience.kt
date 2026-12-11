@@ -3,7 +3,10 @@ package ru.momento.app.ui
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -122,6 +125,8 @@ private fun MomentoProfileStatsCard(stats: ProfileStats, roomCount: Int, publicR
             }
         }
     }
+
+    MomentoYearInMoments(moments = moments)
 }
 
 @Composable
@@ -272,6 +277,48 @@ private fun MomentoProfileAchievementsCard(stats: ProfileStats, roomCount: Int, 
                             color = if (a.unlocked) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(a.description, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+internal fun MomentoYearInMoments(moments: List<LocalMoment>) {
+    val yearAgo = remember { System.currentTimeMillis() - 365L * 24 * 60 * 60 * 1000 }
+    val yearMoments = remember(moments) { moments.filter { it.capturedAtMillis >= yearAgo } }
+    if (yearMoments.isEmpty()) return
+    val byMonth = remember(yearMoments) {
+        val cal = java.util.Calendar.getInstance()
+        yearMoments.groupBy { m ->
+            cal.timeInMillis = m.capturedAtMillis
+            cal.get(java.util.Calendar.MONTH)
+        }.mapValues { it.value.size }
+    }
+    val maxCount = (byMonth.values.maxOrNull() ?: 1).coerceAtLeast(1)
+    val monthNames = listOf("Я", "Ф", "М", "А", "М", "И", "И", "А", "С", "О", "Н", "Д")
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Мой год в моментах", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("${yearMoments.size} моментов за последние 12 месяцев",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom) {
+                (0..11).forEach { month ->
+                    val count = byMonth[month] ?: 0
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.fillMaxWidth(0.7f).fillMaxHeight((count.toFloat() / maxCount).coerceIn(0.04f, 1f))
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primary))
+                        Text(monthNames[month], style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

@@ -30,8 +30,14 @@ fun LiveHomeScreen(
     onRecord: () -> Unit,
     onCreate: () -> Unit,
     onMine: () -> Unit,
-    onOpen: (String) -> Unit
+    onOpen: (String) -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = false,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),

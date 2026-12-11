@@ -50,11 +50,12 @@ fun RoomMomentsScreen(
         }
         Text("Напоминания настраиваются в профиле: пять случайных сигналов на аккаунт, а не на комнату.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (links.isEmpty()) Text("В комнате пока нет моментов")
+        if (links.isEmpty()) MomentoEmptyState(emoji = "🎥", title = "В комнате пока нет моментов",
+            message = "Запиши первый живой момент — он появится здесь.", actionLabel = "Записать", onAction = onRecord)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(links, key = { it.momentId }) { link ->
                 val moment = moments.firstOrNull { it.id == link.momentId }
-                if (moment != null) Card(shape = RoundedCornerShape(20.dp)) {
+                if (moment != null) Card(onClick = onPlay, shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text("Момент ${link.position + 1} · ${moment.durationMillis / 1000.0} сек")
                         Text(link.series, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -82,7 +83,7 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     val ordered = remember(moments) { moments.sortedWith(compareBy<LocalMoment> { it.capturedAtMillis }.thenBy { it.id }) }
     var index by remember(room.id) { mutableIntStateOf(0) }
     var playing by remember(room.id) { mutableStateOf(true) }
-    var muted by remember(room.id) { mutableStateOf(false) }
+    var muted by remember(room.id) { mutableStateOf(true) }
     var error by remember(room.id) { mutableStateOf<String?>(null) }
     val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
     DisposableEffect(player) {

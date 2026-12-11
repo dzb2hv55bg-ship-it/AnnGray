@@ -22,6 +22,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,6 +82,12 @@ fun CameraScreen(
     }
     var permissionDenied by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var activeCamera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    val cameraState = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val cameraInfo = activeCamera?.cameraInfo
+    val zoomRange = cameraInfo?.zoomState?.value
+    val minZoom = zoomRange?.minZoomRatio ?: 1f
+    val maxZoom = zoomRange?.maxZoomRatio ?: 1f
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var recording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
@@ -159,7 +166,16 @@ fun CameraScreen(
                 }
             }
         }
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)
+            .pointerInput(activeCamera) {
+                detectTransformGestures { _, _, gesture, _ ->
+                    val cam = activeCamera ?: return@detectTransformGestures
+                    val current = cameraState.floatValue
+                    val newZoom = (current * (1f + gesture)).coerceIn(minZoom, maxZoom)
+                    cameraState.floatValue = newZoom
+                    cam.cameraControl.setZoomRatio(newZoom)
+                }
+            }) {
             when {
                 hasCameraPermission -> {
                     AndroidView(
@@ -176,9 +192,11 @@ fun CameraScreen(
                                             .build()
                                         val capture = VideoCapture.withOutput(recorder)
                                         provider.unbindAll()
-                                        provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                                        val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                                        camera.cameraControl.setZoomRatio(cameraState.value.zoomRatio)
                                         videoCapture = capture
                                         cameraProvider = provider
+                                        activeCamera = camera
                                     } catch (exception: Exception) {
                                         errorMessage = "Камера недоступна: ${exception.localizedMessage ?: "ошибка"}"
                                     }
