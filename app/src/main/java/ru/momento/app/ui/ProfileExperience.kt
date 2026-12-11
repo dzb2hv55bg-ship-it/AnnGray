@@ -32,6 +32,7 @@ internal fun ProfileExperience(
     avatarSection: @Composable () -> Unit,
     authSection: @Composable () -> Unit,
     reminderCard: @Composable () -> Unit,
+    reminderSettings: @Composable () -> Unit = {},
     onOpenArchive: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenCapsules: () -> Unit,
@@ -50,6 +51,7 @@ internal fun ProfileExperience(
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
         item { authSection() }
         item { reminderCard() }
+        item { reminderSettings() }
         item { MomentoSectionTitle("Мои материалы") }
         item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
         item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
@@ -255,7 +257,11 @@ private fun computeAchievements(stats: ProfileStats, roomCount: Int, publicRoomC
     ProfileAchievement("📼", "10 моментов", "Десять моментов в архиве", stats.totalMoments >= 10),
     ProfileAchievement("🏛", "50 моментов", "Полсотни моментов", stats.totalMoments >= 50),
     ProfileAchievement("🏠", "Своя комната", "Создать первую комнату", roomCount >= 1),
-    ProfileAchievement("🌍", "Публичная комната", "Опубликовать комнату для всех", publicRoomCount >= 1)
+    ProfileAchievement("🌍", "Публичная комната", "Опубликовать комнату для всех", publicRoomCount >= 1),
+    ProfileAchievement("🚀", "100 моментов", "Сотня моментов в архиве", stats.totalMoments >= 100),
+    ProfileAchievement("📅", "Неделя активности", "7 моментов за последние 7 дней", stats.thisWeekMoments >= 7),
+    ProfileAchievement("📚", "5 комнат", "Пять разных комнат", roomCount >= 5),
+    ProfileAchievement("🏆", "Легенда", "200 моментов и стрик 30 дней", stats.totalMoments >= 200 && stats.bestStreakDays >= 30)
 )
 
 @Composable

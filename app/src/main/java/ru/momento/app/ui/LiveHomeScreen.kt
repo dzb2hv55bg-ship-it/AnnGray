@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -69,6 +72,26 @@ fun LiveHomeScreen(
             }
         }
         item { Text("Мои истории", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        if (rooms.isNotEmpty()) item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(rooms, key = { it.id }) { room ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.clickable { onOpen(room.id) }) {
+                        MomentoStoryRing(active = room.id == activeRoomId) {
+                            Box(Modifier.size(64.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center) {
+                                Text(room.name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                        Text(room.name.take(10), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
         if (rooms.isEmpty()) item {
             MomentoEmptyState(
                 emoji = "🎬",

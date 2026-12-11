@@ -189,6 +189,7 @@ fun MomentoApp() {
     }
     val accountId = verifiedAccountId!!
     var remindersEnabled by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)) }
+    var reminderSettings by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)) }
     LaunchedEffect(accountId) {
         ru.momento.app.data.RoomAlarmScheduler.setAccount(context, accountId)
         remindersEnabled = ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)
@@ -450,6 +451,14 @@ fun MomentoApp() {
                     },
                     permissionGranted = android.os.Build.VERSION.SDK_INT < 33 ||
                         androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) },
+                reminderSettings = { MomentoReminderSettingsCard(
+                    count = reminderSettings.count, startMinute = reminderSettings.startMinute,
+                    endMinute = reminderSettings.endMinute, minGap = reminderSettings.minGap,
+                    onChange = { c, st, e, g ->
+                        ru.momento.app.data.RoomAlarmScheduler.updateSettings(context, c, st, e, g)
+                        reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
+                    }
                 ) },
                 onOpenArchive = { selectedTab = Tab.ARCHIVE },
                 onOpenCalendar = { selectedTab = Tab.CALENDAR },

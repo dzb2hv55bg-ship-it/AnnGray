@@ -10,13 +10,30 @@ object RoomReminderRules {
     const val END_MINUTE = 21 * 60
     const val MIN_GAP = 45
 
-    fun slots(accountId: String, date: LocalDate): List<Int> {
+    /** User-tunable settings persisted in momento_account_alarms prefs. */
+    data class Settings(val count: Int, val startMinute: Int, val endMinute: Int, val minGap: Int) {
+        companion object {
+            val DEFAULT = Settings(COUNT, START_MINUTE, END_MINUTE, MIN_GAP)
+            fun load(prefs: android.content.SharedPreferences): Settings {
+                val count = prefs.getInt("settings_count", COUNT).coerceIn(1, 8)
+                val start = prefs.getInt("settings_start", START_MINUTE).coerceIn(5 * 60, 12 * 60)
+                val end = prefs.getInt("settings_end", END_MINUTE).coerceIn(18 * 60, 23 * 60)
+                val gap = prefs.getInt("settings_gap", MIN_GAP).coerceIn(15, 180)
+                return Settings(count, start, end, gap)
+            }
+        }
+    }
+
+    fun slots(accountId: String, date: LocalDate, settings: Settings = Settings.DEFAULT): List<Int> {
         require(accountId.isNotBlank())
-        val rng = Random((accountId + date.toString()).hashCode())
+        val rng = Random((accountId + date.toString() + settings.hashCode()).hashCode())
+        val usable = settings.endMinute - settings.startMinute
+        val count = settings.count.coerceAtMost((usable / settings.minGap).coerceAtLeast(1))
+        if (count <= 0) return emptyList()
         // Reserve the minimum spacing, then randomly distribute the remaining slack.
-        val slack = END_MINUTE - START_MINUTE - 1 - (COUNT - 1) * MIN_GAP
-        val cuts = List(COUNT) { rng.nextInt(slack + 1) }.sorted()
-        return cuts.mapIndexed { index, cut -> START_MINUTE + index * MIN_GAP + cut }
+        val slack = (usable - 1 - (count - 1) * settings.minGap).coerceAtLeast(0)
+        val cuts = List(count) { rng.nextInt(slack + 1) }.sorted()
+        return cuts.mapIndexed { index, cut -> settings.startMinute + index * settings.minGap + cut }
     }
 
     /** Do not make up missed reminders when enabled during the day. */

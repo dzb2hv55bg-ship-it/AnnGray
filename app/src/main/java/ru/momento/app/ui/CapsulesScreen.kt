@@ -55,6 +55,7 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedButton(onClick = { refresh++ }, enabled = !busy) { Text("Обновить") }
+        LocalCapsulesSection()
         if (!busy && error == null && capsules.isEmpty()) Text("Пока нет капсул времени")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(capsules, key = { it.id }) { capsule ->
@@ -72,4 +73,72 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient) {
             }
         }
     }
+}
+
+
+@Composable
+private fun LocalCapsulesSection() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    val local = remember(refresh) { ru.momento.app.data.LocalCapsuleStore.list(context) }
+    var showCreate by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Локальные капсулы", style = MaterialTheme.typography.titleLarge)
+        Text("Запечатай момент с устройства — откроется только в назначенную дату.",
+            style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { showCreate = true }) { Text("+ Запечатать момент") }
+        local.forEach { capsule ->
+            val now = remember { System.currentTimeMillis() }
+            val ready = capsule.openAt <= now
+            Card {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(capsule.title, style = MaterialTheme.typography.titleMedium)
+                    Text("Открытие: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(capsule.openAt))}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (ready && !capsule.opened) {
+                        Button(onClick = { ru.momento.app.data.LocalCapsuleStore.markOpened(context, capsule.id); refresh++ }) {
+                            Text("🔓 Вскрыть капсулу")
+                        }
+                    } else if (!ready) {
+                        val days = ((capsule.openAt - now) / 86_400_000L) + 1
+                        Text("Запечатано ещё $days дн.", style = MaterialTheme.typography.bodyMedium)
+                    } else Text("Вскрыта ✅", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { ru.momento.app.data.LocalCapsuleStore.delete(context, capsule.id); refresh++ }) {
+                        Text("Удалить", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+        if (local.isEmpty() && !showCreate) Text("Локальных капсул пока нет",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (showCreate) LocalCapsuleCreateDialog(onDismiss = { showCreate = false }, onCreated = { showCreate = false; refresh++ })
+}
+
+@Composable
+private fun LocalCapsuleCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var years by remember { mutableStateOf(1f) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новая капсула") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Название") })
+                Text("Открыть через: ${years.toInt()} г.")
+                Slider(value = years, onValueChange = { years = it }, valueRange = 1f..10f, steps = 8)
+                Text("Капсула возьмёт последний записанный момент с устройства.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val openAt = System.currentTimeMillis() + (years.toLong() * 365 * 86_400_000L)
+                ru.momento.app.data.LocalCapsuleStore.create(context, "latest", title.ifBlank { "Капсула времени" }, openAt)
+                onCreated()
+            }) { Text("Запечатать") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
 }

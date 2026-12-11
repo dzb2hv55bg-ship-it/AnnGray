@@ -191,6 +191,31 @@ internal fun MomentoReminderPolicyCard(enabled: Boolean, onToggle: (Boolean) -> 
 }
 
 @Composable
+internal fun MomentoReminderSettingsCard(
+    count: Int, startMinute: Int, endMinute: Int, minGap: Int,
+    onChange: (Int, Int, Int, Int) -> Unit
+) {
+    Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Настройки напоминаний", style = MaterialTheme.typography.titleMedium)
+            Text("Количество в день: $count", style = MaterialTheme.typography.bodyMedium)
+            Slider(value = count.toFloat(), onValueChange = { onChange(it.toInt().coerceIn(1, 8), startMinute, endMinute, minGap) },
+                valueRange = 1f..8f, steps = 6)
+            val fmt = { m: Int -> "%02d:%02d".format(m / 60, m % 60) }
+            Text("Окно: ${fmt(startMinute)} – ${fmt(endMinute)}", style = MaterialTheme.typography.bodyMedium)
+            Slider(value = startMinute.toFloat(), onValueChange = { onChange(count, it.toInt().coerceIn(5 * 60, 12 * 60), endMinute, minGap) },
+                valueRange = 300f..720f)
+            Slider(value = endMinute.toFloat(), onValueChange = { onChange(count, startMinute, it.toInt().coerceIn(18 * 60, 23 * 60), minGap) },
+                valueRange = 1080f..1380f)
+            Text("Минимальный интервал: $minGap мин", style = MaterialTheme.typography.bodyMedium)
+            Slider(value = minGap.toFloat(), onValueChange = { onChange(count, startMinute, endMinute, it.toInt().coerceIn(15, 180)) },
+                valueRange = 15f..180f)
+        }
+    }
+}
+
+@Composable
 internal fun MomentoScreenHeading(title: String, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = MomentoTokens.sectionGap),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
