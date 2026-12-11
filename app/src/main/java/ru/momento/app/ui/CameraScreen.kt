@@ -76,6 +76,9 @@ fun CameraScreen(
     var hasCameraPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
+    var hasAudioPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
     var permissionDenied by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
@@ -93,9 +96,13 @@ fun CameraScreen(
         hasCameraPermission = granted
         permissionDenied = !granted
     }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasAudioPermission = granted
+    }
 
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+        if (!hasAudioPermission) audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     val latestOutput = rememberUpdatedState(activeOutput)
@@ -215,7 +222,9 @@ fun CameraScreen(
                     isBusy = true
                     activeOutput = output
                     try {
-                    recording = capture.output.prepareRecording(context, options).start(mainExecutor) { event ->
+                    val pending = capture.output.prepareRecording(context, options)
+                    if (hasAudioPermission) pending.withAudioEnabled()
+                    recording = pending.start(mainExecutor) { event ->
                         when (event) {
                             is VideoRecordEvent.Start -> { startedAt = SystemClock.elapsedRealtime(); isRecording = true }
                             is VideoRecordEvent.Finalize -> {
