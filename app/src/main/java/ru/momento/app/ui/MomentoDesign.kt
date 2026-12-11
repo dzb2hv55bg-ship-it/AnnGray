@@ -224,3 +224,54 @@ internal fun MomentoScreenHeading(title: String, subtitle: String? = null) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+
+@Composable
+internal fun MomentoStoryRing(active: Boolean, hasNew: Boolean = active, content: @Composable () -> Unit) {
+    val ring = if (hasNew) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Box(
+        modifier = Modifier
+            .size(72.dp)
+            .background(ring, CircleShape)
+            .padding(3.dp)
+    ) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface, CircleShape).padding(3.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Unit) {
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isRecording) 1.15f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy),
+        label = "recordPulse"
+    )
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .size(64.dp * scale)
+            .semantics { contentDescription = "Записать момент" },
+        shape = CircleShape,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+        )
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Default.Videocam, contentDescription = null)
+    }
+}
+
+@Composable
+internal fun MomentoEmptyState(emoji: String, title: String, message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(emoji, style = MaterialTheme.typography.displayMedium)
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (actionLabel != null && onAction != null) OutlinedButton(onClick = onAction) { Text(actionLabel) }
+    }
+}
