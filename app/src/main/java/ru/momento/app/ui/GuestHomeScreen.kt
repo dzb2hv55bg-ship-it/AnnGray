@@ -1,5 +1,6 @@
 package ru.momento.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,6 +54,13 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
             unavailable = true
             rooms = emptyList()
         } finally { loading = false }
+    }
+    BackHandler {
+        when {
+            openedRoom != null -> openedRoom = null
+            selectedTab != 0 -> selectedTab = 0
+            else -> onLeave()
+        }
     }
     if (openedRoom != null) {
         PublicRoomScreen("", openedRoom!!, api, onBack = { openedRoom = null })

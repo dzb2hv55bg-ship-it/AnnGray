@@ -5,7 +5,12 @@ import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import android.os.StatFs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -54,6 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -69,7 +76,7 @@ fun CameraScreen(
     verifiedOwnerId: String,
     selectedRoomId: String? = null,
     onRoomSelected: (String) -> Unit = {},
-    onSaved: (File, Long) -> Unit,
+    onSaved: (File, Long, String?) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -100,25 +107,28 @@ fun CameraScreen(
     var secondsElapsed by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasCameraPermission = granted
-        permissionDenied = !granted
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        hasCameraPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        hasAudioPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        permissionDenied = !hasCameraPermission
     }
-    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasAudioPermission = granted
+    fun requestPermissions() {
+        val missing = buildList {
+            if (!hasCameraPermission) add(Manifest.permission.CAMERA)
+            if (!hasAudioPermission) add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
     }
+    LaunchedEffect(Unit) { requestPermissions() }
+    BackHandler { if (!isBusy) onClose() }
 
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
-        if (!hasAudioPermission) audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
-
-    val latestOutput = rememberUpdatedState(activeOutput)
+    val screenActive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
     val latestRecording = rememberUpdatedState(recording)
     val latestCameraProvider = rememberUpdatedState(cameraProvider)
     DisposableEffect(lifecycleOwner) {
         onDispose {
-            latestOutput.value?.let { cancelledPaths.add(it.absolutePath) }
+            // Leaving the camera finalizes a clip. Only the explicit cancel action discards it.
+            screenActive.set(false)
             latestRecording.value?.stop()
             latestCameraProvider.value?.unbindAll()
         }
@@ -172,7 +182,7 @@ fun CameraScreen(
                 detectTransformGestures { _, _, gesture, _ ->
                     val cam = activeCamera ?: return@detectTransformGestures
                     val current = cameraState.floatValue
-                    val newZoom = (current * (1f + gesture)).coerceIn(minZoom, maxZoom)
+                    val newZoom = (current * gesture).coerceIn(minZoom, maxZoom)
                     cameraState.floatValue = newZoom
                     cam.cameraControl.setZoomRatio(newZoom)
                 }
@@ -185,6 +195,7 @@ fun CameraScreen(
                                 previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
                                 val future = ProcessCameraProvider.getInstance(viewContext)
                                 future.addListener({
+                                    if (!screenActive.get()) return@addListener
                                     try {
                                         val provider = future.get()
                                         val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
@@ -210,7 +221,12 @@ fun CameraScreen(
                     )
                 }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (permissionDenied) "Для записи MOMENTO нужен доступ к камере." else "Запрашиваем доступ к камере…", color = Color.White)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (permissionDenied) "Для записи MOMENTO нужен доступ к камере." else "Запрашиваем доступ к камере…", color = Color.White)
+                        if (permissionDenied) {
+                            OutlinedButton(onClick = ::requestPermissions) { Text("Разрешить камеру") }
+                        }
+                    }
                 }
             }
             if (isRecording) {
@@ -244,6 +260,7 @@ fun CameraScreen(
                     val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
                     val output = File(directory, "moment_$stamp.mp4")
                     val options = FileOutputOptions.Builder(output).build()
+                    val destinationRoomId = selectedRoomId
                     errorMessage = null
                     secondsElapsed = 0
                     secondsLeft = 5
@@ -258,32 +275,35 @@ fun CameraScreen(
                             is VideoRecordEvent.Finalize -> {
                                 isRecording = false
                                 recording = null
-                                isBusy = false
+                                val cancelled = cancelledPaths.remove(output.absolutePath)
                                 activeOutput = null
-                                if (cancelledPaths.remove(output.absolutePath)) {
-                                    output.delete()
-                                    errorMessage = "Запись отменена"
-                                } else if (!event.hasError() && output.exists() && output.length() > 0L) {
-                                    val retriever = MediaMetadataRetriever()
-                                    val duration = try {
-                                        retriever.setDataSource(output.absolutePath)
-                                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                                    } catch (_: Exception) {
-                                        null
-                                    } finally {
-                                        try { retriever.release() } catch (_: Exception) { }
+                                val validEvent = !event.hasError() ||
+                                    event.error == VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE
+                                // Complete the file check even if the camera has left composition.
+                                CoroutineScope(Dispatchers.Main.immediate).launch {
+                                    val duration = withContext(Dispatchers.IO) {
+                                        val measured = if (!cancelled && validEvent && output.isFile && output.length() > 0) {
+                                            val retriever = MediaMetadataRetriever()
+                                            try {
+                                                retriever.setDataSource(output.absolutePath)
+                                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                                    ?.toLongOrNull()?.takeIf { it in 2_000L..5_000L }
+                                            } catch (_: Exception) {
+                                                null
+                                            } finally {
+                                                runCatching { retriever.release() }
+                                            }
+                                        } else null
+                                        if (measured == null) output.delete()
+                                        measured
                                     }
-                                    if (duration != null && duration in 2_000L..5_000L) {
-                                        // Keep the only successful file until the caller has indexed it.
-                                        try { onSaved(output, duration) }
-                                        catch (e: Exception) { errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}" }
-                                    } else {
-                                        output.delete()
-                                        errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                    isBusy = false
+                                    if (duration != null) onSaved(output, duration, destinationRoomId)
+                                    else errorMessage = when {
+                                        cancelled -> "Запись отменена"
+                                        validEvent -> "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                        else -> "Не удалось сохранить видео. Попробуй ещё раз."
                                     }
-                                } else {
-                                    output.delete()
-                                    errorMessage = "Не удалось сохранить видео. Попробуй ещё раз."
                                 }
                             }
                         }
@@ -298,7 +318,9 @@ fun CameraScreen(
                     }
                 },
                 enabled = hasCameraPermission && videoCapture != null && !isBusy,
-                modifier = Modifier.padding(bottom = 20.dp).size(86.dp),
+                modifier = Modifier.padding(bottom = 20.dp).size(86.dp).semantics {
+                    contentDescription = "Записать момент"
+                },
                 shape = CircleShape,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
             ) {

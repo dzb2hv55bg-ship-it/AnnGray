@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      capture_screens:
+        description: Capture the offline app on the Android emulator
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -117,7 +122,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-linux-hw-accel: false
-          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace --no-daemon
+          script: ${{ inputs.capture_screens && 'bash scripts/capture_android_screens.sh' || './gradlew :app:connectedDebugAndroidTest --stacktrace --no-daemon' }}
+      - name: Upload screenshots, logs and installed APK
+        if: always() && inputs.capture_screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOMENTO-emulator-audit
+          path: android-qa/
+          if-no-files-found: warn
   release:
     if: github.event_name == 'workflow_dispatch'
     needs: debug

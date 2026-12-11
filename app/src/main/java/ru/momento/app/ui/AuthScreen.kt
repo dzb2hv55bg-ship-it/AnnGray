@@ -23,6 +23,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
@@ -63,7 +64,8 @@ import ru.momento.app.network.MomentoSessionVault
 fun AuthScreen(
     vault: MomentoSessionVault,
     onAuthenticated: (MomentoAuthSession) -> Unit,
-    onGuest: () -> Unit = {}
+    onGuest: () -> Unit = {},
+    onBack: (() -> Unit)? = null
 ) {
     var contactType by rememberSaveable { mutableStateOf("EMAIL") }
     var contact by rememberSaveable { mutableStateOf("") }
@@ -155,6 +157,9 @@ fun AuthScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                if (onBack != null) {
+                    item { TextButton(onClick = onBack) { Text("Вернуться в гостевой режим") } }
+                }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         androidx.compose.material3.Surface(

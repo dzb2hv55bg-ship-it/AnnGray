@@ -80,10 +80,12 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                         .also { rooms.saveRemoteId(room.id,it) }
                     val links = rooms.momentsForRoom(room.id)
                     if (links.isEmpty()) continue
+                    val moments = database.momentsByIds(links.map { it.momentId })
+                    val pendingSyncIds = database.roomSyncItems().filter { it.second == room.id }.map { it.first }.toSet()
                     var complete = true
                     for (link in links) {
                         if (rooms.roomById(room.id) == null || vault.readVerifiedAccountId() != expectedOwner) return@withContext Result.failure()
-                        val local = database.getMoments().firstOrNull { it.id == link.momentId }
+                        val local = moments[link.momentId]
                         if (local == null) { complete=false;break }
                         // A recorded moment is not automatically uploaded without explicit publication.
                         if (local.remoteMomentId == null) {
@@ -91,7 +93,7 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                                 database.queueUpload(local.id)
                             complete=false;break
                         }
-                        if (database.roomSyncItems().any { it.first == local.id && it.second == room.id }) {
+                        if (local.id in pendingSyncIds) {
                             client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)
                             database.setRoomSyncPhase(local.id,"DONE")
                         } else {
@@ -103,7 +105,7 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                         // A permanently failed local upload requires explicit user action;
                         // do not spin forever and do not discard the original video.
                         val blocked = links.any { link ->
-                            database.getMoments().firstOrNull { it.id == link.momentId }
+                            moments[link.momentId]
                                 ?.uploadState == LocalMomentDatabase.UPLOAD_FAILED
                         }
                         return@withContext if (blocked) Result.failure() else Result.retry()
@@ -128,13 +130,15 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
 
     companion object {
         private const val OWNER_KEY = "verified_owner_id"
+
+        fun workName(verifiedOwnerId: String): String = "momento_upload_$verifiedOwnerId"
         fun enqueue(context: Context, verifiedOwnerId: String) {
             val request = OneTimeWorkRequestBuilder<MomentUploadWorker>()
                 .setInputData(workDataOf(OWNER_KEY to verifiedOwnerId))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                "momento_upload_$verifiedOwnerId", ExistingWorkPolicy.APPEND_OR_REPLACE, request
+                workName(verifiedOwnerId), ExistingWorkPolicy.APPEND_OR_REPLACE, request
             )
         }
     }

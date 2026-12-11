@@ -143,13 +143,22 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
     }
 
     @Synchronized
-    fun getMoments(): List<LocalMoment> {
+    fun getMoments(): List<LocalMoment> = readMoments()
+
+    @Synchronized
+    fun momentsByIds(ids: Collection<String>): Map<String, LocalMoment> =
+        ids.distinct().chunked(500).flatMap { batch ->
+            val placeholders = batch.joinToString(",") { "?" }
+            readMoments("id IN ($placeholders)", batch.toTypedArray())
+        }.associateBy { it.id }
+
+    private fun readMoments(selection: String? = null, args: Array<String>? = null): List<LocalMoment> {
         val result = mutableListOf<LocalMoment>()
         val staleIds = mutableListOf<String>()
         readableDatabase.query(
             "moments",
             arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id"),
-            null, null, null, null, "captured_at_ms DESC"
+            selection, args, null, null, "captured_at_ms DESC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val path = cursor.getString(1)
@@ -184,9 +193,8 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
 
     /** WorkManager may only process records explicitly queued by the owner. */
     @Synchronized
-    fun queuedMoments(): List<LocalMoment> = getMoments().filter {
-        it.uploadState == UPLOAD_QUEUED && it.uploadRequestId != null
-    }
+    fun queuedMoments(): List<LocalMoment> =
+        readMoments("upload_state = ? AND upload_request_id IS NOT NULL", arrayOf(UPLOAD_QUEUED))
 
     @Synchronized
     fun updateUploadState(momentId: String, state: String) {

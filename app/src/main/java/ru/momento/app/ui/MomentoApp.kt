@@ -1,5 +1,6 @@
 package ru.momento.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.work.WorkManager
 import androidx.credentials.CredentialManager
 import androidx.credentials.ClearCredentialStateRequest
 import com.vk.id.VKID
@@ -152,15 +154,18 @@ fun MomentoApp() {
         return
     }
     if (authSession == null) {
-        if (guestPublishing) {
-            androidx.compose.material3.TextButton(onClick = { guestPublishing = false }) {
-                Text("Отмена — вернуться в гостевой режим")
-            }
-            if (!guestLoginOnly) Text("Чтобы записывать и публиковать моменты, сначала войди в аккаунт.", modifier = Modifier.padding(16.dp))
-        }
-        AuthScreen(vault = sessionVault,
-            onAuthenticated = { authSession = it; if (guestPublishing && !guestLoginOnly) selectedTab = Tab.CREATE; guestPublishing = false; guestMode = false },
-            onGuest = { guestMode = true; guestPublishing = false })
+        BackHandler(enabled = guestPublishing) { guestPublishing = false }
+        AuthScreen(
+            vault = sessionVault,
+            onAuthenticated = {
+                authSession = it
+                if (guestPublishing && !guestLoginOnly) selectedTab = Tab.CREATE
+                guestPublishing = false
+                guestMode = false
+            },
+            onGuest = { guestMode = true; guestPublishing = false },
+            onBack = if (guestPublishing) ({ guestPublishing = false }) else null
+        )
         return
     }
     // Fail closed until /auth/me verifies which account owns the local archive.
@@ -204,14 +209,30 @@ fun MomentoApp() {
     val localSpaces = remember(accountId) { mutableStateListOf<LocalSpace>() }
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
     var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(initialRoom) }
-    var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
-    fun refreshRoomLinks(roomId: String) {
-        scope.launch { activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) } }
+    var activeRoomLinks by remember(spacesDatabase, activeRoomId) {
+        mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>())
+    }
+    var roomLinksRevision by remember(spacesDatabase) { mutableStateOf(0) }
+    LaunchedEffect(spacesDatabase, activeRoomId, roomLinksRevision) {
+        val roomId = activeRoomId ?: return@LaunchedEffect
+        activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) }
     }
     fun openRoom(roomId: String) {
         activeRoomId = roomId
-        refreshRoomLinks(roomId)
         selectedTab = Tab.ROOM_DETAIL
+    }
+    BackHandler(enabled = selectedTab != Tab.SPACES && selectedTab != Tab.RECORD) {
+        archiveError = null
+        selectedTab = when (selectedTab) {
+            Tab.ARCHIVE, Tab.CALENDAR, Tab.CAPSULES -> Tab.PROFILE
+            Tab.ROOM_PLAYER -> Tab.ROOM_DETAIL
+            Tab.ROOM_DETAIL -> Tab.MINE
+            Tab.SUBSCRIPTIONS -> if (publicRoomId != null) {
+                publicRoomId = null
+                Tab.SUBSCRIPTIONS
+            } else Tab.SPACES
+            else -> Tab.SPACES
+        }
     }
     // Resume only owner-approved QUEUED uploads; no automatic publication to rooms.
     LaunchedEffect(database, accountId) {
@@ -234,19 +255,17 @@ fun MomentoApp() {
             context, rooms.filter { it.status != "COMPLETED" && it.status != "DELETED" }.map { it.id }.toSet()
         )
     }
-    // WorkManager writes to SQLite outside Compose state. Refresh only while the
-    // archive is visible and uploads are pending; otherwise the UI can show
-    // "Отправляется" forever after the background worker has finished.
     LaunchedEffect(database, selectedTab) {
         if (selectedTab != Tab.ARCHIVE) return@LaunchedEffect
-        while (true) {
-            delay(2_000L)
-            val latest = withContext(Dispatchers.IO) { database.getMoments() }
-            if (latest != savedMoments.toList()) {
-                savedMoments.clear()
-                savedMoments.addAll(latest)
+        WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWorkFlow(ru.momento.app.data.MomentUploadWorker.workName(accountId))
+            .collect {
+                val latest = withContext(Dispatchers.IO) { database.getMoments() }
+                if (latest != savedMoments.toList()) {
+                    savedMoments.clear()
+                    savedMoments.addAll(latest)
+                }
             }
-        }
     }
 
     Scaffold(
@@ -312,22 +331,28 @@ fun MomentoApp() {
                 if (room == null) Text("Комната не найдена") else RoomMomentsScreen(
                     room, savedMoments, activeRoomLinks,
                     onRemove = { id -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.removeMoment(room.id, id) }; refreshRoomLinks(room.id)
+                        withContext(Dispatchers.IO) { spacesDatabase.removeMoment(room.id, id) }; roomLinksRevision++
                     } },
                     onSeries = { id, series -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.setSeries(room.id, id, series) }; refreshRoomLinks(room.id)
+                        withContext(Dispatchers.IO) { spacesDatabase.setSeries(room.id, id, series) }; roomLinksRevision++
                     } },
                     onPlay = { selectedTab = Tab.ROOM_PLAYER },
                     onRecord = { selectedTab = Tab.RECORD },
                     onPublish = {
                         scope.launch {
                             val result = runCatching { withContext(Dispatchers.IO) {
-                                spacesDatabase.requestPublication(room.id)
-                                spacesDatabase.momentsForRoom(room.id).forEach { link ->
-                                    database.markForRoomSync(link.momentId,room.id)
-                                    val moment = database.getMoments().firstOrNull { it.id == link.momentId }
-                                    if (moment?.remoteMomentId == null) database.queueUpload(link.momentId)
+                                val links = spacesDatabase.momentsForRoom(room.id)
+                                val moments = database.momentsByIds(links.map { it.momentId })
+                                check(links.isNotEmpty() && moments.size == links.size) {
+                                    "Проверь, что все видео комнаты доступны на устройстве"
                                 }
+                                links.forEach { link ->
+                                    database.markForRoomSync(link.momentId, room.id)
+                                    if (moments.getValue(link.momentId).remoteMomentId == null) {
+                                        database.queueUpload(link.momentId)
+                                    }
+                                }
+                                spacesDatabase.requestPublication(room.id)
                             } }
                             result.onSuccess {
                                 localSpaces.clear(); localSpaces.addAll(withContext(Dispatchers.IO) { spacesDatabase.getSpaces() })
@@ -369,7 +394,7 @@ fun MomentoApp() {
                 roomNames = localSpaces.map { it.id to it.name },
                 selectedRoomId = activeRoomId,
                 onRoomSelected = { activeRoomId = it },
-                onSaved = { file, durationMillis ->
+                onSaved = { file, durationMillis, roomId ->
                     scope.launch {
                         val record = runCatching {
                             withContext(Dispatchers.IO) { database.insertMoment(file, durationMillis) }
@@ -379,8 +404,7 @@ fun MomentoApp() {
                         }
                         archiveError = null
                         savedMoments.add(0, record)
-                        if (activeRoomId != null) {
-                            val roomId = activeRoomId!!
+                        if (roomId != null) {
                             runCatching { withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, record.id) } }
                                 .onFailure { archiveError = "Видео сохранено, но не добавлено в комнату" }
                             // A published public room is an ongoing vlog: newly captured moments
@@ -394,9 +418,11 @@ fun MomentoApp() {
                                 if (queued) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
                                 else archiveError = "Момент сохранён локально, но не поставлен в очередь."
                             }
-                            refreshRoomLinks(roomId)
-                            selectedTab = Tab.ROOM_DETAIL
-                        } else selectedTab = Tab.ARCHIVE
+                            if (roomId == activeRoomId) {
+                                roomLinksRevision++
+                                if (selectedTab == Tab.RECORD) selectedTab = Tab.ROOM_DETAIL
+                            }
+                        } else if (selectedTab == Tab.RECORD) selectedTab = Tab.ARCHIVE
                     }
                 },
                 onClose = { selectedTab = if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
