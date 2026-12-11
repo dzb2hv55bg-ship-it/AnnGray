@@ -456,9 +456,8 @@ fun MomentoApp() {
                 onOpenCapsules = { selectedTab = Tab.CAPSULES },
                 onRecord = { activeRoomId = null; selectedTab = Tab.RECORD }
             )
-            }
-            }
         }
+    }
     }
 }
 
