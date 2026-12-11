@@ -10,17 +10,16 @@ object RoomReminderRules {
     const val END_MINUTE = 21 * 60
     const val MIN_GAP = 45
 
-    /** User-tunable settings persisted in momento_account_alarms prefs. */
+    /** User-tunable reminder settings. Pure Kotlin — no Android dependencies. */
     data class Settings(val count: Int, val startMinute: Int, val endMinute: Int, val minGap: Int) {
+        init {
+            require(count in 1..8) { "count out of range" }
+            require(startMinute in 5 * 60..12 * 60) { "start out of range" }
+            require(endMinute in 18 * 60..23 * 60) { "end out of range" }
+            require(minGap in 15..180) { "gap out of range" }
+        }
         companion object {
             val DEFAULT = Settings(COUNT, START_MINUTE, END_MINUTE, MIN_GAP)
-            fun load(prefs: android.content.SharedPreferences): Settings {
-                val count = prefs.getInt("settings_count", COUNT).coerceIn(1, 8)
-                val start = prefs.getInt("settings_start", START_MINUTE).coerceIn(5 * 60, 12 * 60)
-                val end = prefs.getInt("settings_end", END_MINUTE).coerceIn(18 * 60, 23 * 60)
-                val gap = prefs.getInt("settings_gap", MIN_GAP).coerceIn(15, 180)
-                return Settings(count, start, end, gap)
-            }
         }
     }
 

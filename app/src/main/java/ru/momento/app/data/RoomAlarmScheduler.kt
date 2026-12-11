@@ -110,7 +110,17 @@ object RoomAlarmScheduler {
             .apply()
         reschedule(context)
     }
-    fun currentSettings(context: Context) = RoomReminderRules.Settings.load(prefs(context))
+    fun currentSettings(context: Context): RoomReminderRules.Settings {
+        val p = prefs(context)
+        return runCatching {
+            RoomReminderRules.Settings(
+                p.getInt("settings_count", RoomReminderRules.COUNT),
+                p.getInt("settings_start", RoomReminderRules.START_MINUTE),
+                p.getInt("settings_end", RoomReminderRules.END_MINUTE),
+                p.getInt("settings_gap", RoomReminderRules.MIN_GAP)
+            )
+        }.getOrDefault(RoomReminderRules.Settings.DEFAULT)
+    }
     @Synchronized fun setEnabled(context: Context, enabled: Boolean) {
         migrateLegacy(context)
         val data = load(context)
@@ -181,7 +191,7 @@ object RoomAlarmScheduler {
         val last = data.optLong("delivered", -1L)
         val next = (0L..1L).asSequence().flatMap { offset ->
             val date = today.plusDays(offset)
-            val settings = RoomReminderRules.Settings.load(prefs(context))
+            val settings = currentSettings(context)
             val slots = if (offset == 0L && count >= settings.count) emptyList()
                         else RoomReminderRules.slots(account, date, settings)
             slots.asSequence().map { minute ->
