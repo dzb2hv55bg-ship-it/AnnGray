@@ -96,7 +96,7 @@ jobs:
         with:
           cmdline-tools-version: '14742923'
           packages: 'platform-tools'
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
       - run: bash scripts/restore_gradle_wrapper.sh
       - name: Enable hardware acceleration for the emulator
         run: |
@@ -106,7 +106,7 @@ jobs:
           fi
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          emulator -accel-check
+          "$ANDROID_HOME/emulator/emulator" -accel-check
       - name: Run instrumented tests on emulator
         env:
           ORG_GRADLE_PROJECT_momentoAllowOfflinePreview: 'true'
