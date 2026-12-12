@@ -16,7 +16,7 @@ cd android
 
 Отладочный APK создаётся в `android/app/build/outputs/apk/debug/app-debug.apk` после успешной сборки. Для запуска отладочной версии нужен Metro. Для автономного тестового APK используйте профиль EAS `preview`.
 
-Плагин `plugins/with-android-build-resources.js` выставляет для Gradle heap 1536 МиБ, metaspace 384 МиБ и два воркера. Параллельная конфигурация проектов выключена. Kotlin компилируется в процессе Gradle. Для локальной проверки одной архитектуры можно передать `-PreactNativeArchitectures=arm64-v8a`.
+Плагин `plugins/with-android-build-resources.js` выставляет для Gradle heap 1536 МиБ, metaspace 768 МиБ и два воркера. Параллельная конфигурация проектов выключена. Kotlin компилируется в процессе Gradle. Для локальной проверки одной архитектуры можно передать `-PreactNativeArchitectures=arm64-v8a`.
 
 ## EAS и CI
 

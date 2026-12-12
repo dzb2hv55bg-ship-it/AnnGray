@@ -1,7 +1,7 @@
 const { withGradleProperties } = require('expo/config-plugins');
 
 const defaults = {
-  'org.gradle.jvmargs': '-Xmx1536m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8',
+  'org.gradle.jvmargs': '-Xmx1536m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8',
   'org.gradle.workers.max': '2',
   'org.gradle.parallel': 'false',
   'kotlin.compiler.execution.strategy': 'in-process',

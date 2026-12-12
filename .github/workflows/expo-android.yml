@@ -39,7 +39,7 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:assembleDebug --console=plain
+      - run: ./gradlew :app:assembleDebug --console=plain --stacktrace
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
