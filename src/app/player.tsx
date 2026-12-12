@@ -94,7 +94,7 @@ export default function Player() {
   const [failed, setFailed] = useState(false);
   const preferences=useAppPreferences();
   const [watermarkOverride,setWatermark]=useState<boolean>();
-  const watermark=watermarkOverride ?? preferences.watermark;
+  const watermark=watermarkOverride ?? (preferences.watermark || !!(room && isRecap));
   const [saveError, setSaveError] = useState<string>();
   const [savedResult,setSavedResult]=useState<Extract<ReturnType<typeof exportSnapshot>,{status:'done'}>['result']>();
   const job = useSyncExternalStore(subscribeToExport, exportSnapshot, exportSnapshot);
@@ -207,7 +207,7 @@ export default function Player() {
   }
   function exportClips(clips: Moment[], audio:RecapAudioMix=originalAudio) {
     setSaveError(undefined);
-    void beginExport(clips, watermark || !!(room && isRecap),audio);
+    void beginExport(clips, watermark,audio);
   }
 
   return <Section title={recap === 'week' ? 'Моменты недели' : room ? 'Моменты комнаты' : 'Моменты дня'}>
@@ -239,7 +239,7 @@ export default function Player() {
           <Clip key={item.id} moment={item} active={item.id===moment.id} play={playing} onEnd={advance} setProgress={setProgress}
             onAudio={setHasOriginal} onLevel={setAudioActivity} monitor={isRecap && soundtrack!==null && gains.original>0}
             mixVolume={isRecap ? item.id===moment.id ? originalLevel : 0 : undefined} />)}
-        {watermark || (room && isRecap) ? <View pointerEvents="none" className="absolute left-3 top-3 rounded bg-graphite/80 px-2 py-1">
+        {watermark ? <View pointerEvents="none" className="absolute left-3 top-3 rounded bg-graphite/80 px-2 py-1">
           <Text className="font-mono text-xs text-white">{moment.author && room ? moment.author+' · ' : ''}{clipTimestamp(moment.capturedAt)}</Text>
         </View> : !isRecap && <View pointerEvents="none" className="absolute left-3 top-3 gap-1 rounded-xl bg-graphite/80 px-3 py-2">
           <Text className="text-white">{new Date(moment.capturedAt).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'})}</Text>
@@ -263,7 +263,7 @@ export default function Player() {
       </View>
       <View className="flex-row flex-wrap gap-2">
         {!room && !capsule && <ShareToRoom key={moment.id} momentId={moment.id} onOpen={()=>setPlaying(false)} />}
-        {!(room && isRecap) && <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(!watermark)} />}
+        <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(!watermark)} />
         {canExport && job.status !== 'running' && <>
           <Choice label="Экспорт клипа" selected={false} onPress={() => exportClips([moment])} />
           {isRecap && <Choice label="Экспорт подборки" selected onPress={() => exportClips(moments,audioMix)} />}
