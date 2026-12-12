@@ -5,7 +5,7 @@ import { listMoments } from '../../features/store';
 import type { Moment } from '../../features/types';
 import { icons } from '../../features/icons';
 import { useCallback, useState } from 'react';
-import { Text, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { Choice } from '../../components/ui/choice';
 import { Screen } from '../../components/ui/screen';
 
@@ -21,6 +21,7 @@ const emptyTitle: Record<Period, string> = {
 export default function DiaryScreen() {
   const [period, setPeriod] = useState<Period>('Сегодня');
   const router = useRouter();
+  const [selectedDate, setSelectedDate] = useState<string>();
   const [moments, setMoments] = useState<Moment[]>([]);
   const [failed, setFailed] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -32,32 +33,52 @@ export default function DiaryScreen() {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   if (period === 'Неделя') start.setDate(start.getDate() - 6);
-  const days = [...new Set(moments.filter(item => period === 'Всё время' || item.capturedAt >= start.getTime())
-    .map(item => new Date(item.capturedAt).toDateString()))];
+  const byDay = new Map<string, Moment[]>();
+  for (const moment of moments) {
+    if (period !== 'Всё время' && moment.capturedAt < start.getTime()) continue;
+    const day = new Date(moment.capturedAt).toDateString();
+    const clips = byDay.get(day);
+    if (clips) clips.push(moment);
+    else byDay.set(day, [moment]);
+  }
+  const dates = Array.from({length: 7}, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return date;
+  });
+  const days = [...byDay.keys()].filter(day => !selectedDate || selectedDate === day);
   const dark = useColorScheme() === 'dark';
 
   return (
     <Screen>
       <View className="mx-auto w-full max-w-xl gap-6 px-5 pb-8 pt-4">
-        <Text className="text-sm font-bold tracking-widest text-brand dark:text-night-brand">MOMENTO</Text>
-        <View className="gap-2">
-          <Text accessibilityRole="header" className="text-4xl font-bold text-ink dark:text-night-ink">
-            Мой дневник
-          </Text>
-          <Text className="text-base text-muted dark:text-night-muted">
-            Короткие видео из твоей жизни, собранные по дням.
-          </Text>
-        </View>
+        <Text accessibilityRole="header" className="text-4xl font-bold text-ink dark:text-night-ink">Мой дневник</Text>
         <View className="flex-row flex-wrap gap-2">
           {periods.map((option) => (
-            <Choice key={option} label={option} selected={period === option} onPress={() => setPeriod(option)} />
+            <Choice key={option} label={option} selected={period === option} onPress={() => {setPeriod(option); setSelectedDate(undefined);}} />
           ))}
         </View>
+        {period === 'Неделя' && <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View className="flex-row gap-0.5">
+            {dates.map(date => {
+              const key = date.toDateString();
+              const selected = selectedDate === key;
+              const count = byDay.get(key)?.length ?? 0;
+              return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected}}
+                accessibilityLabel={date.toLocaleDateString('ru-RU', {day:'numeric', month:'long', weekday:'long'}) + ' · ' + count}
+                onPress={() => setSelectedDate(selected ? undefined : key)}
+                className={'min-h-12 min-w-11 items-center justify-center rounded-2xl px-2 py-2 ' + (selected ? 'bg-brand-soft dark:bg-night-surface' : 'bg-paper dark:bg-graphite')}>
+                <Text className="text-xs text-muted dark:text-night-muted">{date.toLocaleDateString('ru-RU', {weekday:'short'})}</Text>
+                <Text className={'font-semibold ' + (count ? 'text-brand dark:text-night-brand' : 'text-ink dark:text-night-ink')}>{date.getDate()}</Text>
+              </Pressable>;
+            })}
+          </View>
+        </ScrollView>}
         {days.length ? days.map(day => <View key={day} className="gap-2">
           <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">
             {new Date(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
           </Text>
-          <MomentStrip moments={moments.filter(item => new Date(item.capturedAt).toDateString() === day)}
+          <MomentStrip moments={byDay.get(day) ?? []}
             onOpen={id => router.push({ pathname: '/player', params: { day, clip: String(id) } })} />
         </View>) :
         <View className="items-center gap-3 rounded-3xl bg-paper px-6 py-10 dark:bg-night-surface">
@@ -65,11 +86,9 @@ export default function DiaryScreen() {
             <icons.Clapperboard size={28} color={dark ? colors['night-brand'] : colors.brand} />
           </View>
           <Text accessibilityRole="header" accessibilityLiveRegion="polite" className="text-center text-xl font-semibold text-ink dark:text-night-ink">
-            {failed ? 'Не удалось открыть дневник' : emptyTitle[period]}
+            {failed ? 'Не удалось открыть дневник' : selectedDate ? 'За этот день нет моментов' : emptyTitle[period]}
           </Text>
-          <Text className="text-center text-base text-muted dark:text-night-muted">
-            Здесь будут твои сохранённые моменты.
-          </Text>
+          {!failed && <Choice label="Открыть камеру" selected onPress={() => router.navigate('/camera')} />}
         </View>}
       </View>
     </Screen>

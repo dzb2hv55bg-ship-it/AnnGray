@@ -16,7 +16,7 @@ const day = encodeURIComponent(days[0].toDateString());
 const populated = {
   '06-diary-filled':'/', '07-player-slide-1':`/player?day=${day}&clip=1`,
   '08-player-slide-2':`/player?day=${day}&clip=2`, '09-player-slide-3':`/player?day=${day}&clip=3`,
-  '10-room-series':'/room?id=7',
+  '10-room-series':'/room?id=7', '11-room-player':'/player?room=7&clip=2',
 };
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -40,7 +40,8 @@ try {
         await screen.getByRole('button', {name:'Неделя', exact:true}).click();
         await screen.getByRole('heading', {name:'9 декабря'}).waitFor();
       }
-      if (/^0[789]-player/.test(file)) await screen.getByText(/^Момент [123] из 3$/).waitFor();
+      if (/^0[789]-player/.test(file)) await screen.getByLabel(/^Момент [123] из 3$/).waitFor();
+      if (file === '11-room-player') await screen.getByRole('button',{name:'Поставить реакцию'}).waitFor();
       if (file === '10-room-series') await screen.getByRole('heading',{name:'Тихие выходные'}).waitFor();
       await screen.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode().catch(() => undefined))); });
       await screen.waitForTimeout(240);
@@ -73,6 +74,12 @@ try {
             chunks.push(`<defs><clipPath id="${id}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${radius}"/></clipPath></defs>`);
             chunks.push(`<image href="${source}" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`);
           }
+          const clips = [css.overflowX, css.overflowY].some(value => ['auto', 'scroll', 'hidden', 'clip'].includes(value));
+          if (clips) {
+            const id = 'overflow-' + chunks.length;
+            const radius = parseFloat(css.borderTopLeftRadius) || 0;
+            chunks.push(`<defs><clipPath id="${id}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${radius}"/></clipPath></defs><g clip-path="url(#${id})">`);
+          }
           for (const child of el.childNodes) {
             if (child instanceof Element) render(child);
             else if (child instanceof Text && child.textContent?.trim()) {
@@ -93,6 +100,7 @@ try {
               }
             }
           }
+          if (clips) chunks.push('</g>');
         }
         render(document.body);
         return chunks.join('\n') + '\n</svg>\n';

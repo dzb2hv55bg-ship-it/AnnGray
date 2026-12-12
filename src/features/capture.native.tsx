@@ -3,6 +3,8 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import { Directory, File, Paths } from 'expo-file-system';
 import { createVideoPlayer } from 'expo-video';
 import { useCallback, useRef, useState } from 'react';
+import { RotateCcw, Circle } from 'lucide-react-native';
+import { MediaButton } from '../components/ui/media-button';
 import { Text, View } from 'react-native';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
@@ -30,6 +32,7 @@ function readDuration(uri: string) {
 export default function Capture() {
   const [permission, request] = useCameraPermissions();
   const [microphone, requestMicrophone] = useMicrophonePermissions();
+  const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [zoom, setZoom] = useState(0);
   const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>>>([]);
   const [roomId, setRoomId] = useState<number | null>(null);
@@ -75,8 +78,21 @@ export default function Capture() {
   }
   return <Section title="Камера">
     {permission?.granted ? focused && <>
-      <CameraView ref={camera} mode="video" zoom={zoom} mute={!sound || !microphone?.granted} onCameraReady={() => setReady(true)}
-        onMountError={() => { setReady(false); setMessage('Камера недоступна'); }} style={{ height: 360 }} />
+      <View className="relative aspect-[9/16] max-h-[500px] overflow-hidden rounded-3xl bg-night-surface">
+      <CameraView ref={camera} mode="video" facing={facing} zoom={zoom} mute={!sound || !microphone?.granted} onCameraReady={() => setReady(true)}
+        onMountError={() => { setReady(false); setMessage('Камера недоступна'); }} style={{ flex: 1 }} />
+      <View className="absolute inset-x-3 bottom-3 flex-row items-center justify-between">
+        <View className="h-12 w-12" />
+        <MediaButton label={recording ? 'Идёт запись' : 'Записать момент'} disabled={!ready || recording} onPress={() => void record()}>
+          <Circle color="white" fill={recording ? '#DC2626' : 'white'} size={28} />
+        </MediaButton>
+        <MediaButton label="Переключить камеру" disabled={recording || !ready} onPress={() => {
+          setReady(false);
+          setFacing(value => value === 'back' ? 'front' : 'back');
+          setZoom(0);
+        }}><RotateCcw color="white" size={20} /></MediaButton>
+      </View>
+      </View>
       {!recording && <>
         <View className="flex-row flex-wrap gap-2">
           <Choice label={sound && microphone?.granted ? "Выключить звук" : "Включить звук"} selected={sound && !!microphone?.granted} onPress={() => {
@@ -94,7 +110,7 @@ export default function Capture() {
           {rooms.map(room => <Choice key={room.id} label={room.name} selected={room.id === roomId} onPress={() => setRoomId(room.id)} />)}
         </View>
       </>}
-      <Choice label={recording ? 'Идёт запись…' : 'Записать момент'} selected onPress={() => void record()} />
+      {recording && <Text accessibilityLiveRegion="polite" className="text-ink dark:text-night-ink">Идёт запись…</Text>}
     </> : permission?.canAskAgain === false ?
       <Text className="text-muted dark:text-night-muted">Разреши камеру в настройках устройства.</Text> :
       <Choice label="Разрешить камеру" selected onPress={() => void request()} />}

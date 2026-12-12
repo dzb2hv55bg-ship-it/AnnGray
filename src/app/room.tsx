@@ -1,7 +1,8 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { MomentStrip } from '../components/ui/moment-strip';
+import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
 import { listMoments, listRooms } from '../features/store';
 import type { Moment, Room } from '../features/types';
@@ -22,8 +23,9 @@ export default function RoomScreen() {
     return () => { active = false; };
   }, [id]));
   return <Section title={room?.name ?? 'Комната'}>
-    <Text className="text-muted dark:text-night-muted">{failed ? 'Не удалось открыть комнату' : 'Серия моментов'}</Text>
-    {clips.length ? <MomentStrip moments={clips}
+    <View className="self-start"><Choice label="Назад" selected={false} onPress={() => router.canGoBack() ? router.back() : router.replace('/rooms')} /></View>
+    {failed ? <Text accessibilityRole="alert" className="text-ink dark:text-night-ink">Не удалось открыть комнату.</Text> :
+      clips.length ? <MomentStrip moments={clips} large
       onOpen={clip => router.push({pathname:'/player',params:{room:id,clip:String(clip)}})} /> :
       <Text className="text-ink dark:text-night-ink">В комнате пока нет клипов.</Text>}
   </Section>;

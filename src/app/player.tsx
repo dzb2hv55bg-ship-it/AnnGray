@@ -2,6 +2,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import { ChevronLeft, ChevronRight, Heart, Pause, Play } from 'lucide-react-native';
+import { MediaButton } from '../components/ui/media-button';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
 import { listCapsules, listMoments } from '../features/store';
@@ -20,14 +22,14 @@ function Clip({ moment, onEnd, setProgress }: { moment: Moment; onEnd: () => voi
     return () => { end.remove(); time.remove(); state.remove(); };
   }, [player, moment.duration, setProgress, onEnd]);
   return <>
-    <VideoView player={player} nativeControls={false} style={{width:'100%',height:350}} />
-    <Choice label={playing ? 'Пауза' : 'Воспроизвести'} selected onPress={() => {
+    <VideoView player={player} nativeControls={false} contentFit="contain" style={{position:'absolute',inset:0}} />
+    <View className="absolute bottom-3 self-center"><MediaButton label={playing ? 'Пауза' : 'Воспроизвести'} onPress={() => {
       if (playing) player.pause();
       else {
         if (player.currentTime >= moment.duration - 0.1) player.currentTime = 0;
         player.play();
       }
-    }} />
+    }}>{playing ? <Pause color="white" size={20} /> : <Play color="white" size={20} />}</MediaButton></View>
   </>;
 }
 
@@ -37,8 +39,10 @@ export default function Player() {
   const [moments, setMoments] = useState<Moment[]>([]);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [previewHearts, setPreviewHearts] = useState<Record<number, boolean>>({});
+  const [demoPlaying, setDemoPlaying] = useState(true);
   const [failed, setFailed] = useState(false);
-  const select = useCallback((value: number) => { setIndex(value); setProgress(0); }, []);
+  const select = useCallback((value: number) => { setIndex(value); setProgress(0); setDemoPlaying(true); }, []);
   useFocusEffect(useCallback(() => {
     let active = true;
     const load = async () => {
@@ -63,31 +67,42 @@ export default function Player() {
     else setProgress(1);
   }, [index, moments.length, select]);
   return <Section title={room ? 'Моменты комнаты' : 'Моменты дня'}>
-    <Choice label="Назад" selected={false} onPress={() => {
+    <View className="self-start"><Choice label="Назад" selected={false} onPress={() => {
       if (router.canGoBack()) router.back();
       else router.replace('/');
-    }} />
+    }} /></View>
     {moment ? <>
       <View className="flex-row gap-1" accessibilityLabel={`Момент ${index + 1} из ${moments.length}`}>
         {moments.map((item, position) => <View key={item.id} className="h-1 flex-1 overflow-hidden rounded bg-brand-soft dark:bg-night-surface">
-          <View className="h-full bg-brand dark:bg-night-brand" style={{width:`${(position < index ? 1 : position === index ? Math.min(1, Math.max(moment.poster ? .42 : progress, 0)) : 0) * 100}%`}} />
+          <View className="h-full bg-brand dark:bg-night-brand" style={{width:`${(position < index ? 1 : position === index ? Math.min(1, Math.max(!moment.uri && moment.poster ? .42 : progress, 0)) : 0) * 100}%`}} />
         </View>)}
       </View>
-      <View className="relative overflow-hidden rounded-3xl bg-night-surface">
-        {moment.poster ? <Image accessibilityLabel="Кадр из момента" source={{uri:moment.poster}}
-          resizeMode="cover" style={{width:'100%',height:350}} /> :
+      <View className="relative aspect-[9/16] max-h-[560px] w-full overflow-hidden rounded-3xl bg-night-surface">
+        {!moment.uri && moment.poster ? <Image accessibilityLabel="Кадр из момента" source={{uri:moment.poster}}
+          resizeMode="cover" style={{width:'100%',height:'100%'}} /> :
           <Clip key={moment.id} moment={moment} onEnd={advance} setProgress={setProgress} />}
-        <View pointerEvents="none" className="absolute left-3 top-3 gap-1 rounded-xl bg-graphite px-3 py-2">
+        <View pointerEvents="none" className="absolute left-3 top-3 gap-1 rounded-xl bg-graphite/80 px-3 py-2">
           <Text className="text-white">{new Date(moment.capturedAt).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'})}</Text>
           {moment.location && <Text className="text-white">{moment.location}</Text>}
         </View>
+        {room && !moment.uri && moment.poster && <View className="absolute right-3 top-3">
+          <MediaButton label={previewHearts[moment.id] ? 'Убрать реакцию' : 'Поставить реакцию'}
+            onPress={() => setPreviewHearts(value => ({...value, [moment.id]: !value[moment.id]}))}>
+            <Heart color="white" fill={previewHearts[moment.id] ? 'white' : 'none'} size={22} />
+          </MediaButton>
+        </View>}
+        <View className="absolute bottom-3 left-3">
+          <MediaButton label="Предыдущий момент" disabled={index === 0} onPress={() => select(index - 1)}><ChevronLeft color="white" size={22} /></MediaButton>
+        </View>
+        {!moment.uri && moment.poster && <View className="absolute bottom-3 self-center">
+          <MediaButton label={demoPlaying ? 'Пауза' : 'Воспроизвести'} onPress={() => setDemoPlaying(value => !value)}>
+            {demoPlaying ? <Pause color="white" size={20} /> : <Play color="white" size={20} />}
+          </MediaButton>
+        </View>}
+        <View className="absolute bottom-3 right-3">
+          <MediaButton label="Следующий момент" disabled={index + 1 >= moments.length} onPress={() => select(index + 1)}><ChevronRight color="white" size={22} /></MediaButton>
+        </View>
       </View>
-      <View className="flex-row flex-wrap gap-2">
-        {index > 0 && <Choice label="Предыдущий" selected={false} onPress={() => select(index - 1)} />}
-        {moment.poster && <Choice label={progress === 0 ? 'Пауза' : 'Воспроизвести'} selected onPress={() => setProgress(progress === 0 ? 1 : 0)} />}
-        {index + 1 < moments.length && <Choice label="Следующий" selected onPress={() => select(index + 1)} />}
-      </View>
-      <Text className="text-muted dark:text-night-muted">Момент {index + 1} из {moments.length}</Text>
     </> : <Text className="text-muted dark:text-night-muted">{failed ? 'Не удалось открыть моменты' : 'Нет доступных моментов'}</Text>}
   </Section>;
 }
