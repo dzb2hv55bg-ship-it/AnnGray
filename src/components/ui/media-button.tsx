@@ -9,7 +9,7 @@ export function MediaButton({ label, onPress, children, disabled }: {
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
     accessibilityState={{ disabled }} onPress={onPress}
-    className="h-12 w-12 items-center justify-center rounded-full bg-graphite/80 active:opacity-70 disabled:opacity-40">
+    className="h-12 w-12 items-center justify-center rounded-full bg-graphite/95 active:opacity-70 disabled:opacity-40">
     {children}
   </Pressable>;
 }

@@ -9,6 +9,10 @@ on:
       - 'package*.json'
       - 'plugins/**'
       - 'modules/**'
+      - 'src/**'
+      - 'assets/**'
+      - 'tailwind.config.js'
+      - 'global.css'
       - '.github/workflows/expo-android.yml'
 permissions:
   contents: read

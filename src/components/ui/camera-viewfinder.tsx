@@ -108,7 +108,7 @@ export function CameraViewfinder({
 
         <View className="absolute inset-x-2 bottom-2 gap-2">
           {!!message && <Text accessibilityLiveRegion="polite" className="self-center rounded-2xl bg-graphite/80 px-4 py-2 text-center text-white">{message}</Text>}
-          {filtersOpen && !busy && <View className="self-stretch rounded-3xl bg-graphite/80 p-1">
+          {filtersOpen && !busy && <View className="self-stretch rounded-3xl bg-graphite/95 p-1">
             {!mock && <Text className="px-3 pt-1 text-xs text-white">Фильтр виден в MOMENTO</Text>}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {(Object.keys(filmPresets) as FilmPreset[]).filter(key => mock || key !== 'mono').map(key => (
@@ -140,7 +140,7 @@ export function CameraViewfinder({
             <View className="w-12" />
             <Pressable accessibilityRole="button" accessibilityLabel={mock ? 'Запустить демозапись' : 'Записать момент'}
               accessibilityState={{ disabled: !ready || busy, busy }} disabled={!ready || busy}
-              onPress={onRecord} className="h-[72px] w-[72px] items-center justify-center rounded-full bg-graphite/80 active:scale-95">
+              onPress={onRecord} className="h-[72px] w-[72px] items-center justify-center rounded-full bg-graphite/95 active:scale-95">
               <Svg pointerEvents="none" width={72} height={72} style={StyleSheet.absoluteFill}>
                 <Circle cx={36} cy={36} r={32} stroke="rgba(255,255,255,0.60)" strokeWidth={3} fill="none" />
                 <AnimatedCircle cx={36} cy={36} r={32} stroke={accent} strokeWidth={4} fill="none"
