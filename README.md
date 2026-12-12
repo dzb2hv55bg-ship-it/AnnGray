@@ -10,6 +10,8 @@ SVG 393×852 получены из веб-рендера Expo. Заполнен�
 
 ![Дневник](docs/previews/01-diary.svg)
 ![Камера](docs/previews/02-camera.svg)
+![Камера с палитрой фильтров](docs/previews/12-camera-filters.svg)
+![Демонстрация записи](docs/previews/13-camera-recording.svg)
 ![Комнаты](docs/previews/03-rooms.svg)
 ![Профиль](docs/previews/04-profile.svg)
 ![Моменты дня](docs/previews/05-player-empty.svg)
@@ -24,6 +26,8 @@ SVG 393×852 получены из веб-рендера Expo. Заполнен�
 
 ![Дневник](docs/previews/01-diary-dark.svg)
 ![Камера](docs/previews/02-camera-dark.svg)
+![Камера с палитрой фильтров](docs/previews/12-camera-filters-dark.svg)
+![Демонстрация записи](docs/previews/13-camera-recording-dark.svg)
 ![Комнаты](docs/previews/03-rooms-dark.svg)
 ![Профиль](docs/previews/04-profile-dark.svg)
 ![Моменты дня](docs/previews/05-player-empty-dark.svg)

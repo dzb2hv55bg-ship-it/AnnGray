@@ -3,11 +3,10 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import { Directory, File, Paths } from 'expo-file-system';
 import { createVideoPlayer } from 'expo-video';
 import { useCallback, useRef, useState } from 'react';
-import { RotateCcw, Circle } from 'lucide-react-native';
-import { MediaButton } from '../components/ui/media-button';
-import { Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CameraViewfinder } from '../components/ui/camera-viewfinder';
+import { filmPresets, type CapturePhase, type ClipDuration, type FilmPreset } from './camera-presets';
 import { Choice } from '../components/ui/choice';
-import { Section } from '../components/ui/section';
 import { listRooms, saveMoment } from './store.native';
 
 function readDuration(uri: string) {
@@ -34,6 +33,12 @@ export default function Capture() {
   const [microphone, requestMicrophone] = useMicrophonePermissions();
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [zoom, setZoom] = useState(0);
+  const [torch, setTorch] = useState(false);
+  const [duration, setDuration] = useState<ClipDuration>(3);
+  const [preset, setPreset] = useState<FilmPreset>('natural');
+  const [picker, setPicker] = useState(false);
+  const [lenses, setLenses] = useState<string[]>([]);
+  const [lens, setLens] = useState<string>();
   const [rooms, setRooms] = useState<Awaited<ReturnType<typeof listRooms>>>([]);
   const [roomId, setRoomId] = useState<number | null>(null);
   const [sound, setSound] = useState(false);
@@ -44,76 +49,103 @@ export default function Capture() {
     setFocused(true);
     let active = true;
     listRooms().then(items => { if (active) setRooms(items); }).catch(() => { if (active) setMessage("Не удалось открыть список комнат"); });
-    return () => { active = false; setFocused(false); setReady(false); };
+    return () => { active = false; setFocused(false); setReady(false); setTorch(false); };
   }, []));
   const [ready, setReady] = useState(false);
-  const [recording, setRecording] = useState(false);
+  const [phase, setPhase] = useState<CapturePhase>('idle');
+  const [startedAt, setStartedAt] = useState(0);
   const [message, setMessage] = useState('');
   async function record() {
     if (!camera.current || !ready || recordingLock.current) return;
     recordingLock.current = true;
-    setRecording(true);
-    setMessage('');
     const capturedAt = Date.now();
+    setStartedAt(capturedAt);
+    setPhase('recording');
+    setMessage('');
     try {
-      const result = await camera.current.recordAsync({ maxDuration: 5 });
+      const result = await camera.current.recordAsync({ maxDuration: duration });
+      setPhase('saving');
       if (!result?.uri) throw new Error('Missing recording');
-      const duration = await readDuration(result.uri);
-      if (duration < 2 || duration > 5) { setMessage('Сохраняются только записи от 2 до 5 секунд.'); return; }
+      const measuredDuration = await readDuration(result.uri);
+      if (measuredDuration < 2 || measuredDuration > 5) { setMessage('Сохраняются только записи от 2 до 5 секунд.'); return; }
       const directory = new Directory(Paths.document, 'moments');
       directory.create({ idempotent: true, intermediates: true });
       const file = new File(directory, 'moment-' + capturedAt + '.mp4');
       const metadata = new File(directory, 'moment-' + capturedAt + '.json');
       new File(result.uri).copy(file);
-      metadata.write(JSON.stringify({ duration, roomId }));
+      metadata.write(JSON.stringify({ duration: measuredDuration, roomId }));
       try {
-        await saveMoment(file.uri, capturedAt, duration, roomId);
+        await saveMoment(file.uri, capturedAt, measuredDuration, roomId);
         if (metadata.exists) metadata.delete();
         setMessage('Момент сохранён');
       } catch {
         setMessage('Файл на устройстве. После перезапуска попробуем добавить его в дневник.');
       }
     } catch { setMessage('Не удалось сохранить момент.'); }
-    finally { recordingLock.current = false; setRecording(false); }
+    finally { recordingLock.current = false; setPhase('idle'); }
   }
-  return <Section title="Камера">
-    {permission?.granted ? focused && <>
-      <View className="relative aspect-[9/16] max-h-[500px] overflow-hidden rounded-3xl bg-night-surface">
-      <CameraView ref={camera} mode="video" facing={facing} zoom={zoom} mute={!sound || !microphone?.granted} onCameraReady={() => setReady(true)}
-        onMountError={() => { setReady(false); setMessage('Камера недоступна'); }} style={{ flex: 1 }} />
-      <View className="absolute inset-x-3 bottom-3 flex-row items-center justify-between">
-        <View className="h-12 w-12" />
-        <MediaButton label={recording ? 'Идёт запись' : 'Записать момент'} disabled={!ready || recording} onPress={() => void record()}>
-          <Circle color="white" fill={recording ? '#DC2626' : 'white'} size={28} />
-        </MediaButton>
-        <MediaButton label="Переключить камеру" disabled={recording || !ready} onPress={() => {
-          setReady(false);
-          setFacing(value => value === 'back' ? 'front' : 'back');
-          setZoom(0);
-        }}><RotateCcw color="white" size={20} /></MediaButton>
-      </View>
-      </View>
-      {!recording && <>
-        <View className="flex-row flex-wrap gap-2">
-          <Choice label={sound && microphone?.granted ? "Выключить звук" : "Включить звук"} selected={sound && !!microphone?.granted} onPress={() => {
-            if (sound && microphone?.granted) { setSound(false); return; }
-            void requestMicrophone().then(result => {
-              setSound(result.granted);
-              if (!result.granted) setMessage("Можно записать момент без звука.");
-            }).catch(() => setMessage("Можно записать момент без звука."));
-          }} />
-          <Choice label="Зум −" selected={false} onPress={() => setZoom(value => Math.max(0, value - 0.1))} />
-          <Choice label="Зум +" selected={false} onPress={() => setZoom(value => Math.min(1, value + 0.1))} />
+  const ultraWide = facing === 'back' ? lenses.find(value => /ultra[\s-]*wide/i.test(value)) : undefined;
+  const zoomLabel = lens ? '0,5×' : zoom === 0 ? '1×' : 'Зум +';
+  const soundEnabled = sound && !!microphone?.granted;
+  const roomName = rooms.find(room => room.id === roomId)?.name ?? 'Личный дневник';
+  return <>
+    <CameraViewfinder
+      ready={ready && !!permission?.granted && focused}
+      phase={phase} startedAt={startedAt} duration={duration} onDuration={setDuration}
+      preset={preset} onPreset={setPreset} onRecord={() => void record()} message={message}
+      torch={torch} onTorch={permission?.granted && facing === 'back' ? () => setTorch(value => !value) : undefined}
+      onFlip={permission?.granted ? () => {
+        setReady(false);
+        setTorch(false);
+        setFacing(value => value === 'back' ? 'front' : 'back');
+        setZoom(0);
+        setLens(undefined);
+        setLenses([]);
+      } : undefined}
+      zoomLabel={zoomLabel} onZoom={permission?.granted ? () => {
+        if (lens) { setLens(undefined); setZoom(0); }
+        else if (zoom === 0) setZoom(0.10);
+        else { setZoom(0); setLens(ultraWide); }
+      } : undefined}
+      sound={soundEnabled} onSound={permission?.granted ? () => {
+        if (soundEnabled) { setSound(false); return; }
+        void requestMicrophone().then(result => {
+          setSound(result.granted);
+          if (!result.granted) setMessage('Микрофон недоступен. Запись будет без звука.');
+        }).catch(() => setMessage('Микрофон недоступен. Запись будет без звука.'));
+      } : undefined}
+      destination={permission?.granted && phase === 'idle' ? <Pressable onPress={() => setPicker(true)}
+        accessibilityRole="button" accessibilityLabel={'Куда сохранить: ' + roomName}
+        className="min-h-12 self-start justify-center rounded-full bg-graphite/80 px-3">
+        <Text numberOfLines={1} className="font-semibold text-white">{roomName}</Text>
+      </Pressable> : undefined}>
+      {permission?.granted && focused ? <>
+        <CameraView ref={camera} mode="video" facing={facing} zoom={zoom} selectedLens={lens} enableTorch={torch}
+          mute={!soundEnabled} onAvailableLensesChanged={event => setLenses(event.lenses)}
+          onCameraReady={() => {
+            setReady(true);
+            void camera.current?.getAvailableLensesAsync().then(setLenses).catch(() => undefined);
+          }}
+          onMountError={() => { setReady(false); setMessage('Камера недоступна'); }} style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: filmPresets[preset].tint}]} />
+      </> : permission && !permission.granted ? <View className="absolute inset-x-4 top-1/3 items-center">
+        {permission.canAskAgain ? <Choice label="Разрешить камеру" selected onPress={() => void request()} /> :
+          <Text className="text-center text-white">Разреши камеру в настройках устройства.</Text>}
+      </View> : null}
+    </CameraViewfinder>
+    <Modal visible={picker} transparent animationType="fade" onRequestClose={() => setPicker(false)}>
+      <View className="flex-1 justify-end bg-graphite/70 p-4 pb-10">
+        <View className="max-h-[70%] rounded-3xl bg-paper p-4 dark:bg-night-surface">
+          <Text accessibilityRole="header" className="mb-3 text-xl font-semibold text-ink dark:text-night-ink">Куда сохранить</Text>
+          <ScrollView>
+            <View className="gap-2">
+              {[{ id: null, name: 'Личный дневник' }, ...rooms].map(room => <Choice key={room.id ?? 'diary'}
+                label={room.name} selected={roomId === room.id} onPress={() => { setRoomId(room.id); setPicker(false); }} />)}
+            </View>
+          </ScrollView>
+          <Choice label="Закрыть" selected={false} onPress={() => setPicker(false)} />
         </View>
-        <View className="flex-row flex-wrap gap-2">
-          <Choice label="Личный дневник" selected={roomId === null} onPress={() => setRoomId(null)} />
-          {rooms.map(room => <Choice key={room.id} label={room.name} selected={room.id === roomId} onPress={() => setRoomId(room.id)} />)}
-        </View>
-      </>}
-      {recording && <Text accessibilityLiveRegion="polite" className="text-ink dark:text-night-ink">Идёт запись…</Text>}
-    </> : permission?.canAskAgain === false ?
-      <Text className="text-muted dark:text-night-muted">Разреши камеру в настройках устройства.</Text> :
-      <Choice label="Разрешить камеру" selected onPress={() => void request()} />}
-    <Text accessibilityLiveRegion="polite" className="text-ink dark:text-night-ink">{message}</Text>
-  </Section>;
+      </View>
+    </Modal>
+  </>;
 }

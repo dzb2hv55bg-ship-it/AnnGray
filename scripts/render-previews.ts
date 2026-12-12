@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const screenshots = {
-  '01-diary': '/', '02-camera': '/camera', '03-rooms': '/rooms',
+  '01-diary': '/', '03-rooms': '/rooms',
   '04-profile': '/profile', '05-player-empty': '/player',
 };
 
@@ -14,6 +14,7 @@ const fixture = {rooms:[{id:7,name:'Тихие выходные'}], moments:days
     poster:source, location:['Город','Дома','За городом'][i], roomId:offset===0?7:null}))).reverse()};
 const day = encodeURIComponent(days[0].toDateString());
 const populated = {
+  '02-camera':'/camera', '12-camera-filters':'/camera', '13-camera-recording':'/camera',
   '06-diary-filled':'/', '07-player-slide-1':`/player?day=${day}&clip=1`,
   '08-player-slide-2':`/player?day=${day}&clip=2`, '09-player-slide-3':`/player?day=${day}&clip=3`,
   '10-room-series':'/room?id=7', '11-room-player':'/player?room=7&clip=2',
@@ -28,14 +29,26 @@ try {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 }, colorScheme: mode });
     const pages = { ...(mode === 'light' ? {'00-design-system-and-icons': '/design-system', ...screenshots} : screenshots), ...populated };
     const seeded = await browser.newPage({ viewport: { width: 393, height: 852 }, colorScheme: mode, timezoneId:'UTC' });
-    await seeded.addInitScript(data => { Object.assign(globalThis, {__momentoPreview:data}); }, fixture);
+    await seeded.addInitScript(data => { Object.assign(globalThis, data); }, {__momentoPreview:fixture,__momentoCameraPoster:photos[2]});
     await seeded.clock.setFixedTime(new Date('2026-12-11T19:00:00Z'));
     for (const [file, route] of Object.entries(pages)) {
       const mock = Object.hasOwn(populated,file);
       const screen = mock ? seeded : page;
       const response = await screen.goto(new URL(route, process.env.MOMENTO_PREVIEW_URL || 'http://127.0.0.1:4179').href);
       if (!response?.ok()) throw new Error(`Preview route ${route} returned ${response?.status()}`);
-      await screen.getByRole('heading').first().waitFor();
+      if (route === '/camera') {
+        const shutter = screen.getByRole('button', {name:'Запустить демозапись'});
+        await shutter.waitFor();
+        if (file === '12-camera-filters') {
+          await screen.getByRole('button', {name:'Показать фильтры'}).click();
+          await screen.getByRole('button', {name:'Тёплый', exact:true}).click();
+        }
+        if (file === '13-camera-recording') {
+          await shutter.click();
+          await screen.clock.setFixedTime(new Date('2026-12-11T19:00:01Z'));
+          await screen.getByText('● 0:01 / 0:03').waitFor();
+        }
+      } else await screen.getByRole('heading').first().waitFor();
       if (file === '06-diary-filled') {
         await screen.getByRole('button', {name:'Неделя', exact:true}).click();
         await screen.getByRole('heading', {name:'9 декабря'}).waitFor();
