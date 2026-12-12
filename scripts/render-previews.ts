@@ -19,6 +19,7 @@ const populated = {
   '08-player-slide-2':`/player?day=${day}&clip=2`, '09-player-slide-3':`/player?day=${day}&clip=3`,
   '10-room-series':'/room?id=7', '11-room-player':'/player?room=7&clip=2',
   '14-day-recap':`/player?day=${day}&recap=day`,
+  '16-recap-audio':`/player?day=${day}&recap=day`,
   '15-room-recap':`/player?room=7&recap=day&from=${Date.UTC(2026,11,11)}`,
 };
 const browser = await chromium.launch({
@@ -59,6 +60,11 @@ try {
       if (file === '14-day-recap') {
         await screen.getByRole('progressbar',{name:'Прогресс подборки'}).waitFor();
         await screen.getByRole('button',{name:'Показать дату и время'}).click();
+      }
+      if (file === '16-recap-audio') {
+        await screen.getByRole('button',{name:'Звук подборки'}).click();
+        await screen.getByRole('button',{name:'Тёплая плёнка',exact:true}).click();
+        await screen.getByRole('button',{name:'Оригинал + музыка 30%'}).waitFor();
       }
       if (file === '15-room-recap') {
         await screen.getByRole('progressbar',{name:'Прогресс подборки'}).waitFor();

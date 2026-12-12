@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ElementRef } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react-native';
 import { FilmFrame } from '../components/ui/film-frame';
@@ -8,6 +8,11 @@ import { MediaButton } from '../components/ui/media-button';
 import { RoomFeedback } from '../components/ui/room-feedback';
 import { ShareToRoom } from '../components/ui/share-to-room';
 import { roomRepository, watchRoom } from '../features/room-repository';
+import { RecapMusic, RecapSoundtrackControl, useVolumeRamp } from '../components/ui/recap-soundtrack';
+import { clipEnvelope, duckMusic, originalAudio, recapGains, recapTracks, type RecapAudioMix } from '../features/recap-audio';
+import { observeClipLevel } from '../features/recap-level';
+import { preloadRecapAudio } from '../features/recap-audio-assets';
+import { readRecapAudio, writeRecapAudio } from '../features/recap-audio-storage';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
 import { clipTimestamp } from '../features/clip-export';
@@ -15,16 +20,38 @@ import { beginExport, canExport, exportSnapshot, subscribeToExport } from '../fe
 import { listCapsules, listMoments } from '../features/store';
 import type { Moment } from '../features/types';
 
-function Clip({ moment, active, play, onEnd, setProgress }: {
+function Clip({ moment, active, play, onEnd, setProgress, mixVolume, onAudio, monitor, onLevel }: {
   moment: Moment;
   active: boolean;
   play: boolean;
   onEnd: () => void;
   setProgress: (progress: number) => void;
+  mixVolume?:number;
+  onAudio:(hasAudio:boolean)=>void;
+  monitor:boolean;
+  onLevel:(level:number|null)=>void;
 }) {
   const player = useVideoPlayer(moment.uri, instance => {
-    instance.timeUpdateEventInterval = 0.1;
+    instance.timeUpdateEventInterval = 0.05;
+    if (mixVolume!==undefined) {
+      instance.volume=0;
+      instance.audioMixingMode='mixWithOthers';
+    }
   });
+  const view=useRef<ElementRef<typeof View>>(null);
+  useVolumeRamp(player,mixVolume ?? 1,70);
+  useEffect(()=>{
+    if (!active) return;
+    onLevel(null);
+    if (monitor) return observeClipLevel(view.current,onLevel);
+  },[active,monitor,onLevel,player]);
+  useEffect(()=>{
+    if (!active) return;
+    if (Platform.OS==='web') {onAudio(true);return;}
+    onAudio(player.availableAudioTracks.length>0);
+    const tracks=player.addListener('availableAudioTracksChange',event=>onAudio(event.availableAudioTracks.length>0));
+    return ()=>tracks.remove();
+  },[active,onAudio,player]);
   useEffect(() => {
     if (!active) return;
     const end = player.addListener('playToEnd', onEnd);
@@ -37,7 +64,7 @@ function Clip({ moment, active, play, onEnd, setProgress }: {
       player.play();
     } else player.pause();
   }, [active, play, player, moment.duration]);
-  return <View style={[StyleSheet.absoluteFill, {opacity:active ? 1 : 0}]} pointerEvents="none">
+  return <View ref={view} style={[StyleSheet.absoluteFill, {opacity:active ? 1 : 0}]} pointerEvents="none">
     <FilmFrame filterId={moment.filterId}>
       <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView"
         playsInline style={[StyleSheet.absoluteFill, {width:'100%',height:'100%'}]} />
@@ -56,13 +83,33 @@ export default function Player() {
   const [progress, setProgress] = useState(0);
   const [playing, setPlaying] = useState(Platform.OS !== 'web');
   const [demoPlaying, setDemoPlaying] = useState(true);
+  const [audioMix,setAudioMix]=useState<RecapAudioMix>(originalAudio);
+  const [audioReady,setAudioReady]=useState(false);
+  const [audioError,setAudioError]=useState(false);
+  const [hasOriginal,setHasOriginal]=useState(false);
+  const [audioActivity,setAudioActivity]=useState<number|null>(null);
+  const [fadingSkip,setFadingSkip]=useState(false);
+  const pendingSkip=useRef<ReturnType<typeof setTimeout>|null>(null);
   const [failed, setFailed] = useState(false);
   const [watermark, setWatermark] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const job = useSyncExternalStore(subscribeToExport, exportSnapshot, exportSnapshot);
   const demoTime = useRef(0);
   const activeClipId=useRef<number|undefined>(undefined);
+  useEffect(()=>{
+    if (!isRecap) return;
+    preloadRecapAudio();
+    let active=true;
+    void readRecapAudio().then(value=>{if(active)setAudioMix(value);})
+      .catch(()=>undefined).finally(()=>{if(active)setAudioReady(true);});
+    return ()=>{active=false;};
+  },[isRecap]);
   const select = useCallback((value: number) => {
+    if (pendingSkip.current!==null) {
+      clearTimeout(pendingSkip.current);
+      pendingSkip.current=null;
+    }
+    setFadingSkip(false);
     demoTime.current=0;
     setIndex(value);
     setProgress(0);
@@ -101,7 +148,10 @@ export default function Player() {
         setMoments(items);
       }).catch(()=>undefined);
     }) : ()=>{};
-    return () => { active = false; unwatch(); setMoments([]); };
+    return () => {
+      active=false;unwatch();setMoments([]);
+      if(pendingSkip.current!==null) {clearTimeout(pendingSkip.current);pendingSkip.current=null;}
+    };
   }, [day, room, clip, capsule, recap, from, select]));
 
   const moment = moments[index];
@@ -135,16 +185,38 @@ export default function Player() {
     }
     setPlaying(value => !value);
   }
-  function exportClips(clips: Moment[]) {
+  const gains=recapGains(audioMix);
+  const originalLevel=moment && playing && !fadingSkip
+    ? gains.original*clipEnvelope(Math.max(0,progress)*moment.duration,moment.duration) : 0;
+  const soundtrack=recapTracks[audioMix.track].asset;
+  const musicVolume=duckMusic(gains.music,moment?.uri ? originalLevel*(audioActivity ?? (hasOriginal?1:0)) : 0);
+  function skipTo(value:number) {
+    if (!isRecap || !playing || !moment?.uri) {select(value);return;}
+    if (pendingSkip.current!==null) clearTimeout(pendingSkip.current);
+    setFadingSkip(true);
+    pendingSkip.current=setTimeout(()=>select(value),100);
+  }
+  function changeAudio(value:RecapAudioMix) {
+    setAudioMix(value);
+    setAudioError(false);
+    void writeRecapAudio(value).catch(()=>setAudioError(true));
+  }
+  function exportClips(clips: Moment[], audio:RecapAudioMix=originalAudio) {
     setSaveError(false);
-    void beginExport(clips, watermark || !!(room && isRecap));
+    void beginExport(clips, watermark || !!(room && isRecap),audio);
   }
 
   return <Section title={recap === 'week' ? 'Моменты недели' : room ? 'Моменты комнаты' : 'Моменты дня'}>
-    <View className="self-start"><Choice label="Назад" selected={false} onPress={() => {
-      if (router.canGoBack()) router.back();
-      else router.replace('/');
-    }} /></View>
+    <View className="flex-row flex-wrap items-center justify-between gap-2">
+      <Choice label="Назад" selected={false} onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/');
+      }} />
+      {isRecap && !!moment && audioReady && <RecapSoundtrackControl mix={audioMix} onChange={changeAudio} />}
+    </View>
+    {audioError && <Text accessibilityRole="alert" className="text-muted dark:text-night-muted">Не удалось сохранить настройку звука.</Text>}
+    {isRecap && !!moment && soundtrack!==null && <RecapMusic key={audioMix.track}
+      asset={soundtrack} play={playing} volume={musicVolume} />}
     {moment ? <>
       {isRecap ? <View accessibilityRole="progressbar" accessibilityLabel="Прогресс подборки"
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}
@@ -160,7 +232,9 @@ export default function Player() {
           <Image accessibilityLabel="Кадр из момента" source={{uri:moment.poster}} resizeMode="cover" style={StyleSheet.absoluteFill} />
         </FilmFrame> : null}
         {[moment,next].filter((item):item is Moment => !!item?.uri).map(item =>
-          <Clip key={item.id} moment={item} active={item.id===moment.id} play={playing} onEnd={advance} setProgress={setProgress} />)}
+          <Clip key={item.id} moment={item} active={item.id===moment.id} play={playing} onEnd={advance} setProgress={setProgress}
+            onAudio={setHasOriginal} onLevel={setAudioActivity} monitor={isRecap && soundtrack!==null && gains.original>0}
+            mixVolume={isRecap ? item.id===moment.id ? originalLevel : 0 : undefined} />)}
         {watermark || (room && isRecap) ? <View pointerEvents="none" className="absolute left-3 top-3 rounded bg-graphite/80 px-2 py-1">
           <Text className="font-mono text-xs text-white">{moment.author && room ? moment.author+' · ' : ''}{clipTimestamp(moment.capturedAt)}</Text>
         </View> : !isRecap && <View pointerEvents="none" className="absolute left-3 top-3 gap-1 rounded-xl bg-graphite/80 px-3 py-2">
@@ -168,7 +242,7 @@ export default function Player() {
           {moment.location && <Text className="text-white">{moment.location}</Text>}
         </View>}
         <View className="absolute bottom-3 left-3">
-          <MediaButton label="Предыдущий момент" disabled={index === 0} onPress={() => select(index - 1)}><ChevronLeft color="white" size={22} /></MediaButton>
+          <MediaButton label="Предыдущий момент" disabled={index === 0} onPress={() => skipTo(index - 1)}><ChevronLeft color="white" size={22} /></MediaButton>
         </View>
         <View className="absolute bottom-3 self-center">
           <MediaButton label={showPause ? 'Пауза' : 'Воспроизвести'} onPress={togglePlayback}>
@@ -176,7 +250,7 @@ export default function Player() {
           </MediaButton>
         </View>
         <View className="absolute bottom-3 right-3">
-          <MediaButton label="Следующий момент" disabled={!next} onPress={() => select(index + 1)}><ChevronRight color="white" size={22} /></MediaButton>
+          <MediaButton label="Следующий момент" disabled={!next} onPress={() => skipTo(index + 1)}><ChevronRight color="white" size={22} /></MediaButton>
         </View>
         {room && <View className="absolute inset-x-3 bottom-16">
           <RoomFeedback key={room+':'+moment.id} roomId={Number(room)} momentId={moment.id}
@@ -188,7 +262,7 @@ export default function Player() {
         {!(room && isRecap) && <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(value => !value)} />}
         {canExport && job.status !== 'running' && <>
           <Choice label="Экспорт клипа" selected={false} onPress={() => exportClips([moment])} />
-          {isRecap && moments.length > 1 && <Choice label="Экспорт подборки" selected onPress={() => exportClips(moments)} />}
+          {isRecap && <Choice label="Экспорт подборки" selected onPress={() => exportClips(moments,audioMix)} />}
         </>}
       </View>
     </> : <Text className="text-muted dark:text-night-muted">{failed ? 'Не удалось открыть моменты' : 'Нет доступных моментов'}</Text>}

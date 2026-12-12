@@ -1,3 +1,5 @@
+import { recapAudioBlob } from './recap-audio-assets.web';
+import { clipEnvelope, duckMusic, recapGains, recapTracks } from './recap-audio';
 import { clipTimestamp, type ClipExportAdapter, type ExportSource } from './clip-export';
 
 function availableFormat() {
@@ -47,7 +49,7 @@ function draw(context: CanvasRenderingContext2D, media: HTMLVideoElement | HTMLI
 
 export const exportAdapter: ClipExportAdapter | undefined =
   typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' && typeof AudioContext !== 'undefined'
-  && typeof HTMLCanvasElement.prototype.captureStream === 'function' ? async ({sources,watermark,onProgress}) => {
+  && typeof HTMLCanvasElement.prototype.captureStream === 'function' ? async ({sources,watermark,audio:mix,onProgress}) => {
     const format = availableFormat();
     if (!format) throw new Error('Браузер не поддерживает запись видео.');
     const [mimeType, extension] = format;
@@ -61,8 +63,29 @@ export const exportAdapter: ClipExportAdapter | undefined =
     const stream = canvas.captureStream(30);
     destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
     const videos = [document.createElement('video'), document.createElement('video')];
-    const nodes = videos.map(video => audio.createMediaElementSource(video));
-    nodes.forEach(node => node.connect(destination));
+    const levels=recapGains(mix);
+    const track=recapTracks[mix.track].asset;
+    const smooth=sources.length>1 || track!==null;
+    const master=audio.createDynamicsCompressor();
+    master.threshold.value=-2;
+    master.knee.value=0;
+    master.ratio.value=12;
+    master.connect(destination);
+    const music=audio.createGain();
+    music.gain.value=levels.music;
+    music.connect(master);
+    const channels=videos.map(video=>{
+      const source=audio.createMediaElementSource(video);
+      const meter=audio.createAnalyser();
+      meter.fftSize=512;
+      const gain=audio.createGain();
+      gain.gain.value=0;
+      source.connect(meter);
+      meter.connect(gain);
+      gain.connect(master);
+      return {gain,meter,samples:new Float32Array(meter.fftSize)};
+    });
+    let bed:AudioBufferSourceNode|undefined;
     const load = async (clip: ExportSource, slot: number) => {
       if (!clip.uri) {
         const image = new Image();
@@ -80,6 +103,13 @@ export const exportAdapter: ClipExportAdapter | undefined =
     let cancelled = false;
     try {
       await audio.resume();
+      if (track!==null) {
+        const blob=await recapAudioBlob(track);
+        bed=audio.createBufferSource();
+        bed.buffer=await audio.decodeAudioData(await blob.arrayBuffer());
+        bed.loop=true;
+        bed.connect(music);
+      }
       let media = await load(sources[0],0);
       draw(context,media,sources[0],watermark);
       recorder = new MediaRecorder(stream,{mimeType,videoBitsPerSecond:1800000});
@@ -99,8 +129,10 @@ export const exportAdapter: ClipExportAdapter | undefined =
         const next=index+1<sources.length ? load(sources[index+1],(index+1)%2) : undefined;
         void next?.catch(() => undefined);
         if (current instanceof HTMLVideoElement) await current.play();
-        if (index === 0) recorder.start(250);
-        else recorder.resume();
+        if (index === 0) {
+          recorder.start(250);
+          bed?.start();
+        } else recorder.resume();
         const startedAt=performance.now();
         await new Promise<void>((resolve,reject) => {
           const frame = () => {
@@ -110,6 +142,14 @@ export const exportAdapter: ClipExportAdapter | undefined =
             if (elapsed>clip.duration+10 || (current instanceof HTMLVideoElement && current.error)) {
               reject(new Error('Не удалось воспроизвести момент для экспорта.')); return;
             }
+            const channel=channels[index%2];
+            const original=current instanceof HTMLVideoElement ? levels.original*(smooth?clipEnvelope(played,clip.duration):1) : 0;
+            channel.gain.gain.setTargetAtTime(original,audio.currentTime,0.025);
+            if (bed && original>0) {
+              channel.meter.getFloatTimeDomainData(channel.samples);
+              const power=channel.samples.reduce((sum,value)=>sum+value*value,0)/channel.samples.length;
+              music.gain.setTargetAtTime(duckMusic(levels.music,Math.min(1,Math.sqrt(power)*12)*original),audio.currentTime,0.09);
+            } else if (bed) music.gain.setTargetAtTime(levels.music,audio.currentTime,0.16);
             draw(context,current,clip,watermark);
             onProgress(Math.min(.99,(offset+Math.min(clip.duration,played))/total));
             if (played>=clip.duration || (current instanceof HTMLVideoElement && current.ended)) resolve();
@@ -118,6 +158,9 @@ export const exportAdapter: ClipExportAdapter | undefined =
           frame();
         });
         if (current instanceof HTMLVideoElement) current.pause();
+        const gain=channels[index%2].gain.gain;
+        gain.cancelScheduledValues(audio.currentTime);
+        gain.setValueAtTime(0,audio.currentTime);
         offset+=clip.duration;
         if (next) {
           recorder.pause();
@@ -151,6 +194,7 @@ export const exportAdapter: ClipExportAdapter | undefined =
       if (recorder && recorder.state !== 'inactive') recorder.stop();
       videos.forEach(video => { video.pause(); video.removeAttribute('src'); video.load(); });
       stream.getTracks().forEach(track => track.stop());
+      bed?.disconnect();
       void audio.close();
     }
   } : undefined;
