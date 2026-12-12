@@ -74,10 +74,18 @@ export default function DiaryScreen() {
             })}
           </View>
         </ScrollView>}
+        {period === 'Неделя' && byDay.size > 0 && <View className="self-start">
+          <Choice label="Смотреть неделю" selected={false} onPress={() => router.push({
+            pathname:'/player', params:{ recap:'week', from:String(start.getTime()) },
+          })} />
+        </View>}
         {days.length ? days.map(day => <View key={day} className="gap-2">
-          <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">
-            {new Date(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
-          </Text>
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">
+              {new Date(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
+            </Text>
+            <Choice label="Смотреть день" selected={false} onPress={() => router.push({pathname:'/player',params:{day,recap:'day'}})} />
+          </View>
           <MomentStrip moments={byDay.get(day) ?? []}
             onOpen={id => router.push({ pathname: '/player', params: { day, clip: String(id) } })} />
         </View>) :

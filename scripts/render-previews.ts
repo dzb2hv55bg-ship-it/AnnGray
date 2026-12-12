@@ -18,6 +18,7 @@ const populated = {
   '06-diary-filled':'/', '07-player-slide-1':`/player?day=${day}&clip=1`,
   '08-player-slide-2':`/player?day=${day}&clip=2`, '09-player-slide-3':`/player?day=${day}&clip=3`,
   '10-room-series':'/room?id=7', '11-room-player':'/player?room=7&clip=2',
+  '14-day-recap':`/player?day=${day}&recap=day`,
 };
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -54,6 +55,10 @@ try {
         await screen.getByRole('heading', {name:'9 декабря'}).waitFor();
       }
       if (/^0[789]-player/.test(file)) await screen.getByLabel(/^Момент [123] из 3$/).waitFor();
+      if (file === '14-day-recap') {
+        await screen.getByRole('progressbar',{name:'Прогресс подборки'}).waitFor();
+        await screen.getByRole('button',{name:'Показать дату и время'}).click();
+      }
       if (file === '11-room-player') await screen.getByRole('button',{name:'Поставить реакцию'}).waitFor();
       if (file === '10-room-series') await screen.getByRole('heading',{name:'Тихие выходные'}).waitFor();
       await screen.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode().catch(() => undefined))); });

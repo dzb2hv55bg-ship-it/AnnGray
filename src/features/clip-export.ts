@@ -1,18 +1,30 @@
 import { clipGrade } from './camera-presets';
 import type { Moment } from './types';
 
-type ExportInput = Pick<Moment, 'uri' | 'duration' | 'filterId'>;
-type GradedMp4Renderer = (input: {
-  sourceUri: string;
-  durationSeconds: number;
-  grade: ReturnType<typeof clipGrade>;
-}) => Promise<string>;
+export type ExportClip = Pick<Moment, 'uri' | 'duration' | 'filterId' | 'capturedAt' | 'poster'>;
+export type ExportSource = ExportClip & { grade: ReturnType<typeof clipGrade> };
+export type ExportResult = {
+  filename: string;
+  save: () => void | Promise<void>;
+  share?: () => Promise<void>;
+  release?: () => void;
+};
 
-// The renderer owns the output file and must preserve audio and orientation.
-// Capture and playback never call this function.
-export async function exportMomentMp4(moment: ExportInput, renderGradedMp4: GradedMp4Renderer) {
-  if (!moment.uri) throw new Error('Missing source video');
-  const grade = clipGrade(moment.filterId);
-  if (grade.filterId === 'natural') return moment.uri;
-  return renderGradedMp4({ sourceUri:moment.uri, durationSeconds:moment.duration, grade });
+export type ClipExportAdapter = (request: {
+  sources: ExportSource[];
+  watermark: boolean;
+  onProgress: (progress: number) => void;
+}) => Promise<ExportResult>;
+
+export function exportMoments(clips: readonly ExportClip[], watermark: boolean, adapter: ClipExportAdapter, onProgress: (progress: number) => void) {
+  if (!clips.length || clips.some(clip => (!clip.uri && !clip.poster) || !Number.isFinite(clip.duration) || clip.duration <= 0)) {
+    throw new Error('В подборке нет доступного видео.');
+  }
+  return adapter({ sources: clips.map(clip => ({ ...clip, grade: clipGrade(clip.filterId) })), watermark, onProgress });
+}
+
+export function clipTimestamp(capturedAt: number) {
+  const date = new Date(capturedAt);
+  return date.toLocaleDateString('ru-RU', { day:'2-digit', month:'short' }).replace(/\.$/, '').toUpperCase()
+    + ' · ' + date.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
 }

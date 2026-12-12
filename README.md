@@ -21,6 +21,7 @@ SVG 393×852 получены из веб-рендера Expo. Заполнен�
 ![Плеер — третий момент](docs/previews/09-player-slide-3.svg)
 ![Комната с серией клипов](docs/previews/10-room-series.svg)
 ![Плеер комнаты с демонстрацией реакции](docs/previews/11-room-player.svg)
+![Подборка моментов дня](docs/previews/14-day-recap.svg)
 
 ### Тёмная тема
 
@@ -37,6 +38,7 @@ SVG 393×852 получены из веб-рендера Expo. Заполнен�
 ![Плеер — третий момент](docs/previews/09-player-slide-3-dark.svg)
 ![Комната с серией клипов](docs/previews/10-room-series-dark.svg)
 ![Плеер комнаты с демонстрацией реакции](docs/previews/11-room-player-dark.svg)
+![Подборка моментов дня](docs/previews/14-day-recap-dark.svg)
 
 # MOMENTO Android — development build
 
