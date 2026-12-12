@@ -2,9 +2,12 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
-import { ChevronLeft, ChevronRight, Heart, Pause, Play } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react-native';
 import { FilmFrame } from '../components/ui/film-frame';
 import { MediaButton } from '../components/ui/media-button';
+import { RoomFeedback } from '../components/ui/room-feedback';
+import { ShareToRoom } from '../components/ui/share-to-room';
+import { roomRepository } from '../features/room-repository';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
 import { clipTimestamp } from '../features/clip-export';
@@ -48,10 +51,9 @@ export default function Player() {
     day?: string; room?: string; clip?: string; capsule?: string; recap?: string; from?: string;
   }>();
   const isRecap = recap === 'day' || recap === 'week';
-  const [moments, setMoments] = useState<Moment[]>([]);
+  const [moments, setMoments] = useState<(Moment & {author?:string})[]>([]);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [previewHearts, setPreviewHearts] = useState<Record<number, boolean>>({});
   const [playing, setPlaying] = useState(Platform.OS !== 'web');
   const [demoPlaying, setDemoPlaying] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -73,16 +75,15 @@ export default function Player() {
         const match = (await listCapsules()).find(item => String(item.id) === capsule);
         return !match || match.unlockAt > Date.now() ? [] : (await listMoments()).filter(item => item.id === match.momentId);
       }
-      const items = await listMoments();
-      if (recap === 'week') {
+      const items = room ? await roomRepository.listRoomMoments(Number(room)) : await listMoments();
+      if (recap === 'week' || (room && recap==='day')) {
         const start = Number(from);
         if (!from || !Number.isFinite(start)) return [];
         const end = new Date(start);
-        end.setDate(end.getDate() + 7);
-        return items.filter(item => item.capturedAt >= start && item.capturedAt < +end).reverse();
+        end.setDate(end.getDate() + (recap==='week'?7:1));
+        return items.filter(item => item.capturedAt >= start && item.capturedAt < +end).sort((a,b)=>a.capturedAt-b.capturedAt||a.id-b.id);
       }
-      return items.filter(item => room ? String(item.roomId) === room :
-        new Date(item.capturedAt).toDateString() === day).reverse();
+      return room ? items : items.filter(item => new Date(item.capturedAt).toDateString() === day).reverse();
     };
     load().then(items => {
       if (!active) return;
@@ -125,7 +126,7 @@ export default function Player() {
   }
   function exportClips(clips: Moment[]) {
     setSaveError(false);
-    void beginExport(clips, watermark);
+    void beginExport(clips, watermark || !!(room && isRecap));
   }
 
   return <Section title={recap === 'week' ? 'Моменты недели' : room ? 'Моменты комнаты' : 'Моменты дня'}>
@@ -149,17 +150,11 @@ export default function Player() {
         </FilmFrame> : null}
         {[moment,next].filter((item):item is Moment => !!item?.uri).map(item =>
           <Clip key={item.id} moment={item} active={item.id===moment.id} play={playing} onEnd={advance} setProgress={setProgress} />)}
-        {watermark ? <View pointerEvents="none" className="absolute left-3 top-3 rounded bg-graphite/80 px-2 py-1">
-          <Text className="font-mono text-xs text-white">{clipTimestamp(moment.capturedAt)}</Text>
+        {watermark || (room && isRecap) ? <View pointerEvents="none" className="absolute left-3 top-3 rounded bg-graphite/80 px-2 py-1">
+          <Text className="font-mono text-xs text-white">{moment.author && room ? moment.author+' · ' : ''}{clipTimestamp(moment.capturedAt)}</Text>
         </View> : !isRecap && <View pointerEvents="none" className="absolute left-3 top-3 gap-1 rounded-xl bg-graphite/80 px-3 py-2">
           <Text className="text-white">{new Date(moment.capturedAt).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'})}</Text>
           {moment.location && <Text className="text-white">{moment.location}</Text>}
-        </View>}
-        {room && !moment.uri && moment.poster && <View className="absolute right-3 top-3">
-          <MediaButton label={previewHearts[moment.id] ? 'Убрать реакцию' : 'Поставить реакцию'}
-            onPress={() => setPreviewHearts(value => ({...value, [moment.id]: !value[moment.id]}))}>
-            <Heart color="white" fill={previewHearts[moment.id] ? 'white' : 'none'} size={22} />
-          </MediaButton>
         </View>}
         <View className="absolute bottom-3 left-3">
           <MediaButton label="Предыдущий момент" disabled={index === 0} onPress={() => select(index - 1)}><ChevronLeft color="white" size={22} /></MediaButton>
@@ -172,9 +167,14 @@ export default function Player() {
         <View className="absolute bottom-3 right-3">
           <MediaButton label="Следующий момент" disabled={!next} onPress={() => select(index + 1)}><ChevronRight color="white" size={22} /></MediaButton>
         </View>
+        {room && <View className="absolute inset-x-3 bottom-16">
+          <RoomFeedback key={room+':'+moment.id} roomId={Number(room)} momentId={moment.id}
+            atMs={Math.max(0,Math.min(progress,1))*moment.duration*1000} onOpenNotes={()=>setPlaying(false)} overlay />
+        </View>}
       </View>
       <View className="flex-row flex-wrap gap-2">
-        <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(value => !value)} />
+        {!room && !capsule && <ShareToRoom key={moment.id} momentId={moment.id} onOpen={()=>setPlaying(false)} />}
+        {!(room && isRecap) && <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(value => !value)} />}
         {canExport && job.status !== 'running' && <>
           <Choice label="Экспорт клипа" selected={false} onPress={() => exportClips([moment])} />
           {isRecap && moments.length > 1 && <Choice label="Экспорт подборки" selected onPress={() => exportClips(moments)} />}

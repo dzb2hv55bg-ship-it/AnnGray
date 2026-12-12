@@ -1,7 +1,7 @@
 import { clipGrade } from './camera-presets';
 import type { Moment } from './types';
 
-export type ExportClip = Pick<Moment, 'uri' | 'duration' | 'filterId' | 'capturedAt' | 'poster'>;
+export type ExportClip = Pick<Moment, 'uri' | 'duration' | 'filterId' | 'capturedAt' | 'poster'> & {author?:string};
 export type ExportSource = ExportClip & { grade: ReturnType<typeof clipGrade> };
 export type ExportResult = {
   filename: string;

@@ -37,10 +37,12 @@
 <rect x="313" y="656" width="48" height="48" rx="9999" fill="rgba(21, 23, 26, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" x="326" y="669" color="rgb(0, 0, 0)"><path fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
 </g>
-<rect x="20" y="732" width="190.828125" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="760.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Показать дату и время</text>
-<rect x="218.828125" y="732" width="133.609375" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="234.828125" y="760.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Экспорт клипа</text>
+<rect x="20" y="732" width="172.984375" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="760.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Добавить в комнату</text>
+<rect x="20" y="788" width="190.828125" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="816.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Показать дату и время</text>
+<rect x="218.828125" y="788" width="133.609375" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="234.828125" y="816.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Экспорт клипа</text>
 </g>
 </g>
 </svg>

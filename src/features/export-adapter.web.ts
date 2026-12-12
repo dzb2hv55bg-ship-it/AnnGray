@@ -36,7 +36,7 @@ function draw(context: CanvasRenderingContext2D, media: HTMLVideoElement | HTMLI
     context.fillRect(0, 0, width, height);
   }
   if (watermark) {
-    const text = clipTimestamp(clip.capturedAt);
+    const text = (clip.author ? clip.author+' · ' : '') + clipTimestamp(clip.capturedAt);
     context.font = '22px monospace';
     context.fillStyle = 'rgba(21,23,26,.8)';
     context.fillRect(20, 20, context.measureText(text).width + 24, 42);

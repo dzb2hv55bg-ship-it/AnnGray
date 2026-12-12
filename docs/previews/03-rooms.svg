@@ -8,16 +8,16 @@
 <text x="20" y="47.39" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Комнаты</text>
 <rect x="20" y="72" width="353" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <text x="36" y="100.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Открытые дневники и подписки</text>
-<text x="20" y="148.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Локальные черновики для будущих общих </text>
-<text x="20" y="164.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">дневников.</text>
-<rect x="20" y="184" width="353" height="140" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="36" y="200" width="321" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
-<defs><clipPath id="overflow-14"><rect x="36" y="200" width="321" height="48" rx="12"/></clipPath></defs><g clip-path="url(#overflow-14)">
+<rect x="20" y="136" width="353" height="140" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="36" y="152" width="321" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
+<defs><clipPath id="overflow-12"><rect x="36" y="152" width="321" height="48" rx="12"/></clipPath></defs><g clip-path="url(#overflow-12)">
 </g>
-<rect x="36" y="260" width="321" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="52" y="288.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Создать черновик</text>
-<rect x="20" y="340" width="353" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
-<defs><clipPath id="overflow-19"><rect x="20" y="340" width="353" height="48" rx="12"/></clipPath></defs><g clip-path="url(#overflow-19)">
+<rect x="36" y="212" width="321" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="52" y="240.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Создать комнату</text>
+<rect x="20" y="292" width="149.546875" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="320.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Открыть по коду</text>
+<rect x="20" y="356" width="353" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
+<defs><clipPath id="overflow-19"><rect x="20" y="356" width="353" height="48" rx="12"/></clipPath></defs><g clip-path="url(#overflow-19)">
 </g>
 </g>
 </g>

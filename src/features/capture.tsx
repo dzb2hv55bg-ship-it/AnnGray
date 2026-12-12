@@ -8,6 +8,7 @@ import { type CapturePhase, type ClipDuration, type FilmPreset } from './camera-
 export default function Capture() {
   const [duration, setDuration] = useState<ClipDuration>(3);
   const [preset, setPreset] = useState<FilmPreset>('natural');
+  const [notice,setNotice] = useState('');
   const [phase, setPhase] = useState<CapturePhase>('idle');
   const [startedAt, setStartedAt] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -16,15 +17,16 @@ export default function Capture() {
   useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); }, []);
 
   return <CameraViewfinder mock ready phase={phase} startedAt={startedAt} duration={duration}
-    onDuration={setDuration} preset={preset} onPreset={setPreset} onRecord={() => {
+    onDuration={setDuration} message={notice} preset={preset} onPreset={setPreset} onRecord={() => {
       if (timer.current !== null) return;
+      setNotice('');
       const capturedAt = Date.now();
       setStartedAt(capturedAt);
       setPhase('recording');
       timer.current = setTimeout(() => {
-        if (poster) saveDemoMoment({poster, capturedAt, duration, filterId:preset});
-        timer.current = null;
-        setPhase('idle');
+        try { if (poster) saveDemoMoment({poster, capturedAt, duration, filterId:preset}); }
+        catch {setNotice('Не удалось сохранить демомомент.');}
+        finally {timer.current=null;setPhase('idle');}
       }, duration * 1000);
     }}>
     <FilmFrame filterId={preset}>

@@ -11,7 +11,7 @@ const photos = await Promise.all(['street','coffee','trees'].map(async name =>
 const days = [0,1,2].map(offset => new Date(Date.UTC(2026, 11, 11 - offset, 9)));
 const fixture = {rooms:[{id:7,name:'Тихие выходные'}], moments:days.flatMap((day, offset) =>
   photos.map((source, i) => ({id:offset * 3+i+1, uri:'', capturedAt:+day+i*105*60_000, duration:3+i*.5,
-    poster:source, filterId:['warm','mono','cool'][i], location:['Город','Дома','За городом'][i], roomId:offset===0?7:null}))).reverse()};
+    poster:source, author:['@лена','@саша','@миша'][i], filterId:['warm','mono','cool'][i], location:['Город','Дома','За городом'][i], roomId:offset===0?7:null}))).reverse()};
 const day = encodeURIComponent(days[0].toDateString());
 const populated = {
   '02-camera':'/camera', '12-camera-filters':'/camera', '13-camera-recording':'/camera',
@@ -19,6 +19,7 @@ const populated = {
   '08-player-slide-2':`/player?day=${day}&clip=2`, '09-player-slide-3':`/player?day=${day}&clip=3`,
   '10-room-series':'/room?id=7', '11-room-player':'/player?room=7&clip=2',
   '14-day-recap':`/player?day=${day}&recap=day`,
+  '15-room-recap':`/player?room=7&recap=day&from=${Date.UTC(2026,11,11)}`,
 };
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -59,7 +60,13 @@ try {
         await screen.getByRole('progressbar',{name:'Прогресс подборки'}).waitFor();
         await screen.getByRole('button',{name:'Показать дату и время'}).click();
       }
-      if (file === '11-room-player') await screen.getByRole('button',{name:'Поставить реакцию'}).waitFor();
+      if (file === '15-room-recap') {
+        await screen.getByRole('progressbar',{name:'Прогресс подборки'}).waitFor();
+        const reaction = screen.getByRole('button',{name:'Сердце'});
+        await reaction.click();
+        await screen.locator('[aria-label="Сердце"][aria-pressed="true"]').waitFor();
+      }
+      if (file === '11-room-player') await screen.getByRole('button',{name:'Сердце'}).waitFor();
       if (file === '10-room-series') await screen.getByRole('heading',{name:'Тихие выходные'}).waitFor();
       await screen.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode().catch(() => undefined))); });
       await screen.waitForTimeout(240);

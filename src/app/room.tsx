@@ -1,32 +1,92 @@
+import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Modal, ScrollView, Text, View } from 'react-native';
 import { MomentStrip } from '../components/ui/moment-strip';
+import { RoomFeedback } from '../components/ui/room-feedback';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
-import { listMoments, listRooms } from '../features/store';
-import type { Moment, Room } from '../features/types';
+import { roomRepository } from '../features/room-repository';
+import type { RoomMoment } from '../features/room-social';
+import type { Room } from '../features/types';
 
 export default function RoomScreen() {
   const router = useRouter();
-  const {id} = useLocalSearchParams<{id: string}>();
-  const [room, setRoom] = useState<Room>();
-  const [clips, setClips] = useState<Moment[]>([]);
-  const [failed, setFailed] = useState(false);
+  const {id,invite} = useLocalSearchParams<{id?:string;invite?:string}>();
+  const [room,setRoom] = useState<Room>();
+  const [clips,setClips] = useState<RoomMoment[]>([]);
+  const [loaded,setLoaded] = useState(false);
+  const [failed,setFailed] = useState(false);
+  const [code,setCode] = useState('');
+  const [notice,setNotice] = useState('');
   useFocusEffect(useCallback(() => {
-    let active = true;
-    Promise.all([listRooms(), listMoments()]).then(([rooms, moments]) => {
-      if (!active) return;
-      setRoom(rooms.find(item => String(item.id) === id));
-      setClips(moments.filter(item => String(item.roomId) === id).reverse());
-    }).catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [id]));
+    let active=true;
+    setLoaded(false);
+    setFailed(false);
+    async function load() {
+      const match=invite ? await roomRepository.findRoomByInvite(invite) :
+        (await roomRepository.listRooms()).find(item=>String(item.id)===id);
+      const moments=match ? await roomRepository.listRoomMoments(match.id) : [];
+      if (active) {setRoom(match);setClips(moments);setLoaded(true);}
+    }
+    void load().catch(()=>{if(active){setFailed(true);setLoaded(true);}});
+    return ()=>{active=false;};
+  },[id,invite]));
+  const today=new Date();
+  today.setHours(0,0,0,0);
+  const tomorrow=new Date(today);
+  tomorrow.setDate(today.getDate()+1);
+  const week=new Date(today);
+  week.setDate(today.getDate()-6);
+  const authors=[...new Set(clips.filter(item=>item.postedAt>=+today && item.postedAt<+tomorrow).map(item=>item.author))];
+  function recap(period:'day'|'week', from:Date) {
+    if (room) router.push({pathname:'/player',params:{room:String(room.id),recap:period,from:String(+from)}});
+  }
+  function copy(value:string) {
+    void Clipboard.setStringAsync(value).then(success=>setNotice(success?'Скопировано.':'Не удалось скопировать.')).catch(()=>setNotice('Не удалось скопировать.'));
+  }
   return <Section title={room?.name ?? 'Комната'}>
-    <View className="self-start"><Choice label="Назад" selected={false} onPress={() => router.canGoBack() ? router.back() : router.replace('/rooms')} /></View>
+    <View className="flex-row flex-wrap gap-2">
+      <Choice label="Назад" selected={false} onPress={()=>router.canGoBack()?router.back():router.replace('/rooms')} />
+      {room && <Choice label="Приглашение" selected={false} onPress={()=>{
+        setNotice('');
+        void roomRepository.roomInvite(room.id).then(setCode).catch(()=>setNotice('Не удалось открыть приглашение.'));
+      }} />}
+    </View>
+    {!!notice && !code && <Text accessibilityLiveRegion="polite" className="text-muted dark:text-night-muted">{notice}</Text>}
+    {authors.length>0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Авторы моментов сегодня">
+      <View className="flex-row gap-3">
+        {authors.map(author=><View key={author} className="w-16 items-center gap-1">
+          <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-soft dark:bg-night-surface">
+            <Text className="font-semibold text-brand dark:text-night-brand">{author.replace(/^@/,'').slice(0,2).toUpperCase()}</Text>
+          </View>
+          <Text numberOfLines={1} className="max-w-full text-xs text-muted dark:text-night-muted">{author}</Text>
+        </View>)}
+      </View>
+    </ScrollView>}
+    {clips.some(item=>item.capturedAt>=+week && item.capturedAt<+tomorrow) && <View className="gap-2">
+      {clips.some(item=>item.capturedAt>=+today && item.capturedAt<+tomorrow) && <Choice label="Смотреть подборку комнаты" selected onPress={()=>recap('day',today)} />}
+      <View className="self-start"><Choice label="Смотреть неделю" selected={false} onPress={()=>recap('week',week)} /></View>
+    </View>}
     {failed ? <Text accessibilityRole="alert" className="text-ink dark:text-night-ink">Не удалось открыть комнату.</Text> :
-      clips.length ? <MomentStrip moments={clips} large
-      onOpen={clip => router.push({pathname:'/player',params:{room:id,clip:String(clip)}})} /> :
+      !loaded ? <Text className="text-muted dark:text-night-muted">Загрузка…</Text> :
+      !room ? <Text accessibilityRole="alert" className="text-ink dark:text-night-ink">Комната недоступна на этом устройстве.</Text> :
+      clips.length ? <MomentStrip moments={clips} large footer={clip=><RoomFeedback roomId={room.id} momentId={clip.id} />}
+        onOpen={clip=>router.push({pathname:'/player',params:{room:String(room.id),clip:String(clip)}})} /> :
       <Text className="text-ink dark:text-night-ink">В комнате пока нет клипов.</Text>}
+    <Modal visible={!!code} transparent animationType="fade" onRequestClose={()=>{setCode('');setNotice('');}}>
+      <View className="flex-1 justify-end bg-graphite/70 p-4 pb-10">
+        <View className="gap-3 rounded-3xl bg-paper p-4 dark:bg-night-surface" accessibilityViewIsModal>
+          <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">Приглашение</Text>
+          <Text className="text-muted dark:text-night-muted">Код и ссылка открывают комнату в этом хранилище. Для доступа друзей нужна синхронизация.</Text>
+          <Text selectable className="text-ink dark:text-night-ink">{code}</Text>
+          <Choice label="Копировать код" selected onPress={()=>copy(code)} />
+          <Choice label="Копировать ссылку" selected={false} onPress={()=>copy(Linking.createURL('/room',{queryParams:{invite:code}}))} />
+          {!!notice && <Text accessibilityLiveRegion="polite" className="text-muted dark:text-night-muted">{notice}</Text>}
+          <Choice label="Закрыть" selected={false} onPress={()=>{setCode('');setNotice('');}} />
+        </View>
+      </View>
+    </Modal>
   </Section>;
 }
