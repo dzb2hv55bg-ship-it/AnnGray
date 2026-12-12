@@ -1,3 +1,5 @@
+import { avatarAccent } from './author-identity';
+import type { Profile } from './types';
 import { randomUUID } from 'expo-crypto';
 import { offlineClip } from './supabase-device';
 import * as store from './store';
@@ -19,6 +21,7 @@ type State={
   snapshots:Record<number,Snapshot>;
   outbox:Job[];
   nextRemoteId:number;
+  syncedIdentity?:string;
 };
 const createState=():State=>({rooms:{},publishKeys:{},remoteIds:{},snapshots:{},outbox:[],nextRemoteId:-1000000000});
 const pair=(roomId:number,momentId:number)=>roomId+':'+momentId;
@@ -53,6 +56,11 @@ function emit(roomId:number,status:ReturnType<typeof roomSyncStatus>) {
   if (status!=='local') statuses.set(roomId,status);
   listeners.get(roomId)?.forEach(listener=>listener());
 }
+export async function saveRoomIdentity(profile:Profile) {
+  await store.writeProfile(profile);
+  if (supabaseEnabled) {scheduleRetry();void flush();}
+}
+
 export function startRoomSync() { if (supabaseEnabled) void flush(); }
 export function roomSyncStatus(roomId:number) {
   return supabaseEnabled ? statuses.get(roomId) ?? 'offline' : 'local';
@@ -114,6 +122,7 @@ function flush() {
         await update(draft=>{
           const sent=draft.outbox.find(item=>item.id===job.id);
           if (sent) sent.sent=true;
+          if (job.kind==='create'||job.kind==='join') delete draft.syncedIdentity;
         });
         emit(job.roomId,'syncing');
       } catch (error) {
@@ -122,6 +131,18 @@ function flush() {
           await update(draft=>{draft.outbox=draft.outbox.filter(item=>item.id!==job.id);});
           emit(job.roomId,'unavailable');
         } else emit(job.roomId,'offline');
+      }
+    }
+    const data=await state();
+    if (Object.values(data.rooms).some(room=>room.roomKey)) {
+      const profile=await store.readProfile();
+      const identity={name:profile.name,avatarColor:avatarAccent(profile.avatarColor)};
+      const fingerprint=JSON.stringify(identity);
+      if (fingerprint!==data.syncedIdentity) {
+        try {
+          await adapter.updateIdentity(identity);
+          await update(draft=>{draft.syncedIdentity=fingerprint;});
+        } catch { scheduleRetry(); }
       }
     }
   })().catch(()=>undefined).finally(()=>{

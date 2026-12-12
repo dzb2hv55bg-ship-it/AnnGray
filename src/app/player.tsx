@@ -13,6 +13,7 @@ import { clipEnvelope, duckMusic, originalAudio, recapGains, recapTracks, type R
 import { observeClipLevel } from '../features/recap-level';
 import { preloadRecapAudio } from '../features/recap-audio-assets';
 import { readRecapAudio, writeRecapAudio } from '../features/recap-audio-storage';
+import { useAppPreferences } from '../features/app-preferences';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
 import { clipTimestamp } from '../features/clip-export';
@@ -91,7 +92,9 @@ export default function Player() {
   const [fadingSkip,setFadingSkip]=useState(false);
   const pendingSkip=useRef<ReturnType<typeof setTimeout>|null>(null);
   const [failed, setFailed] = useState(false);
-  const [watermark, setWatermark] = useState(false);
+  const preferences=useAppPreferences();
+  const [watermarkOverride,setWatermark]=useState<boolean>();
+  const watermark=watermarkOverride ?? preferences.watermark;
   const [saveError, setSaveError] = useState(false);
   const job = useSyncExternalStore(subscribeToExport, exportSnapshot, exportSnapshot);
   const demoTime = useRef(0);
@@ -259,7 +262,7 @@ export default function Player() {
       </View>
       <View className="flex-row flex-wrap gap-2">
         {!room && !capsule && <ShareToRoom key={moment.id} momentId={moment.id} onOpen={()=>setPlaying(false)} />}
-        {!(room && isRecap) && <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(value => !value)} />}
+        {!(room && isRecap) && <Choice label={watermark ? 'Скрыть дату и время' : 'Показать дату и время'} selected={watermark} onPress={() => setWatermark(!watermark)} />}
         {canExport && job.status !== 'running' && <>
           <Choice label="Экспорт клипа" selected={false} onPress={() => exportClips([moment])} />
           {isRecap && <Choice label="Экспорт подборки" selected onPress={() => exportClips(moments,audioMix)} />}

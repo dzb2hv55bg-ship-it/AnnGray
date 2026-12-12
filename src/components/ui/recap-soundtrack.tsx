@@ -1,7 +1,8 @@
+import { useColorScheme } from 'nativewind';
 import { useAudioPlayer } from 'expo-audio';
 import { Music2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, useColorScheme, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { openRecapAudio } from '../../features/recap-audio-assets';
 import { recapBalances, recapTracks, type RecapAudioMix } from '../../features/recap-audio';
 import colors from '../../features/colors.json';
@@ -56,7 +57,7 @@ export function RecapMusic({ asset, play, volume }: {asset:number;play:boolean;v
 
 export function RecapSoundtrackControl({ mix, onChange }: {mix:RecapAudioMix;onChange:(mix:RecapAudioMix)=>void}) {
   const [open,setOpen]=useState(false);
-  const dark=useColorScheme()==='dark';
+  const dark=useColorScheme().colorScheme==='dark';
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Звук подборки" aria-expanded={open}
       onPress={()=>setOpen(true)} className="min-h-12 flex-row items-center gap-2 rounded-full bg-paper px-4 dark:bg-night-surface">

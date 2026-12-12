@@ -1,3 +1,4 @@
+import type { AvatarAccent } from './author-identity';
 import type { Moment, Room } from './types';
 
 export const reactions = [
@@ -6,7 +7,7 @@ export const reactions = [
   { id:'pulse', glyph:'🙌', label:'Поддержка' },
 ] as const;
 export type Reaction = typeof reactions[number]['id'];
-export type RoomMoment = Moment & { author: string; postedAt: number };
+export type RoomMoment = Moment & { author: string; postedAt: number; authorKey?:string; avatarColor?:AvatarAccent };
 export type RoomNote = { id: number | string; author?:string; text: string; atMs: number; createdAt: number };
 export type RoomFeedback = { reaction: Reaction | null; notes: RoomNote[]; counts?: Partial<Record<Reaction,number>> };
 
@@ -25,6 +26,7 @@ export interface RoomRepository {
 // Remote identities and permissions belong to the authenticated adapter.
 // Local SQLite IDs and file URIs must never become remote IDs or playback URLs.
 export interface RoomSyncAdapter {
+  updateIdentity(input:{name:string;avatarColor:AvatarAccent}):Promise<void>;
   createRoom(input: { name: string; mutationId: string; inviteCode: string }): Promise<{ roomKey: string; inviteCode: string }>;
   acceptInvite(code: string): Promise<{ roomKey: string; name: string }>;
   publish(input: { roomKey: string; mutationId: string; sourceUri: string; author: string; clip: Pick<Moment,'capturedAt'|'duration'|'filterId'> }): Promise<{ momentKey: string }>;

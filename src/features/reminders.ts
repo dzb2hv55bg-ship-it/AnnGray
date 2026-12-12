@@ -1,2 +1,8 @@
-export async function remindersEnabled() { return false; }
-export async function setReminders(_enabled: boolean) { throw new Error('Device required'); }
+import { savePreferences, type DailyReminder } from './app-preferences';
+
+export async function initializeDailyReminder() {
+  // The browser stores preferences locally; OS notifications run on mobile.
+}
+export function configureDailyReminder(reminder:DailyReminder) {
+  return savePreferences({reminder});
+}

@@ -1,3 +1,4 @@
+import { avatarAccent } from './author-identity';
 import { randomUUID } from 'expo-crypto';
 import { localHandle, normalizeNote, type Reaction, type RoomFeedback, type RoomMoment } from './room-social';
 import type { Capsule, Moment, Profile, Room } from './types';
@@ -61,7 +62,7 @@ export async function listRoomMoments(roomId:number):Promise<RoomMoment[]> {
   const state=read();
   if (!(await listRooms()).some(room=>room.id===roomId)) return [];
   return (await listMoments()).filter(moment=>moment.roomId===roomId || state.posts[pair(roomId,moment.id)])
-    .map(moment=>({...moment,author:state.posts[pair(roomId,moment.id)]?.author ?? moment.author ?? localHandle(state.profile.name),postedAt:state.posts[pair(roomId,moment.id)]?.postedAt??moment.capturedAt}))
+    .map(moment=>({...moment,author:moment.author ?? localHandle(state.profile.name),authorKey:moment.author ?? 'local',avatarColor:moment.author ? undefined : avatarAccent(state.profile.avatarColor),postedAt:state.posts[pair(roomId,moment.id)]?.postedAt??moment.capturedAt}))
     .sort((a,b)=>a.capturedAt-b.capturedAt || a.id-b.id);
 }
 export async function shareMoment(roomId:number,momentId:number) {
@@ -107,4 +108,11 @@ export async function renameRoom(id:number,name:string) {
   const state=read();
   const room=state.rooms.find(item=>item.id===id);
   if (room) { room.name=name; write(state); }
+}
+
+export async function readAppPreferences() {
+  return typeof localStorage==='undefined' ? null : localStorage.getItem('momento.app-preferences.v1');
+}
+export async function writeAppPreferences(value:string) {
+  localStorage.setItem('momento.app-preferences.v1',value);
 }

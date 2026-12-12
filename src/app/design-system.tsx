@@ -1,5 +1,6 @@
+import { useColorScheme } from 'nativewind';
 import colors from '../features/colors.json';
-import { Text, useColorScheme, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Section } from '../components/ui/section';
 import { icons } from '../features/icons';
 
@@ -12,7 +13,7 @@ const labels: Record<keyof typeof colors, string> = {
 const tokens = (Object.keys(labels) as Array<keyof typeof colors>).map(key => [labels[key], colors[key]] as const);
 
 export default function DesignSystem() {
-  const dark = useColorScheme() === 'dark';
+  const dark = useColorScheme().colorScheme === 'dark';
   return <Section title="Дизайн-система">
     <View className="flex-row flex-wrap gap-2">
       {tokens.map(([name, color]) => <View key={name}

@@ -10,18 +10,18 @@
 <text x="117.515625" y="100.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Приглашение</text>
 <text x="20" y="150.64" fill="rgb(185, 193, 203)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">На этом устройстве</text>
 <defs><clipPath id="overflow-11"><rect x="20" y="172" width="353" height="64" rx="0"/></clipPath></defs><g clip-path="url(#overflow-11)">
-<rect x="30" y="172" width="44" height="44" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="42.40625" y="198.64" fill="rgb(159, 198, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">ЛЕ</text>
+<rect x="30" y="172" width="44" height="44" rx="9999" fill="rgb(223, 235, 250)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="42.40625" y="198.64" fill="rgb(23, 74, 130)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">ЛЕ</text>
 <defs><clipPath id="overflow-14"><rect x="32.40625" y="220" width="39.171875" height="16" rx="0"/></clipPath></defs><g clip-path="url(#overflow-14)">
 <text x="32.40625" y="232.06" fill="rgb(185, 193, 203)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="12px" font-weight="400">@лена</text>
 </g>
-<rect x="106" y="172" width="44" height="44" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="118.0625" y="198.64" fill="rgb(159, 198, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">СА</text>
+<rect x="106" y="172" width="44" height="44" rx="9999" fill="rgb(223, 235, 250)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="118.0625" y="198.64" fill="rgb(23, 74, 130)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">СА</text>
 <defs><clipPath id="overflow-19"><rect x="107.421875" y="220" width="41.15625" height="16" rx="0"/></clipPath></defs><g clip-path="url(#overflow-19)">
 <text x="107.421875" y="232.06" fill="rgb(185, 193, 203)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="12px" font-weight="400">@саша</text>
 </g>
-<rect x="182" y="172" width="44" height="44" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="193.125" y="198.64" fill="rgb(159, 198, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">МИ</text>
+<rect x="182" y="172" width="44" height="44" rx="9999" fill="rgb(223, 235, 250)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="193.125" y="198.64" fill="rgb(23, 74, 130)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">МИ</text>
 <defs><clipPath id="overflow-24"><rect x="182.28125" y="220" width="43.4375" height="16" rx="0"/></clipPath></defs><g clip-path="url(#overflow-24)">
 <text x="182.28125" y="232.06" fill="rgb(185, 193, 203)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="12px" font-weight="400">@миша</text>
 </g>

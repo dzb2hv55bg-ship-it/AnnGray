@@ -1,3 +1,5 @@
+import { avatarAccent } from './author-identity';
+import { localHandle } from './room-social';
 import { resolveFilmPreset } from './camera-presets';
 import { cachedClip, readDevice, uploadClip, writeDevice } from './supabase-device';
 import type { Reaction, RoomSyncAdapter } from './room-social';
@@ -16,7 +18,8 @@ export const supabaseEnabled=!!supabaseScope;
 const bucket='momento-room-clips';
 
 type Session={access_token:string;refresh_token:string;expires_at:number;expires_in?:number;user:{id:string}};
-type ClipRow={id:string; storage_path:string; author_name:string; duration_ms:number; filter_id:string; recorded_at:string; posted_at:string};
+type MemberRow={user_id:string;display_name:string;avatar_color:string};
+type ClipRow={id:string;author_id:string; storage_path:string; author_name:string; duration_ms:number; filter_id:string; recorded_at:string; posted_at:string};
 type ReactionRow={clip_id:string;author_id:string;reaction:Reaction};
 type NoteRow={id:string;clip_id:string;author_id:string;author_name:string;text:string;position_ms:number;created_at:string};
 
@@ -72,6 +75,10 @@ function clipExtension(uri:string) { return /\.webm(?:[?#]|$)/i.test(uri) ? 'web
 const storagePath=(path:string)=>path.split('/').map(encodeURIComponent).join('/');
 
 export const supabaseRoomAdapter: RoomSyncAdapter | undefined = supabaseEnabled ? {
+  async updateIdentity({name,avatarColor}) {
+    const {access_token}=await session();
+    await request('/rest/v1/rpc/momento_update_room_identity','POST',access_token,{member_name:name,member_color:avatarColor});
+  },
   async createRoom({name,mutationId,inviteCode}) {
     const {access_token}=await session();
     await request('/rest/v1/rpc/momento_create_room','POST',access_token,{room_key:mutationId,room_name:name,room_code:inviteCode});
@@ -120,11 +127,18 @@ export const supabaseRoomAdapter: RoomSyncAdapter | undefined = supabaseEnabled 
     const [match]=await request<{id:string}[]>(`/rest/v1/rooms?select=id&id=eq.${roomKey}`,'GET',auth.access_token);
     if (!match) throw new SupabaseRoomError(403,'ROOM_ACCESS','Комната недоступна.');
     const filter='room_id=eq.'+roomKey;
-    const [clips,reactions,notes]=await Promise.all([
-      tablePages<ClipRow>('room_clips','id,storage_path,author_name,duration_ms,filter_id,recorded_at,posted_at',filter,'recorded_at.desc,id.desc',auth.access_token),
+    const [clips,reactions,notes,members]=await Promise.all([
+      tablePages<ClipRow>('room_clips','id,author_id,storage_path,author_name,duration_ms,filter_id,recorded_at,posted_at',filter,'recorded_at.desc,id.desc',auth.access_token),
       tablePages<ReactionRow>('clip_reactions','clip_id,author_id,reaction',filter,'clip_id,author_id',auth.access_token),
       tablePages<NoteRow>('clip_notes','id,clip_id,author_id,author_name,text,position_ms,created_at',filter,'created_at,id',auth.access_token),
+      tablePages<MemberRow>('room_members','user_id,display_name,avatar_color',filter,'user_id',auth.access_token)
+        .catch(error=>{if(error instanceof SupabaseRoomError && error.code==='42703')return [];throw error;}),
     ]);
+    const identities=new Map(members.map(member=>[member.user_id,member]));
+    const authorName=(id:string,fallback:string)=>{
+      const name=identities.get(id)?.display_name;
+      return name?.trim()?localHandle(name):fallback;
+    };
     const result=[];
     for (const clip of clips) {
       let uri='';
@@ -135,7 +149,7 @@ export const supabaseRoomAdapter: RoomSyncAdapter | undefined = supabaseEnabled 
           return configuredUrl+'/storage/v1'+signed.signedURL;
         });
       } catch { /* A missing clip can retry on the next poll. */ }
-      if (uri) result.push({momentKey:clip.id,cacheKey,uri,author:clip.author_name,duration:clip.duration_ms/1000,
+      if (uri) result.push({momentKey:clip.id,cacheKey,uri,author:authorName(clip.author_id,clip.author_name),authorKey:clip.author_id,avatarColor:avatarAccent(identities.get(clip.author_id)?.avatar_color),duration:clip.duration_ms/1000,
         filterId:resolveFilmPreset(clip.filter_id),capturedAt:Date.parse(clip.recorded_at),postedAt:Date.parse(clip.posted_at)});
     }
     const feedback:Awaited<ReturnType<RoomSyncAdapter['readRoom']>>['feedback']=[];
@@ -148,7 +162,7 @@ export const supabaseRoomAdapter: RoomSyncAdapter | undefined = supabaseEnabled 
     }
     for (const react of reactions) item(react.clip_id,react.author_id).reaction=react.reaction;
     for (const note of notes) item(note.clip_id,note.author_id).notes.push({
-      noteKey:note.id,author:note.author_name,text:note.text,atMs:note.position_ms,createdAt:Date.parse(note.created_at),
+      noteKey:note.id,author:authorName(note.author_id,note.author_name),text:note.text,atMs:note.position_ms,createdAt:Date.parse(note.created_at),
     });
     return {viewerKey:auth.user.id,clips:result,feedback};
   },

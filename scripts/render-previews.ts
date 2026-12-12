@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const screenshots = {
   '01-diary': '/', '03-rooms': '/rooms',
-  '04-profile': '/profile', '05-player-empty': '/player',
+  '04-profile': '/profile', '05-player-empty': '/player', '17-profile-settings':'/profile',
 };
 
 const photos = await Promise.all(['street','coffee','trees'].map(async name =>
@@ -72,6 +72,7 @@ try {
         await reaction.click();
         await screen.locator('[aria-label="Сердце"][aria-pressed="true"]').waitFor();
       }
+      if (file === '17-profile-settings') await screen.getByRole('switch',{name:'Дата и время на видео'}).scrollIntoViewIfNeeded();
       if (file === '11-room-player') await screen.getByRole('button',{name:'Сердце'}).waitFor();
       if (file === '10-room-series') await screen.getByRole('heading',{name:'Тихие выходные'}).waitFor();
       await screen.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode().catch(() => undefined))); });

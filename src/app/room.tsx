@@ -1,3 +1,4 @@
+import { avatarAccent, avatarAccents } from '../features/author-identity';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -52,7 +53,7 @@ export default function RoomScreen() {
   tomorrow.setDate(today.getDate()+1);
   const week=new Date(today);
   week.setDate(today.getDate()-6);
-  const authors=[...new Set(clips.filter(item=>item.postedAt>=+today && item.postedAt<+tomorrow).map(item=>item.author))];
+  const authors=[...new Map(clips.filter(item=>item.postedAt>=+today && item.postedAt<+tomorrow).map(item=>[item.authorKey??item.author,item])).values()];
   function recap(period:'day'|'week', from:Date) {
     if (room) router.push({pathname:'/player',params:{room:String(room.id),recap:period,from:String(+from)}});
   }
@@ -73,12 +74,15 @@ export default function RoomScreen() {
     {!!notice && !code && <Text accessibilityLiveRegion="polite" className="text-muted dark:text-night-muted">{notice}</Text>}
     {authors.length>0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Авторы моментов сегодня">
       <View className="flex-row gap-3">
-        {authors.map(author=><View key={author} className="w-16 items-center gap-1">
-          <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-soft dark:bg-night-surface">
-            <Text className="font-semibold text-brand dark:text-night-brand">{author.replace(/^@/,'').slice(0,2).toUpperCase()}</Text>
-          </View>
-          <Text numberOfLines={1} className="max-w-full text-xs text-muted dark:text-night-muted">{author}</Text>
-        </View>)}
+        {authors.map(item=>{
+          const swatch=avatarAccents[avatarAccent(item.avatarColor)];
+          return <View key={item.authorKey??item.author} className="w-16 items-center gap-1">
+            <View className="h-11 w-11 items-center justify-center rounded-full" style={{backgroundColor:swatch.background}}>
+              <Text className="font-semibold" style={{color:swatch.foreground}}>{item.author.replace(/^@/,'').slice(0,2).toUpperCase()}</Text>
+            </View>
+            <Text numberOfLines={1} className="max-w-full text-xs text-muted dark:text-night-muted">{item.author}</Text>
+          </View>;
+        })}
       </View>
     </ScrollView>}
     {clips.some(item=>item.capturedAt>=+week && item.capturedAt<+tomorrow) && <View className="gap-2">

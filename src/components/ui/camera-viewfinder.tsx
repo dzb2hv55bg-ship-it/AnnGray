@@ -1,6 +1,7 @@
+import { useColorScheme } from 'nativewind';
 import { Aperture, Grid2X2, RotateCcw, Zap, ZapOff, Mic, MicOff } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -38,7 +39,7 @@ export function CameraViewfinder({
   children, destination, phase, startedAt, duration, onDuration, preset, onPreset, onRecord,
   ready, onFlip, onTorch, torch, onZoom, zoomLabel, onSound, sound, message, mock,
 }: Props) {
-  const dark = useColorScheme() === 'dark';
+  const dark = useColorScheme().colorScheme === 'dark';
   const accent = dark ? colors['night-brand'] : colors.brand;
   const [grid, setGrid] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);

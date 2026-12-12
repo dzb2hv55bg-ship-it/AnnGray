@@ -1,3 +1,4 @@
+import { useColorScheme } from 'nativewind';
 import { MomentStrip } from '../../components/ui/moment-strip';
 import colors from '../../features/colors.json';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -5,7 +6,7 @@ import { listMoments } from '../../features/store';
 import type { Moment } from '../../features/types';
 import { icons } from '../../features/icons';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Choice } from '../../components/ui/choice';
 import { Screen } from '../../components/ui/screen';
 
@@ -47,12 +48,18 @@ export default function DiaryScreen() {
     return date;
   });
   const days = [...byDay.keys()].filter(day => !selectedDate || selectedDate === day);
-  const dark = useColorScheme() === 'dark';
+  const dark = useColorScheme().colorScheme === 'dark';
 
   return (
     <Screen>
       <View className="mx-auto w-full max-w-xl gap-6 px-5 pb-8 pt-4">
-        <Text accessibilityRole="header" className="text-4xl font-bold text-ink dark:text-night-ink">Мой дневник</Text>
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text accessibilityRole="header" className="text-4xl font-bold text-ink dark:text-night-ink">Мой дневник</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Профиль и настройки" onPress={()=>router.navigate('/profile')}
+            className="h-12 w-12 items-center justify-center rounded-full bg-paper dark:bg-night-surface">
+            <icons.UserRound size={22} color={dark?colors['night-brand']:colors.brand} />
+          </Pressable>
+        </View>
         <View className="flex-row flex-wrap gap-2">
           {periods.map((option) => (
             <Choice key={option} label={option} selected={period === option} onPress={() => {setPeriod(option); setSelectedDate(undefined);}} />

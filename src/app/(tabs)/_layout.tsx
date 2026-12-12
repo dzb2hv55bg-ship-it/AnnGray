@@ -1,10 +1,10 @@
+import { useColorScheme } from 'nativewind';
 import colors from '../../features/colors.json';
 import { Tabs } from 'expo-router';
-import { useColorScheme } from 'react-native';
 import { icons } from '../../features/icons';
 
 export default function TabLayout() {
-  const dark = useColorScheme() === 'dark';
+  const dark = useColorScheme().colorScheme === 'dark';
   return (
     <Tabs screenOptions={{
       headerShown: false,

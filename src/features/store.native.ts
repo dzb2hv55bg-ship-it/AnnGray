@@ -1,3 +1,4 @@
+import { avatarAccent } from './author-identity';
 import { randomUUID } from 'expo-crypto';
 import { localHandle, normalizeNote, type Reaction, type RoomFeedback, type RoomMoment } from './room-social';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -15,7 +16,7 @@ async function initialize() {
         CREATE TABLE moments (id INTEGER PRIMARY KEY, uri TEXT NOT NULL UNIQUE, capturedAt INTEGER NOT NULL, duration REAL NOT NULL CHECK(duration BETWEEN 2 AND 5));
         PRAGMA user_version = 1;
       `);
-    } else if (![1, 2, 3, 4, 5].includes(version?.user_version ?? -1)) {
+    } else if (![1, 2, 3, 4, 5, 6].includes(version?.user_version ?? -1)) {
       throw new Error('Unsupported MOMENTO database version');
     }
     if ((version?.user_version ?? -1) < 2) await tx.execAsync(`
@@ -40,6 +41,11 @@ async function initialize() {
     if ((version?.user_version ?? -1) < 5) await tx.execAsync(`
       CREATE TABLE room_sync_state (scope TEXT PRIMARY KEY, payload TEXT NOT NULL);
       PRAGMA user_version=5;
+    `);
+    if ((version?.user_version ?? -1) < 6) await tx.execAsync(`
+      ALTER TABLE profile ADD COLUMN avatarColor TEXT NOT NULL DEFAULT 'blue';
+      CREATE TABLE app_preferences (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL);
+      PRAGMA user_version=6;
     `);
   });
   const directory = new Directory(Paths.document, 'moments');
@@ -83,10 +89,10 @@ export async function saveMoment(uri: string, capturedAt: number, duration: numb
 }
 
 export async function readProfile(): Promise<Profile> {
-  return await (await database()).getFirstAsync<Profile>('SELECT name,bio FROM profile WHERE id=1') ?? {name:'',bio:''};
+  return await (await database()).getFirstAsync<Profile>('SELECT name,bio,avatarColor FROM profile WHERE id=1') ?? {name:'',bio:'',avatarColor:'blue'};
 }
 export async function writeProfile(profile: Profile) {
-  await (await database()).runAsync('INSERT INTO profile VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,bio=excluded.bio', profile.name, profile.bio);
+  await (await database()).runAsync('INSERT INTO profile(id,name,bio,avatarColor) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,bio=excluded.bio,avatarColor=excluded.avatarColor', profile.name, profile.bio,avatarAccent(profile.avatarColor));
 }
 export async function listCapsules() { return (await database()).getAllAsync<Capsule>('SELECT * FROM capsules ORDER BY unlockAt'); }
 export async function createCapsule(title: string, momentId: number, unlockAt: number) {
@@ -100,8 +106,11 @@ const roomMomentSql = `SELECT m.*, COALESCE(p.author, ?) AS author, COALESCE(p.p
   WHERE (m.roomId=? OR p.roomId IS NOT NULL) AND EXISTS(SELECT 1 FROM rooms WHERE id=?)`;
 
 export async function listRoomMoments(roomId:number) {
-  return (await database()).getAllAsync<RoomMoment>(
-    roomMomentSql + ' ORDER BY m.capturedAt ASC,m.id ASC',localHandle((await readProfile()).name),roomId,roomId,roomId);
+  const profile=await readProfile();
+  const author=localHandle(profile.name);
+  const items=await (await database()).getAllAsync<RoomMoment>(
+    roomMomentSql + ' ORDER BY m.capturedAt ASC,m.id ASC',author,roomId,roomId,roomId);
+  return items.map(item=>({...item,author,authorKey:'local',avatarColor:avatarAccent(profile.avatarColor)}));
 }
 
 export async function shareMoment(roomId:number,momentId:number) {
@@ -159,4 +168,11 @@ export async function writeRoomSync(scope:string,payload:string) {
 }
 export async function renameRoom(id:number,name:string) {
   await (await database()).runAsync('UPDATE rooms SET name=? WHERE id=?',name,id);
+}
+
+export async function readAppPreferences() {
+  return (await (await database()).getFirstAsync<{payload:string}>('SELECT payload FROM app_preferences WHERE id=1'))?.payload ?? null;
+}
+export async function writeAppPreferences(payload:string) {
+  await (await database()).runAsync('INSERT INTO app_preferences VALUES (1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',payload);
 }
