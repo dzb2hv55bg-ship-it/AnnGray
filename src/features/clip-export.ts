@@ -7,6 +7,9 @@ export type ExportSource = ExportClip & { grade: ReturnType<typeof clipGrade> };
 export type ExportResult = {
   filename: string;
   save: () => void | Promise<void>;
+  saveLabel?:string;
+  savedMessage?:string;
+  alreadySaved?:boolean;
   share?: () => Promise<void>;
   release?: () => void;
 };

@@ -2,8 +2,8 @@ import { useFocusEffect } from 'expo-router';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { Directory, File, Paths } from 'expo-file-system';
 import { createVideoPlayer } from 'expo-video';
-import { useCallback, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FilmFrame } from '../components/ui/film-frame';
 import { CameraViewfinder } from '../components/ui/camera-viewfinder';
 import { type CapturePhase, type ClipDuration, type FilmPreset } from './camera-presets';
@@ -53,11 +53,20 @@ export default function Capture() {
     return () => { active = false; setFocused(false); setReady(false); setTorch(false); };
   }, []));
   const [ready, setReady] = useState(false);
+  const [appActive,setAppActive]=useState(AppState.currentState===null || AppState.currentState==='active');
+  useEffect(()=>{
+    const listener=AppState.addEventListener('change',state=>{
+      const active=state==='active';
+      setAppActive(active);
+      if (!active) {setTorch(false);setReady(false);}
+    });
+    return ()=>listener.remove();
+  },[]);
   const [phase, setPhase] = useState<CapturePhase>('idle');
   const [startedAt, setStartedAt] = useState(0);
   const [message, setMessage] = useState('');
   async function record() {
-    if (!camera.current || !ready || recordingLock.current) return;
+    if (!camera.current || !permission?.granted || !appActive || !focused || !ready || recordingLock.current) return;
     recordingLock.current = true;
     const capturedAt = Date.now();
     setStartedAt(capturedAt);
@@ -91,10 +100,10 @@ export default function Capture() {
   const roomName = rooms.find(room => room.id === roomId)?.name ?? 'Личный дневник';
   return <>
     <CameraViewfinder
-      ready={ready && !!permission?.granted && focused}
+      ready={ready && !!permission?.granted && focused && appActive}
       phase={phase} startedAt={startedAt} duration={duration} onDuration={setDuration}
       preset={preset} onPreset={setPreset} onRecord={() => void record()} message={message}
-      torch={torch} onTorch={permission?.granted && facing === 'back' ? () => setTorch(value => !value) : undefined}
+      torch={torch && ready && appActive && focused} onTorch={permission?.granted && facing === 'back' ? () => setTorch(value => !value) : undefined}
       onFlip={permission?.granted ? () => {
         setReady(false);
         setTorch(false);
@@ -120,16 +129,22 @@ export default function Capture() {
         className="min-h-12 self-start justify-center rounded-full bg-graphite/80 px-3">
         <Text numberOfLines={1} className="font-semibold text-white">{roomName}</Text>
       </Pressable> : undefined}>
-      {permission?.granted && focused ? <FilmFrame filterId={preset}>
-        <CameraView ref={camera} mode="video" facing={facing} zoom={zoom} selectedLens={lens} enableTorch={torch}
-          mute={!soundEnabled} onAvailableLensesChanged={event => setLenses(event.lenses)}
+      {permission?.granted && focused && appActive ? <FilmFrame filterId={preset}>
+        <CameraView key={facing} ref={camera} mode="video" facing={facing} zoom={zoom}
+          selectedLens={lens && lenses.includes(lens) ? lens : undefined}
+          enableTorch={ready && facing==='back' && torch}
+          mute={!soundEnabled} onAvailableLensesChanged={event => setLenses(Array.isArray(event.lenses)?event.lenses:[])}
           onCameraReady={() => {
+            const device=camera.current;
+            if (!device) return;
             setReady(true);
-            void camera.current?.getAvailableLensesAsync().then(setLenses).catch(() => undefined);
+            void device.getAvailableLensesAsync().then(values=>{
+              if(camera.current===device) setLenses(Array.isArray(values)?values:[]);
+            }).catch(()=>undefined);
           }}
-          onMountError={() => { setReady(false); setMessage('Камера недоступна'); }} style={StyleSheet.absoluteFill} />
+          onMountError={() => { setReady(false); setTorch(false); setMessage('Камера недоступна'); }} style={StyleSheet.absoluteFill} />
       </FilmFrame> : permission && !permission.granted ? <View className="absolute inset-x-4 top-1/3 items-center">
-        {permission.canAskAgain ? <Choice label="Разрешить камеру" selected onPress={() => void request()} /> :
+        {permission.canAskAgain ? <Choice label="Разрешить камеру" selected onPress={() => {void request().catch(()=>setMessage('Не удалось запросить доступ к камере.'));}} /> :
           <Text className="text-center text-white">Разреши камеру в настройках устройства.</Text>}
       </View> : null}
     </CameraViewfinder>

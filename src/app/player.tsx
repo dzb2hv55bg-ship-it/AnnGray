@@ -95,7 +95,8 @@ export default function Player() {
   const preferences=useAppPreferences();
   const [watermarkOverride,setWatermark]=useState<boolean>();
   const watermark=watermarkOverride ?? preferences.watermark;
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+  const [savedResult,setSavedResult]=useState<Extract<ReturnType<typeof exportSnapshot>,{status:'done'}>['result']>();
   const job = useSyncExternalStore(subscribeToExport, exportSnapshot, exportSnapshot);
   const demoTime = useRef(0);
   const activeClipId=useRef<number|undefined>(undefined);
@@ -205,7 +206,7 @@ export default function Player() {
     void writeRecapAudio(value).catch(()=>setAudioError(true));
   }
   function exportClips(clips: Moment[], audio:RecapAudioMix=originalAudio) {
-    setSaveError(false);
+    setSaveError(undefined);
     void beginExport(clips, watermark || !!(room && isRecap),audio);
   }
 
@@ -272,14 +273,19 @@ export default function Player() {
     {job.status === 'running' && <Text accessibilityRole="progressbar" accessibilityLabel="Экспорт видео"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress} className="text-muted dark:text-night-muted">Экспорт · {job.progress}%</Text>}
     {job.status === 'error' && <Text accessibilityRole="alert" className="text-muted dark:text-night-muted">{job.message}</Text>}
-    {saveError && <Text accessibilityRole="alert" className="text-muted dark:text-night-muted">Не удалось сохранить файл.</Text>}
+    {saveError && <Text accessibilityRole="alert" className="text-muted dark:text-night-muted">{saveError}</Text>}
+    {!canExport && Platform.OS!=='web' && moment && <Text className="text-sm text-muted dark:text-night-muted">Экспорт доступен в нативной сборке MOMENTO.</Text>}
     {job.status === 'done' && <View className="flex-row flex-wrap gap-2">
-      <Choice label={`Скачать ${job.result.filename.endsWith('.mp4') ? 'MP4' : 'WebM'}`} selected onPress={() => {
-        void Promise.resolve().then(job.result.save).catch(() => setSaveError(true));
-      }} />
+      {job.result.alreadySaved || savedResult===job.result ?
+        <Text accessibilityLiveRegion="polite" className="self-center text-ink dark:text-night-ink">{job.result.savedMessage}</Text> :
+        <Choice label={job.result.saveLabel ?? `Скачать ${job.result.filename.endsWith('.mp4') ? 'MP4' : 'WebM'}`} selected onPress={() => {
+          setSaveError(undefined);
+          void Promise.resolve().then(job.result.save).then(()=>{if(job.result.savedMessage)setSavedResult(job.result);})
+            .catch(error=>setSaveError(error instanceof Error ? error.message : 'Не удалось сохранить файл.'));
+        }} />}
       {job.result.share && <Choice label="Поделиться" selected={false} onPress={() => {
         void job.result.share?.().catch(error => {
-          if (!(error instanceof Error && error.name === 'AbortError')) setSaveError(true);
+          if (!(error instanceof Error && error.name === 'AbortError')) setSaveError('Не удалось поделиться файлом.');
         });
       }} />}
     </View>}

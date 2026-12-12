@@ -19,10 +19,30 @@
           "microphonePermission": "Разрешите MOMENTO записывать звук моментов."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "@wekor/ffmpeg-kit-react-native",
+        {
+          "package": "video"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Разрешите MOMENTO сохранять экспортированные видео в медиатеку.",
+          "granularPermissions": []
+        }
+      ]
     ],
     "android": {
-      "package": "ru.momento.expo"
+      "package": "ru.momento.expo",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ]
     },
     "ios": {
       "bundleIdentifier": "ru.momento.expo"
