@@ -7,8 +7,8 @@ export const reactions = [
 ] as const;
 export type Reaction = typeof reactions[number]['id'];
 export type RoomMoment = Moment & { author: string; postedAt: number };
-export type RoomNote = { id: number; text: string; atMs: number; createdAt: number };
-export type RoomFeedback = { reaction: Reaction | null; notes: RoomNote[] };
+export type RoomNote = { id: number | string; author?:string; text: string; atMs: number; createdAt: number };
+export type RoomFeedback = { reaction: Reaction | null; notes: RoomNote[]; counts?: Partial<Record<Reaction,number>> };
 
 export interface RoomRepository {
   listRooms(): Promise<Room[]>;
@@ -25,15 +25,16 @@ export interface RoomRepository {
 // Remote identities and permissions belong to the authenticated adapter.
 // Local SQLite IDs and file URIs must never become remote IDs or playback URLs.
 export interface RoomSyncAdapter {
-  createRoom(input: { name: string; mutationId: string }): Promise<{ roomKey: string; inviteCode: string }>;
-  acceptInvite(code: string): Promise<{ roomKey: string }>;
-  publish(input: { roomKey: string; mutationId: string; sourceUri: string; clip: Pick<Moment,'capturedAt'|'duration'|'filterId'> }): Promise<{ momentKey: string }>;
+  createRoom(input: { name: string; mutationId: string; inviteCode: string }): Promise<{ roomKey: string; inviteCode: string }>;
+  acceptInvite(code: string): Promise<{ roomKey: string; name: string }>;
+  publish(input: { roomKey: string; mutationId: string; sourceUri: string; author: string; clip: Pick<Moment,'capturedAt'|'duration'|'filterId'> }): Promise<{ momentKey: string }>;
   react(input: { roomKey: string; momentKey: string; mutationId: string; reaction: Reaction | null }): Promise<void>;
-  reply(input: { roomKey: string; momentKey: string; mutationId: string; text: string; atMs: number }): Promise<void>;
+  reply(input: { roomKey: string; momentKey: string; mutationId: string; text: string; atMs: number; author: string }): Promise<void>;
   readRoom(roomKey: string, cursor?: string): Promise<{
     cursor?: string;
-    clips: Array<Omit<RoomMoment,'id'|'roomId'> & { momentKey: string }>;
-    feedback: Array<{ momentKey: string; authorKey: string; reaction: Reaction | null; notes: Omit<RoomNote,'id'>[] }>;
+    viewerKey: string;
+    clips: Array<Omit<RoomMoment,'id'|'roomId'> & { momentKey: string; cacheKey?:string }>;
+    feedback: Array<{ momentKey: string; authorKey: string; reaction: Reaction | null; notes: (Omit<RoomNote,'id'> & {noteKey:string;author:string})[] }>;
   }>;
 }
 

@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { reactions, type Reaction, type RoomFeedback as Feedback } from '../../features/room-social';
-import { roomRepository } from '../../features/room-repository';
+import { roomRepository, watchRoom } from '../../features/room-repository';
 import { Choice } from './choice';
 import { Field } from './field';
 
@@ -19,10 +19,12 @@ export function RoomFeedback({ roomId, momentId, atMs, overlay=false, onOpenNote
   const busy=useRef(false);
   useFocusEffect(useCallback(() => {
     let active=true;
-    roomRepository.readRoomFeedback(roomId,momentId).then(value => {
+    const load=()=>void roomRepository.readRoomFeedback(roomId,momentId).then(value => {
       if (active) { setFeedback(value); setError(''); setReady(true); }
     }).catch(() => { if (active) setError('Не удалось открыть реакции.'); });
-    return () => {active=false;};
+    load();
+    const unwatch=watchRoom(roomId,load);
+    return () => {active=false;unwatch();};
   },[roomId,momentId]));
   async function save(change:()=>Promise<void>) {
     if (!ready || busy.current) return;
@@ -44,7 +46,7 @@ export function RoomFeedback({ roomId, momentId, atMs, overlay=false, onOpenNote
         disabled={!ready} onPress={()=>react(item.id)}
         className={'min-h-11 min-w-11 items-center justify-center rounded-full '+(feedback.reaction===item.id?'bg-brand-soft dark:bg-night-surface':'')}>
         <Text className={feedback.reaction===item.id?'text-lg text-brand dark:text-night-brand':
-          overlay?'text-lg text-white':'text-lg text-ink dark:text-night-ink'}>{item.glyph}</Text>
+          overlay?'text-lg text-white':'text-lg text-ink dark:text-night-ink'}>{item.glyph}{feedback.counts?.[item.id] ? ' ' + feedback.counts[item.id] : ''}</Text>
       </Pressable>)}
       {atMs!==undefined && <Pressable accessibilityRole="button" accessibilityLabel="Заметки к моменту"
         aria-expanded={notesOpen} onPress={()=>{if(!notesOpen) { setNoteTime(atMs); onOpenNotes?.(); } setNotesOpen(!notesOpen);}}
@@ -52,7 +54,7 @@ export function RoomFeedback({ roomId, momentId, atMs, overlay=false, onOpenNote
     </View>
     {notesOpen && atMs!==undefined && <View className="gap-2 rounded-xl bg-paper p-2 dark:bg-night-surface">
       {feedback.notes.slice(-3).map(item=><Text key={item.id} className="text-sm text-ink dark:text-night-ink">
-        {(item.atMs/1000).toFixed(1)} с · {item.text}
+        {item.author ? item.author+' · ' : ''}{(item.atMs/1000).toFixed(1)} с · {item.text}
       </Text>)}
       <Field accessibilityLabel="Текст заметки" placeholder="Заметка" maxLength={120} value={note} onChangeText={setNote} />
       <Choice label="Сохранить заметку" selected={false} onPress={()=>{

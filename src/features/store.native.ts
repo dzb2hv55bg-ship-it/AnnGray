@@ -15,7 +15,7 @@ async function initialize() {
         CREATE TABLE moments (id INTEGER PRIMARY KEY, uri TEXT NOT NULL UNIQUE, capturedAt INTEGER NOT NULL, duration REAL NOT NULL CHECK(duration BETWEEN 2 AND 5));
         PRAGMA user_version = 1;
       `);
-    } else if (![1, 2, 3, 4].includes(version?.user_version ?? -1)) {
+    } else if (![1, 2, 3, 4, 5].includes(version?.user_version ?? -1)) {
       throw new Error('Unsupported MOMENTO database version');
     }
     if ((version?.user_version ?? -1) < 2) await tx.execAsync(`
@@ -36,6 +36,10 @@ async function initialize() {
       CREATE TABLE room_notes (id INTEGER PRIMARY KEY, roomId INTEGER NOT NULL, momentId INTEGER NOT NULL, text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 120), atMs INTEGER NOT NULL, createdAt INTEGER NOT NULL);
       CREATE INDEX room_notes_moment ON room_notes(roomId,momentId,id);
       PRAGMA user_version=4;
+    `);
+    if ((version?.user_version ?? -1) < 5) await tx.execAsync(`
+      CREATE TABLE room_sync_state (scope TEXT PRIMARY KEY, payload TEXT NOT NULL);
+      PRAGMA user_version=5;
     `);
   });
   const directory = new Directory(Paths.document, 'moments');
@@ -145,4 +149,14 @@ export async function writeReaction(roomId:number,momentId:number,reaction:React
 export async function addRoomNote(roomId:number,momentId:number,text:string,atMs:number) {
   const note=normalizeNote(text,atMs,(await requireRoomMoment(roomId,momentId)).duration);
   await (await database()).runAsync('INSERT INTO room_notes(roomId,momentId,text,atMs,createdAt) VALUES (?,?,?,?,?)',roomId,momentId,note.text,note.atMs,Date.now());
+}
+
+export async function readRoomSync(scope:string) {
+  return (await (await database()).getFirstAsync<{payload:string}>('SELECT payload FROM room_sync_state WHERE scope=?',scope))?.payload ?? null;
+}
+export async function writeRoomSync(scope:string,payload:string) {
+  await (await database()).runAsync('INSERT INTO room_sync_state VALUES (?,?) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload',scope,payload);
+}
+export async function renameRoom(id:number,name:string) {
+  await (await database()).runAsync('UPDATE rooms SET name=? WHERE id=?',name,id);
 }

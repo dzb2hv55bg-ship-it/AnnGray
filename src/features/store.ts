@@ -92,7 +92,19 @@ export async function addRoomNote(roomId:number,momentId:number,text:string,atMs
   const state=read();
   const id=pair(roomId,momentId);
   const feedback=state.feedback[id] ?? {reaction:null,notes:[]};
-  const notes=[...feedback.notes,{...note,id:(feedback.notes.at(-1)?.id??0)+1,createdAt:Date.now()}];
+  const notes=[...feedback.notes,{...note,id:Number(feedback.notes.at(-1)?.id??0)+1,createdAt:Date.now()}];
   state.feedback[id]={...feedback,notes};
   write(state);
+}
+
+export async function readRoomSync(scope:string) {
+  return typeof localStorage==='undefined' ? null : localStorage.getItem('momento.room-sync.'+scope);
+}
+export async function writeRoomSync(scope:string,payload:string) {
+  localStorage.setItem('momento.room-sync.'+scope,payload);
+}
+export async function renameRoom(id:number,name:string) {
+  const state=read();
+  const room=state.rooms.find(item=>item.id===id);
+  if (room) { room.name=name; write(state); }
 }

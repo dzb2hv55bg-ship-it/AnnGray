@@ -7,7 +7,7 @@ import { FilmFrame } from '../components/ui/film-frame';
 import { MediaButton } from '../components/ui/media-button';
 import { RoomFeedback } from '../components/ui/room-feedback';
 import { ShareToRoom } from '../components/ui/share-to-room';
-import { roomRepository } from '../features/room-repository';
+import { roomRepository, watchRoom } from '../features/room-repository';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
 import { clipTimestamp } from '../features/clip-export';
@@ -61,6 +61,7 @@ export default function Player() {
   const [saveError, setSaveError] = useState(false);
   const job = useSyncExternalStore(subscribeToExport, exportSnapshot, exportSnapshot);
   const demoTime = useRef(0);
+  const activeClipId=useRef<number|undefined>(undefined);
   const select = useCallback((value: number) => {
     demoTime.current=0;
     setIndex(value);
@@ -85,16 +86,26 @@ export default function Player() {
       }
       return room ? items : items.filter(item => new Date(item.capturedAt).toDateString() === day).reverse();
     };
-    load().then(items => {
+    const initial=load().then(items => {
       if (!active) return;
       setFailed(false);
       select(Math.max(0, items.findIndex(item => String(item.id) === clip)));
       setMoments(items);
     }).catch(() => { if (active) setFailed(true); });
-    return () => { active = false; setMoments([]); };
+    const unwatch=room ? watchRoom(Number(room),()=>{
+      void initial.then(load).then(items=>{
+        if (!active) return;
+        const found=items.findIndex(item=>item.id===activeClipId.current);
+        if (found>=0) setIndex(found);
+        else select(Math.max(0,items.findIndex(item=>String(item.id)===clip)));
+        setMoments(items);
+      }).catch(()=>undefined);
+    }) : ()=>{};
+    return () => { active = false; unwatch(); setMoments([]); };
   }, [day, room, clip, capsule, recap, from, select]));
 
   const moment = moments[index];
+  activeClipId.current=moment?.id;
   const next = moments[index + 1];
   const advance = useCallback(() => {
     if (index + 1 < moments.length) select(index + 1);

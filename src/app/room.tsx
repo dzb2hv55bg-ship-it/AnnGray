@@ -7,7 +7,7 @@ import { MomentStrip } from '../components/ui/moment-strip';
 import { RoomFeedback } from '../components/ui/room-feedback';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
-import { roomRepository } from '../features/room-repository';
+import { roomRepository, roomSyncStatus, watchRoom } from '../features/room-repository';
 import type { RoomMoment } from '../features/room-social';
 import type { Room } from '../features/types';
 
@@ -19,19 +19,32 @@ export default function RoomScreen() {
   const [loaded,setLoaded] = useState(false);
   const [failed,setFailed] = useState(false);
   const [code,setCode] = useState('');
+  const [status,setStatus]=useState<ReturnType<typeof roomSyncStatus>>('local');
   const [notice,setNotice] = useState('');
   useFocusEffect(useCallback(() => {
     let active=true;
+    let unwatch:()=>void=()=>{};
     setLoaded(false);
     setFailed(false);
     async function load() {
       const match=invite ? await roomRepository.findRoomByInvite(invite) :
         (await roomRepository.listRooms()).find(item=>String(item.id)===id);
       const moments=match ? await roomRepository.listRoomMoments(match.id) : [];
-      if (active) {setRoom(match);setClips(moments);setLoaded(true);}
+      if (!active) return;
+      setRoom(match);setClips(moments);setLoaded(true);
+      if (match) {
+        setStatus(roomSyncStatus(match.id));
+        unwatch=watchRoom(match.id,()=>{
+          if (!active) return;
+          setStatus(roomSyncStatus(match.id));
+          void Promise.all([roomRepository.listRooms(),roomRepository.listRoomMoments(match.id)]).then(([rooms,items])=>{
+            if (active) {setRoom(rooms.find(item=>item.id===match.id));setClips(items);}
+          }).catch(()=>undefined);
+        });
+      }
     }
     void load().catch(()=>{if(active){setFailed(true);setLoaded(true);}});
-    return ()=>{active=false;};
+    return ()=>{active=false;unwatch();};
   },[id,invite]));
   const today=new Date();
   today.setHours(0,0,0,0);
@@ -54,6 +67,9 @@ export default function RoomScreen() {
         void roomRepository.roomInvite(room.id).then(setCode).catch(()=>setNotice('Не удалось открыть приглашение.'));
       }} />}
     </View>
+    {room && <Text accessibilityLiveRegion="polite" className="text-sm text-muted dark:text-night-muted">
+      {{local:'На этом устройстве',offline:'Локально · ждём синхронизацию',syncing:'Синхронизация…',synced:'Синхронизировано',unavailable:'Доступ к общей комнате недоступен'}[status]}
+    </Text>}
     {!!notice && !code && <Text accessibilityLiveRegion="polite" className="text-muted dark:text-night-muted">{notice}</Text>}
     {authors.length>0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Авторы моментов сегодня">
       <View className="flex-row gap-3">
@@ -79,7 +95,7 @@ export default function RoomScreen() {
       <View className="flex-1 justify-end bg-graphite/70 p-4 pb-10">
         <View className="gap-3 rounded-3xl bg-paper p-4 dark:bg-night-surface" accessibilityViewIsModal>
           <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">Приглашение</Text>
-          <Text className="text-muted dark:text-night-muted">Код и ссылка открывают комнату в этом хранилище. Для доступа друзей нужна синхронизация.</Text>
+          <Text className="text-muted dark:text-night-muted">{status==='local' ? 'Код и ссылка открывают комнату в этом хранилище.' : status==='synced' ? 'Отправь ссылку или код другу.' : 'Приглашение заработает после синхронизации комнаты.'}</Text>
           <Text selectable className="text-ink dark:text-night-ink">{code}</Text>
           <Choice label="Копировать код" selected onPress={()=>copy(code)} />
           <Choice label="Копировать ссылку" selected={false} onPress={()=>copy(Linking.createURL('/room',{queryParams:{invite:code}}))} />
