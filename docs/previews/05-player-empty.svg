@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="393" height="852" viewBox="0 0 393 852">
 <defs><clipPath id="overflow-1"><rect x="0" y="0" width="393" height="852" rx="0"/></clipPath></defs><g clip-path="url(#overflow-1)">
 <rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(242, 242, 242)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(248, 245, 239)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(247, 240, 231)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-4"><rect x="0" y="0" width="393" height="852" rx="0"/></clipPath></defs><g clip-path="url(#overflow-4)">
-<text x="20" y="47.39" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Моменты дня</text>
-<rect x="20" y="72" width="73.515625" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="100.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Назад</text>
-<text x="20" y="148.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Нет доступных моментов</text>
+<text x="20" y="47.39" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Моменты дня</text>
+<rect x="20" y="72" width="73.515625" height="48" rx="9999" fill="rgb(250, 245, 240)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="100.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Назад</text>
+<text x="20" y="148.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Нет доступных моментов</text>
 </g>
 </g>
 </svg>

@@ -1,8 +1,9 @@
 import { Pressable, Text } from 'react-native';
 
-export function Choice({ label, selected, onPress }: {
+export function Choice({ label, selected, onPress, chip = false }: {
   label: string;
   selected: boolean;
+  chip?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -10,11 +11,11 @@ export function Choice({ label, selected, onPress }: {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      className={selected
-        ? 'min-h-12 justify-center rounded-full bg-brand px-4 dark:bg-night-brand'
-        : 'min-h-12 justify-center rounded-full bg-paper px-4 dark:bg-night-surface'}
+      className={'min-h-12 justify-center rounded-full px-4 ' + (selected
+        ? (chip ? 'bg-chip-active dark:bg-night-brand' : 'bg-brand dark:bg-night-brand')
+        : (chip ? 'bg-brand-soft dark:bg-night-chip' : 'bg-paper dark:bg-night-surface'))}
     >
-      <Text className={selected ? 'font-semibold text-white dark:text-ink' : 'font-semibold text-ink dark:text-night-ink'}>
+      <Text className={selected ? 'font-semibold text-on-brand' : 'font-semibold text-ink dark:text-night-ink'}>
         {label}
       </Text>
     </Pressable>

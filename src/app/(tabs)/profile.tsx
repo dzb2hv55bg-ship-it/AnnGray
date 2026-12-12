@@ -117,7 +117,7 @@ export default function Profile() {
     <View className="gap-3 rounded-3xl bg-paper p-5 dark:bg-night-surface">
       <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">Тема</Text>
       <View className="flex-row flex-wrap gap-2">
-        {(Object.keys(themeLabels) as ThemeMode[]).map(theme=><Choice key={theme} label={themeLabels[theme]}
+        {(Object.keys(themeLabels) as ThemeMode[]).map(theme=><Choice chip key={theme} label={themeLabels[theme]}
           selected={settings.theme===theme} onPress={()=>changeSetting({theme})} />)}
       </View>
       <View className="flex-row flex-wrap items-center justify-between gap-2">

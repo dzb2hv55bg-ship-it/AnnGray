@@ -57,8 +57,8 @@ export default function CatalogScreen() {
     <Choice label="Назад" selected={false} onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/rooms')} />
     {apiAvailable ? <>
       <View className="flex-row gap-2">
-        <Choice label="Открытые" selected={tab === 'public'} onPress={() => setTab('public')} />
-        <Choice label="Подписки" selected={tab === 'following'} onPress={() => setTab('following')} />
+        <Choice chip label="Открытые" selected={tab === 'public'} onPress={() => setTab('public')} />
+        <Choice chip label="Подписки" selected={tab === 'following'} onPress={() => setTab('following')} />
       </View>
       {tab === 'public' && <Field accessibilityLabel="Поиск открытых дневников" placeholder="Поиск по названию" maxLength={80} value={query} onChangeText={setQuery} />}
       {loading && <Text className="text-muted dark:text-night-muted">Обновляем каталог…</Text>}

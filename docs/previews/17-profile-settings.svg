@@ -3,9 +3,9 @@
 <rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(242, 242, 242)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-3"><rect x="0" y="0" width="393" height="803" rx="0"/></clipPath></defs><g clip-path="url(#overflow-3)">
 <rect x="0" y="0" width="393" height="803" rx="0" fill="rgb(242, 242, 242)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="0" y="0" width="393" height="803" rx="0" fill="rgb(248, 245, 239)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="0" y="0" width="393" height="803" rx="0" fill="rgb(247, 240, 231)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-6"><rect x="0" y="0" width="393" height="803" rx="0"/></clipPath></defs><g clip-path="url(#overflow-6)">
-<rect x="20" y="-13" width="48" height="48" rx="9999" fill="rgb(223, 235, 250)" stroke="rgb(23, 100, 192)" stroke-width="2"/>
+<rect x="20" y="-13" width="48" height="48" rx="9999" fill="rgb(223, 235, 250)" stroke="rgb(177, 107, 66)" stroke-width="2"/>
 <text x="38.96875" y="15.64" fill="rgb(23, 74, 130)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Я</text>
 <rect x="76" y="-13" width="48" height="48" rx="9999" fill="rgb(223, 237, 228)" stroke="rgba(0, 0, 0, 0)" stroke-width="2"/>
 <text x="94.96875" y="15.64" fill="rgb(39, 88, 63)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Я</text>
@@ -13,63 +13,63 @@
 <text x="150.96875" y="15.64" fill="rgb(130, 66, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Я</text>
 <rect x="188" y="-13" width="48" height="48" rx="9999" fill="rgb(240, 227, 239)" stroke="rgba(0, 0, 0, 0)" stroke-width="2"/>
 <text x="206.96875" y="15.64" fill="rgb(105, 67, 106)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Я</text>
-<rect x="20" y="47" width="353" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="75.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Сохранить профиль</text>
-<text x="20" y="119.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Жизнь в секундах · </text>
-<text x="148.609375" y="119.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
-<text x="156.40625" y="119.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400"> с</text>
-<text x="20" y="147.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Моменты: </text>
-<text x="89.015625" y="147.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
-<text x="96.8125" y="147.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400"> · Дни: </text>
-<text x="142.078125" y="147.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
-<text x="149.875" y="147.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400"> · Серия: </text>
-<text x="211.1875" y="147.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
-<text x="20" y="175.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Год в моментах · </text>
-<text x="133.546875" y="175.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
-<rect x="20" y="191" width="353" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="219.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Капсулы времени</text>
-<rect x="20" y="255" width="353" height="284" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="40" y="295.38" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="20px" font-weight="600">Ежедневное напоминание</text>
+<rect x="20" y="47" width="353" height="48" rx="9999" fill="rgb(250, 245, 240)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="75.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Сохранить профиль</text>
+<text x="20" y="119.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Жизнь в секундах · </text>
+<text x="148.609375" y="119.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
+<text x="156.40625" y="119.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400"> с</text>
+<text x="20" y="147.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Моменты: </text>
+<text x="89.015625" y="147.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
+<text x="96.8125" y="147.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400"> · Дни: </text>
+<text x="142.078125" y="147.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
+<text x="149.875" y="147.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400"> · Серия: </text>
+<text x="211.1875" y="147.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
+<text x="20" y="175.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Год в моментах · </text>
+<text x="133.546875" y="175.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">0</text>
+<rect x="20" y="191" width="353" height="48" rx="9999" fill="rgb(250, 245, 240)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="219.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Капсулы времени</text>
+<rect x="20" y="255" width="353" height="284" rx="24" fill="rgb(250, 245, 240)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="40" y="295.38" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="20px" font-weight="600">Ежедневное напоминание</text>
 <rect x="313" y="279" width="20" height="20" rx="100" fill="rgb(250, 250, 250)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="40" y="315" width="207" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
+<rect x="40" y="315" width="207" height="48" rx="12" fill="none" stroke="rgb(236, 225, 213)" stroke-width="1"/>
 <defs><clipPath id="overflow-34"><rect x="40" y="315" width="207" height="48" rx="12"/></clipPath></defs><g clip-path="url(#overflow-34)">
 </g>
-<text x="255" y="343.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">:</text>
-<rect x="40" y="371" width="207" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
+<text x="255" y="343.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">:</text>
+<rect x="40" y="371" width="207" height="48" rx="12" fill="none" stroke="rgb(236, 225, 213)" stroke-width="1"/>
 <defs><clipPath id="overflow-38"><rect x="40" y="371" width="207" height="48" rx="12"/></clipPath></defs><g clip-path="url(#overflow-38)">
 </g>
-<rect x="40" y="427" width="154.140625" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="56" y="455.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Сохранить время</text>
-<text x="40" y="499.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Уведомления доставляются в приложении </text>
-<text x="40" y="515.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Android и iOS.</text>
-<rect x="20" y="555" width="353" height="216" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="40" y="595.38" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="20px" font-weight="600">Тема</text>
-<rect x="40" y="615" width="128.6875" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="56" y="643.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Как в системе</text>
-<rect x="176.6875" y="615" width="89.65625" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="192.6875" y="643.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Светлая</text>
-<rect x="40" y="671" width="83.109375" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="56" y="699.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Тёмная</text>
-<text x="40" y="745.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Дата и время на видео</text>
+<rect x="40" y="427" width="154.140625" height="48" rx="9999" fill="rgb(250, 245, 240)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="56" y="455.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Сохранить время</text>
+<text x="40" y="499.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Уведомления доставляются в приложении </text>
+<text x="40" y="515.64" fill="rgb(167, 146, 107)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Android и iOS.</text>
+<rect x="20" y="555" width="353" height="216" rx="24" fill="rgb(250, 245, 240)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="40" y="595.38" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="20px" font-weight="600">Тема</text>
+<rect x="40" y="615" width="128.6875" height="48" rx="9999" fill="rgb(211, 160, 114)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="56" y="643.64" fill="rgb(20, 12, 5)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Как в системе</text>
+<rect x="176.6875" y="615" width="89.65625" height="48" rx="9999" fill="rgb(242, 226, 207)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="192.6875" y="643.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Светлая</text>
+<rect x="40" y="671" width="83.109375" height="48" rx="9999" fill="rgb(242, 226, 207)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="56" y="699.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Тёмная</text>
+<text x="40" y="745.64" fill="rgb(46, 36, 21)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Дата и время на видео</text>
 <rect x="313" y="731" width="20" height="20" rx="100" fill="rgb(250, 250, 250)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 </g>
 </g>
-<rect x="0" y="803" width="393" height="49" rx="0" fill="rgb(255, 252, 247)" stroke="rgb(216, 216, 216)" stroke-width="1"/>
-<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" x="36.625" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v16"/><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+<rect x="0" y="803" width="393" height="49" rx="0" fill="rgb(250, 245, 240)" stroke="rgb(236, 225, 213)" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" x="36.625" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v16"/><path fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
 <defs><clipPath id="overflow-58"><rect x="27.734375" y="837" width="42.78125" height="10" rx="0"/></clipPath></defs><g clip-path="url(#overflow-58)">
-<text x="27.734375" y="848.06" fill="rgb(85, 92, 102)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Дневник</text>
+<text x="27.734375" y="848.06" fill="rgb(167, 146, 107)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Дневник</text>
 </g>
-<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-camera" x="134.875" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" cx="12" cy="13" r="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-camera" x="134.875" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" cx="12" cy="13" r="3"/></svg>
 <defs><clipPath id="overflow-62"><rect x="129.046875" y="837" width="36.65625" height="10" rx="0"/></clipPath></defs><g clip-path="url(#overflow-62)">
-<text x="129.046875" y="848.06" fill="rgb(85, 92, 102)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Камера</text>
+<text x="129.046875" y="848.06" fill="rgb(167, 146, 107)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Камера</text>
 </g>
-<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users-round lucide-users-2" x="233.125" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 21a8 8 0 0 0-16 0"/><circle fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" cx="10" cy="8" r="5"/><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users-round lucide-users-2" x="233.125" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 21a8 8 0 0 0-16 0"/><circle fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" cx="10" cy="8" r="5"/><path fill="none" stroke="#A99C90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg>
 <defs><clipPath id="overflow-66"><rect x="223.515625" y="837" width="44.21875" height="10" rx="0"/></clipPath></defs><g clip-path="url(#overflow-66)">
-<text x="223.515625" y="848.06" fill="rgb(85, 92, 102)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Комнаты</text>
+<text x="223.515625" y="848.06" fill="rgb(167, 146, 107)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Комнаты</text>
 </g>
-<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#1764C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round lucide-user-2" x="331.375" y="810.5" color="rgb(0, 0, 0)"><circle fill="none" stroke="#1764C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" cx="12" cy="8" r="5"/><path fill="none" stroke="#1764C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 21a8 8 0 0 0-16 0"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#B16B42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round lucide-user-2" x="331.375" y="810.5" color="rgb(0, 0, 0)"><circle fill="none" stroke="#B16B42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" cx="12" cy="8" r="5"/><path fill="none" stroke="#B16B42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 21a8 8 0 0 0-16 0"/></svg>
 <defs><clipPath id="overflow-70"><rect x="321.40625" y="837" width="44.921875" height="10" rx="0"/></clipPath></defs><g clip-path="url(#overflow-70)">
-<text x="321.40625" y="848.06" fill="rgb(23, 100, 192)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Профиль</text>
+<text x="321.40625" y="848.06" fill="rgb(177, 107, 66)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Профиль</text>
 </g>
 </g>
 </svg>

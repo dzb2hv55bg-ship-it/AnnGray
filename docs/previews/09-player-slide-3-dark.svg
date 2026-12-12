@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="393" height="852" viewBox="0 0 393 852">
 <defs><clipPath id="overflow-1"><rect x="0" y="0" width="393" height="852" rx="0"/></clipPath></defs><g clip-path="url(#overflow-1)">
 <rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(242, 242, 242)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(21, 23, 26)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="rgb(39, 33, 27)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-4"><rect x="0" y="0" width="393" height="852" rx="0"/></clipPath></defs><g clip-path="url(#overflow-4)">
-<text x="20" y="47.39" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Моменты дня</text>
-<rect x="20" y="72" width="73.515625" height="48" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="100.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Назад</text>
-<rect x="20" y="136" width="115" height="4" rx="4" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="20" y="47.39" fill="rgb(237, 227, 213)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Моменты дня</text>
+<rect x="20" y="72" width="73.515625" height="48" rx="9999" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="100.64" fill="rgb(237, 227, 213)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Назад</text>
+<rect x="20" y="136" width="115" height="4" rx="4" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-9"><rect x="20" y="136" width="115" height="4" rx="4"/></clipPath></defs><g clip-path="url(#overflow-9)">
-<rect x="20" y="136" width="115" height="4" rx="0" fill="rgb(159, 198, 255)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="20" y="136" width="115" height="4" rx="0" fill="rgb(200, 124, 76)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 </g>
-<rect x="139" y="136" width="115" height="4" rx="4" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="139" y="136" width="115" height="4" rx="4" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-13"><rect x="139" y="136" width="115" height="4" rx="4"/></clipPath></defs><g clip-path="url(#overflow-13)">
-<rect x="139" y="136" width="115" height="4" rx="0" fill="rgb(159, 198, 255)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="139" y="136" width="115" height="4" rx="0" fill="rgb(200, 124, 76)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 </g>
-<rect x="258" y="136" width="115" height="4" rx="4" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="258" y="136" width="115" height="4" rx="4" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-17"><rect x="258" y="136" width="115" height="4" rx="4"/></clipPath></defs><g clip-path="url(#overflow-17)">
-<rect x="258" y="136" width="48.296875" height="4" rx="0" fill="rgb(159, 198, 255)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="258" y="136" width="48.296875" height="4" rx="0" fill="rgb(200, 124, 76)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 </g>
-<rect x="20" y="156" width="353" height="560" rx="24" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="20" y="156" width="353" height="560" rx="24" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <defs><clipPath id="overflow-21"><rect x="20" y="156" width="353" height="560" rx="24"/></clipPath></defs><g clip-path="url(#overflow-21)">
 <g style="filter:hue-rotate(12deg) saturate(0.85)">
 <defs><clipPath id="overflow-23"><rect x="20" y="156" width="353" height="560" rx="0"/></clipPath></defs><g clip-path="url(#overflow-23)">
@@ -27,22 +27,22 @@
 </g>
 </g>
 <rect x="20" y="156" width="353" height="560" rx="0" fill="rgba(71, 142, 255, 0.2)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="32" y="168" width="97.5625" height="52" rx="12" fill="rgba(21, 23, 26, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="32" y="168" width="97.5625" height="52" rx="12" fill="rgba(39, 33, 27, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <text x="44" y="188.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">12:30</text>
 <text x="44" y="208.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">За городом</text>
-<rect x="32" y="656" width="48" height="48" rx="9999" fill="rgba(21, 23, 26, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="32" y="656" width="48" height="48" rx="9999" fill="rgba(39, 33, 27, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" x="45" y="669" color="rgb(0, 0, 0)"><path fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/></svg>
-<rect x="172.5" y="656" width="48" height="48" rx="9999" fill="rgba(21, 23, 26, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="172.5" y="656" width="48" height="48" rx="9999" fill="rgba(39, 33, 27, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pause" x="186.5" y="670" color="rgb(0, 0, 0)"><rect fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x="14" y="3" width="5" height="18" rx="1"/><rect fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x="5" y="3" width="5" height="18" rx="1"/></svg>
-<rect x="313" y="656" width="48" height="48" rx="9999" fill="rgba(21, 23, 26, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="313" y="656" width="48" height="48" rx="9999" fill="rgba(39, 33, 27, 0.8)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" x="326" y="669" color="rgb(0, 0, 0)"><path fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
 </g>
-<rect x="20" y="732" width="172.984375" height="48" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="760.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Добавить в комнату</text>
-<rect x="20" y="788" width="190.828125" height="48" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="36" y="816.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Показать дату и время</text>
-<rect x="218.828125" y="788" width="133.609375" height="48" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="234.828125" y="816.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Экспорт клипа</text>
+<rect x="20" y="732" width="172.984375" height="48" rx="9999" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="760.64" fill="rgb(237, 227, 213)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Добавить в комнату</text>
+<rect x="20" y="788" width="190.828125" height="48" rx="9999" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="36" y="816.64" fill="rgb(237, 227, 213)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Показать дату и время</text>
+<rect x="218.828125" y="788" width="133.609375" height="48" rx="9999" fill="rgb(44, 37, 30)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="234.828125" y="816.64" fill="rgb(237, 227, 213)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Экспорт клипа</text>
 </g>
 </g>
 </svg>

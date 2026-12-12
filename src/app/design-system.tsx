@@ -6,7 +6,9 @@ import { icons } from '../features/icons';
 
 const labels: Record<keyof typeof colors, string> = {
   canvas: 'Фон · светлая', paper: 'Поверхность · светлая', ink: 'Текст · светлая',
-  muted: 'Вторичный · светлая', brand: 'Акцент · светлая', 'brand-soft': 'Подложка акцента',
+  muted: 'Вторичный · светлая', brand: 'Акцент · светлая', 'brand-soft': 'Чип · светлая',
+  'chip-active': 'Выбранный чип · светлая', 'nav-muted': 'Иконки · светлая', outline: 'Обводка · светлая',
+  'night-chip': 'Чип · тёмная', 'night-nav-muted': 'Иконки · тёмная', 'night-outline': 'Обводка · тёмная', 'on-brand': 'Текст на акценте',
   graphite: 'Фон · тёмная', 'night-surface': 'Поверхность · тёмная', 'night-ink': 'Текст · тёмная',
   'night-muted': 'Вторичный · тёмная', 'night-brand': 'Акцент · тёмная',
 };
@@ -18,7 +20,7 @@ export default function DesignSystem() {
     <View className="flex-row flex-wrap gap-2">
       {tokens.map(([name, color]) => <View key={name}
         className="w-[30%] gap-1">
-        <View className="h-7 rounded-lg border border-slate-400" style={{ backgroundColor: color }} />
+        <View className="h-7 rounded-lg border border-outline dark:border-night-outline" style={{ backgroundColor: color }} />
         <Text className="text-xs text-ink dark:text-night-ink">{name}</Text>
         <Text className="text-xs text-muted dark:text-night-muted">{color}</Text>
       </View>)}

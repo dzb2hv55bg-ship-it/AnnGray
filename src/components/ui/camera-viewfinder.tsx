@@ -40,7 +40,7 @@ export function CameraViewfinder({
   ready, onFlip, onTorch, torch, onZoom, zoomLabel, onSound, sound, message, mock,
 }: Props) {
   const dark = useColorScheme().colorScheme === 'dark';
-  const accent = dark ? colors['night-brand'] : colors.brand;
+  const accent = dark ? colors['night-brand'] : colors['chip-active'];
   const [grid, setGrid] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -127,7 +127,7 @@ export function CameraViewfinder({
                 accessibilityState={{ checked: duration === value, disabled: busy }} disabled={busy}
                 onPress={() => onDuration(value)} className="min-h-11 min-w-12 items-center justify-center rounded-full px-2"
                 style={{ backgroundColor: duration === value ? accent : 'transparent' }}>
-                <Text className={duration === value && dark ? 'font-semibold text-graphite' : 'font-semibold text-white'}>{value} с</Text>
+                <Text className={duration === value ? 'font-semibold text-on-brand' : 'font-semibold text-white'}>{value} с</Text>
               </Pressable>)}
             </View>
             <MediaButton label={filtersOpen ? 'Скрыть фильтры' : 'Показать фильтры'} disabled={busy} onPress={() => setFiltersOpen(value => !value)}>

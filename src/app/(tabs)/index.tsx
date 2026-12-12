@@ -62,7 +62,7 @@ export default function DiaryScreen() {
         </View>
         <View className="flex-row flex-wrap gap-2">
           {periods.map((option) => (
-            <Choice key={option} label={option} selected={period === option} onPress={() => {setPeriod(option); setSelectedDate(undefined);}} />
+            <Choice chip key={option} label={option} selected={period === option} onPress={() => {setPeriod(option); setSelectedDate(undefined);}} />
           ))}
         </View>
         {period === 'Неделя' && <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -74,7 +74,7 @@ export default function DiaryScreen() {
               return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected}}
                 accessibilityLabel={date.toLocaleDateString('ru-RU', {day:'numeric', month:'long', weekday:'long'}) + ' · ' + count}
                 onPress={() => setSelectedDate(selected ? undefined : key)}
-                className={'min-h-12 min-w-11 items-center justify-center rounded-2xl px-2 py-2 ' + (selected ? 'bg-brand-soft dark:bg-night-surface' : 'bg-paper dark:bg-graphite')}>
+                className={'min-h-12 min-w-11 items-center justify-center rounded-2xl px-2 py-2 ' + (selected ? 'bg-chip-active dark:bg-night-brand' : 'bg-brand-soft dark:bg-night-chip')}>
                 <Text className="text-xs text-muted dark:text-night-muted">{date.toLocaleDateString('ru-RU', {weekday:'short'})}</Text>
                 <Text className={'font-semibold ' + (count ? 'text-brand dark:text-night-brand' : 'text-ink dark:text-night-ink')}>{date.getDate()}</Text>
               </Pressable>;
@@ -97,7 +97,7 @@ export default function DiaryScreen() {
             onOpen={id => router.push({ pathname: '/player', params: { day, clip: String(id) } })} />
         </View>) :
         <View className="items-center gap-3 rounded-3xl bg-paper px-6 py-10 dark:bg-night-surface">
-          <View accessible={false} className="rounded-2xl bg-brand-soft p-4 dark:bg-slate-800">
+          <View accessible={false} className="rounded-2xl bg-brand-soft p-4 dark:bg-night-chip">
             <icons.Clapperboard size={28} color={dark ? colors['night-brand'] : colors.brand} />
           </View>
           <Text accessibilityRole="header" accessibilityLiveRegion="polite" className="text-center text-xl font-semibold text-ink dark:text-night-ink">

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Field } from '../../components/ui/field';
 import { Choice } from '../../components/ui/choice';
 import { Section } from '../../components/ui/section';
@@ -32,8 +32,8 @@ export default function Rooms() {
   return <Section title="Комнаты">
     <Choice label="Открытые дневники и подписки" selected={false} onPress={() => router.push("/catalog")} />
     <View className="gap-3 rounded-3xl bg-paper p-4 dark:bg-night-surface">
-      <TextInput className="min-h-12 rounded-xl border border-slate-400 px-3 text-ink dark:text-night-ink"
-        accessibilityLabel="Название комнаты" placeholder="Название комнаты" placeholderTextColor="#727986"
+      <Field
+        accessibilityLabel="Название комнаты" placeholder="Название комнаты"
         maxLength={60} value={name} onChangeText={setName} />
       <Choice label={busy ? 'Сохраняем…' : 'Создать комнату'} selected onPress={() => void save()} />
     </View>
@@ -46,8 +46,8 @@ export default function Rooms() {
       }} /></View>
     </View>}
     {error && <Text accessibilityRole="alert" className="text-ink dark:text-night-ink">Возникла ошибка при работе с комнатами.</Text>}
-    <TextInput className="min-h-12 rounded-xl border border-slate-400 px-3 text-ink dark:text-night-ink"
-      accessibilityLabel="Поиск комнат" placeholder="Поиск комнат" placeholderTextColor="#727986" value={search} onChangeText={setSearch} />
+    <Field
+      accessibilityLabel="Поиск комнат" placeholder="Поиск комнат" value={search} onChangeText={setSearch} />
     {rooms.filter(room => room.name.toLowerCase().includes(search.trim().toLowerCase())).map(room =>
       <Choice key={room.id} label={room.name} selected={false} onPress={() => router.push({ pathname:'/room',params:{id:String(room.id)} })} />)}
   </Section>;
