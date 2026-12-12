@@ -4,12 +4,14 @@
 <rect x="0" y="0" width="393" height="803" rx="0" fill="rgb(248, 245, 239)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 <text x="0" y="14.64" fill="rgb(23, 100, 192)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="700">MOMENTO</text>
 <text x="0" y="51.39" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Комнаты</text>
-<text x="0" y="72.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Локальные черновики для будущих общих дневников.</text>
-<rect x="0" y="76" width="393" height="140" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<rect x="16" y="92" width="361" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
-<rect x="16" y="152" width="361" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="32" y="180.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Создать черновик</text>
-<rect x="0" y="216" width="393" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
+<rect x="0" y="60" width="393" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="16" y="88.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Открытые дневники и подписки</text>
+<text x="0" y="120.64" fill="rgb(85, 92, 102)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Локальные черновики для будущих общих дневников.</text>
+<rect x="0" y="124" width="393" height="140" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="16" y="140" width="361" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
+<rect x="16" y="200" width="361" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="32" y="228.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Создать черновик</text>
+<rect x="0" y="264" width="393" height="48" rx="12" fill="none" stroke="rgb(148, 163, 184)" stroke-width="1"/>
 <rect x="0" y="803" width="393" height="49" rx="0" fill="rgb(255, 252, 247)" stroke="rgb(216, 216, 216)" stroke-width="1"/>
 <svg xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open" x="36.625" y="810.5" color="rgb(0, 0, 0)"><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v16"/><path fill="none" stroke="#555C66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
 <text x="27.734375" y="848.06" fill="rgb(85, 92, 102)" font-family="system-ui, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;" font-size="10px" font-weight="500">Дневник</text>

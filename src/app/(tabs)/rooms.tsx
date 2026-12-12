@@ -26,6 +26,7 @@ export default function Rooms() {
     finally { setBusy(false); }
   }
   return <Section title="Комнаты">
+    <Choice label="Открытые дневники и подписки" selected={false} onPress={() => router.push("/catalog")} />
     <Text className="text-muted dark:text-night-muted">Локальные черновики для будущих общих дневников.</Text>
     <View className="gap-3 rounded-3xl bg-paper p-4 dark:bg-night-surface">
       <TextInput className="min-h-12 rounded-xl border border-slate-400 px-3 text-ink dark:text-night-ink"

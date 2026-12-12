@@ -33,7 +33,8 @@ try {
     for (const [file, route] of Object.entries(pages)) {
       const mock = Object.hasOwn(populated,file);
       const screen = mock ? seeded : page;
-      await screen.goto(new URL(route, process.env.MOMENTO_PREVIEW_URL || 'http://127.0.0.1:4179').href);
+      const response = await screen.goto(new URL(route, process.env.MOMENTO_PREVIEW_URL || 'http://127.0.0.1:4179').href);
+      if (!response?.ok()) throw new Error(`Preview route ${route} returned ${response?.status()}`);
       await screen.getByRole('heading').first().waitFor();
       if (file === '06-diary-filled') {
         await screen.getByRole('button', {name:'Неделя', exact:true}).click();
