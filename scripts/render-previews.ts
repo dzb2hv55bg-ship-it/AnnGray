@@ -86,7 +86,12 @@ try {
         function render(el: Element) {
           const css = getComputedStyle(el);
           const box = el.getBoundingClientRect();
-          if (!visible(box) || css.display === 'none' || css.visibility === 'hidden' || Number(css.opacity) === 0) return;
+          if (css.display === 'none' || css.visibility === 'hidden' || Number(css.opacity) === 0) return;
+          if (!visible(box)) {
+            // Modal portals can have zero-size wrappers around fixed-position content.
+            if (!box.width || !box.height) for (const child of el.children) render(child);
+            return;
+          }
           if (el instanceof SVGSVGElement) {
             const clone = el.cloneNode(true) as SVGSVGElement;
             for (const [key, val] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height })) clone.setAttribute(key, String(val));

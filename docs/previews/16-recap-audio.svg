@@ -36,5 +36,29 @@
 <text x="234.828125" y="816.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Экспорт клипа</text>
 <rect x="20" y="844" width="159.765625" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
 </g>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="rgba(21, 23, 26, 0.7)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<rect x="16" y="200" width="361" height="612" rx="24" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="32" y="236.38" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="20px" font-weight="600">Звук подборки</text>
+<defs><clipPath id="overflow-41"><rect x="32" y="256" width="329" height="480" rx="0"/></clipPath></defs><g clip-path="url(#overflow-41)">
+<rect x="32" y="256" width="329" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="284.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Только оригинал</text>
+<rect x="32" y="312" width="329" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="340.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Тёплая плёнка</text>
+<rect x="32" y="368" width="329" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="396.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Утреннее солнце</text>
+<rect x="32" y="424" width="329" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="452.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Поздняя поездка</text>
+<rect x="32" y="480" width="329" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="508.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Тихий дождь</text>
+<text x="32" y="560.43" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="16px" font-weight="600">Баланс</text>
+<rect x="32" y="576" width="329" height="48" rx="9999" fill="rgb(23, 100, 192)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="604.64" fill="rgb(255, 255, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Оригинал + музыка 30%</text>
+<rect x="32" y="632" width="329" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="660.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Фокус на музыке 80%</text>
+<rect x="32" y="688" width="329" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="716.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Без звука клипов</text>
+</g>
+<rect x="32" y="748" width="79.640625" height="48" rx="9999" fill="rgb(255, 252, 247)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
+<text x="48" y="776.64" fill="rgb(36, 38, 43)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Готово</text>
 </g>
 </svg>
