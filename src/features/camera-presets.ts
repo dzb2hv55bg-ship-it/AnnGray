@@ -11,3 +11,13 @@ export type FilmPreset = keyof typeof filmPresets;
 export const clipDurations = [3, 5] as const;
 export type ClipDuration = typeof clipDurations[number];
 export type CapturePhase = 'idle' | 'recording' | 'saving';
+
+export function resolveFilmPreset(value: unknown): FilmPreset {
+  return typeof value === 'string' && Object.hasOwn(filmPresets, value) ? value as FilmPreset : 'natural';
+}
+
+export function clipGrade(filterId: unknown) {
+  const id = resolveFilmPreset(filterId);
+  const { tint, webFilter } = filmPresets[id];
+  return { filterId: id, tint, webFilter };
+}

@@ -4,8 +4,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { createVideoPlayer } from 'expo-video';
 import { useCallback, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FilmFrame } from '../components/ui/film-frame';
 import { CameraViewfinder } from '../components/ui/camera-viewfinder';
-import { filmPresets, type CapturePhase, type ClipDuration, type FilmPreset } from './camera-presets';
+import { type CapturePhase, type ClipDuration, type FilmPreset } from './camera-presets';
 import { Choice } from '../components/ui/choice';
 import { listRooms, saveMoment } from './store.native';
 
@@ -73,9 +74,9 @@ export default function Capture() {
       const file = new File(directory, 'moment-' + capturedAt + '.mp4');
       const metadata = new File(directory, 'moment-' + capturedAt + '.json');
       new File(result.uri).copy(file);
-      metadata.write(JSON.stringify({ duration: measuredDuration, roomId }));
+      metadata.write(JSON.stringify({ duration: measuredDuration, roomId, filterId: preset }));
       try {
-        await saveMoment(file.uri, capturedAt, measuredDuration, roomId);
+        await saveMoment(file.uri, capturedAt, measuredDuration, roomId, preset);
         if (metadata.exists) metadata.delete();
         setMessage('Момент сохранён');
       } catch {
@@ -119,7 +120,7 @@ export default function Capture() {
         className="min-h-12 self-start justify-center rounded-full bg-graphite/80 px-3">
         <Text numberOfLines={1} className="font-semibold text-white">{roomName}</Text>
       </Pressable> : undefined}>
-      {permission?.granted && focused ? <>
+      {permission?.granted && focused ? <FilmFrame filterId={preset}>
         <CameraView ref={camera} mode="video" facing={facing} zoom={zoom} selectedLens={lens} enableTorch={torch}
           mute={!soundEnabled} onAvailableLensesChanged={event => setLenses(event.lenses)}
           onCameraReady={() => {
@@ -127,8 +128,7 @@ export default function Capture() {
             void camera.current?.getAvailableLensesAsync().then(setLenses).catch(() => undefined);
           }}
           onMountError={() => { setReady(false); setMessage('Камера недоступна'); }} style={StyleSheet.absoluteFill} />
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: filmPresets[preset].tint}]} />
-      </> : permission && !permission.granted ? <View className="absolute inset-x-4 top-1/3 items-center">
+      </FilmFrame> : permission && !permission.granted ? <View className="absolute inset-x-4 top-1/3 items-center">
         {permission.canAskAgain ? <Choice label="Разрешить камеру" selected onPress={() => void request()} /> :
           <Text className="text-center text-white">Разреши камеру в настройках устройства.</Text>}
       </View> : null}

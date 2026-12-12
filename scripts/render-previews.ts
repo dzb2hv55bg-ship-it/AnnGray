@@ -11,7 +11,7 @@ const photos = await Promise.all(['street','coffee','trees'].map(async name =>
 const days = [0,1,2].map(offset => new Date(Date.UTC(2026, 11, 11 - offset, 9)));
 const fixture = {rooms:[{id:7,name:'Тихие выходные'}], moments:days.flatMap((day, offset) =>
   photos.map((source, i) => ({id:offset * 3+i+1, uri:'', capturedAt:+day+i*105*60_000, duration:3+i*.5,
-    poster:source, location:['Город','Дома','За городом'][i], roomId:offset===0?7:null}))).reverse()};
+    poster:source, filterId:['warm','mono','cool'][i], location:['Город','Дома','За городом'][i], roomId:offset===0?7:null}))).reverse()};
 const day = encodeURIComponent(days[0].toDateString());
 const populated = {
   '02-camera':'/camera', '12-camera-filters':'/camera', '13-camera-recording':'/camera',
@@ -76,6 +76,8 @@ try {
             chunks.push(new XMLSerializer().serializeToString(clone));
             return;
           }
+          const filtered = css.filter !== 'none';
+          if (filtered) chunks.push(`<g style="filter:${escape(css.filter)}">`);
           const border = parseFloat(css.borderTopWidth) || 0;
           if (opaque(css.backgroundColor) || border) {
             chunks.push(`<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${parseFloat(css.borderTopLeftRadius) || 0}" fill="${opaque(css.backgroundColor) ? css.backgroundColor : 'none'}" stroke="${css.borderTopColor}" stroke-width="${border}"/>`);
@@ -114,6 +116,7 @@ try {
             }
           }
           if (clips) chunks.push('</g>');
+          if (filtered) chunks.push('</g>');
         }
         render(document.body);
         return chunks.join('\n') + '\n</svg>\n';

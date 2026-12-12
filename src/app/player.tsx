@@ -1,8 +1,9 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight, Heart, Pause, Play } from 'lucide-react-native';
+import { FilmFrame } from '../components/ui/film-frame';
 import { MediaButton } from '../components/ui/media-button';
 import { Choice } from '../components/ui/choice';
 import { Section } from '../components/ui/section';
@@ -12,9 +13,9 @@ import type { Moment } from '../features/types';
 function Clip({ moment, onEnd, setProgress }: { moment: Moment; onEnd: () => void; setProgress: (value: number) => void }) {
   const player = useVideoPlayer(moment.uri, instance => {
     instance.timeUpdateEventInterval = 0.15;
-    instance.play();
+    if (Platform.OS !== 'web') instance.play();
   });
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(Platform.OS !== 'web');
   useEffect(() => {
     const end = player.addListener('playToEnd', onEnd);
     const time = player.addListener('timeUpdate', event => setProgress(event.currentTime / moment.duration));
@@ -22,7 +23,9 @@ function Clip({ moment, onEnd, setProgress }: { moment: Moment; onEnd: () => voi
     return () => { end.remove(); time.remove(); state.remove(); };
   }, [player, moment.duration, setProgress, onEnd]);
   return <>
-    <VideoView player={player} nativeControls={false} contentFit="contain" style={{position:'absolute',inset:0}} />
+    <FilmFrame filterId={moment.filterId}>
+      <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={[StyleSheet.absoluteFill,{width:'100%',height:'100%'}]} />
+    </FilmFrame>
     <View className="absolute bottom-3 self-center"><MediaButton label={playing ? 'Пауза' : 'Воспроизвести'} onPress={() => {
       if (playing) player.pause();
       else {
@@ -78,8 +81,9 @@ export default function Player() {
         </View>)}
       </View>
       <View className="relative aspect-[9/16] max-h-[560px] w-full overflow-hidden rounded-3xl bg-night-surface">
-        {!moment.uri && moment.poster ? <Image accessibilityLabel="Кадр из момента" source={{uri:moment.poster}}
-          resizeMode="cover" style={{width:'100%',height:'100%'}} /> :
+        {!moment.uri && moment.poster ? <FilmFrame filterId={moment.filterId}>
+          <Image accessibilityLabel="Кадр из момента" source={{uri:moment.poster}} resizeMode="cover" style={StyleSheet.absoluteFill} />
+        </FilmFrame> :
           <Clip key={moment.id} moment={moment} onEnd={advance} setProgress={setProgress} />}
         <View pointerEvents="none" className="absolute left-3 top-3 gap-1 rounded-xl bg-graphite/80 px-3 py-2">
           <Text className="text-white">{new Date(moment.capturedAt).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'})}</Text>
