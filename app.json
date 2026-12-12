@@ -34,7 +34,8 @@
           "granularPermissions": []
         }
       ],
-      "./plugins/with-android-build-resources"
+      "./plugins/with-android-build-resources",
+      "./plugins/with-android-release-signing"
     ],
     "android": {
       "package": "ru.momento.expo",

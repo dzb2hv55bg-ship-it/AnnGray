@@ -9,12 +9,14 @@ MOMENTO собирается из одного Expo-проекта. Android Grad
 ```sh
 sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006'
 npm ci
-npx expo prebuild --platform android --no-install
+npx expo prebuild --platform android --clean --no-install
 cd android
-./gradlew :app:assembleDebug --console=plain
+./gradlew :app:assembleRelease --max-workers=2 --console=plain
 ```
 
-Отладочный APK создаётся в `android/app/build/outputs/apk/debug/app-debug.apk` после успешной сборки. Для запуска отладочной версии нужен Metro. Для автономного тестового APK используйте профиль EAS `preview`.
+Автономный APK создаётся в `android/app/build/outputs/apk/release/app-release.apk`. JavaScript и ресурсы входят в APK, поэтому приложение запускается без Metro. Локальная и CI-сборки по умолчанию используют отладочный сертификат для тестовой установки.
+
+Для собственной подписи задайте Gradle-свойства `momentoReleaseStoreFile` (абсолютный путь), `momentoReleaseStorePassword`, `momentoReleaseKeyAlias` и `momentoReleaseKeyPassword`. Их можно передать через соответствующие переменные окружения с префиксом `ORG_GRADLE_PROJECT_`. Храните ключ и пароли вне репозитория.
 
 Плагин `plugins/with-android-build-resources.js` выставляет для Gradle heap 1536 МиБ, metaspace 768 МиБ и два воркера. Параллельная конфигурация проектов выключена. Kotlin компилируется в процессе Gradle. Для локальной проверки одной архитектуры можно передать `-PreactNativeArchitectures=arm64-v8a`.
 
@@ -22,4 +24,4 @@ cd android
 
 После подключения Expo-проекта запускайте `npx eas-cli build --platform android --profile preview`. В `eas.json` для Android используется образ Expo SDK 54 и класс ресурсов `large`. Профиль `preview` собирает APK для внутренней установки, `production` использует стандартный формат релизной сборки EAS.
 
-В GitHub Actions задача **MOMENTO Expo Android** устанавливает NDK перед запуском Gradle и собирает debug APK в сгенерированном каталоге. Ветка продолжает проверять TypeScript и экспорт Metro отдельно. Подключение FFmpeg и разрешения медиатеки описаны в [инструкции нативного экспорта](docs/NATIVE-EXPORT.md).
+В GitHub Actions задача **MOMENTO Expo Android** устанавливает NDK перед запуском Gradle и публикует `app-release.apk` в артефакте `momento-expo-release` после проверки подписи, встроенного JS-бандла и аудиоресурсов. Ветка продолжает проверять TypeScript и экспорт Metro отдельно. Подключение FFmpeg и разрешения медиатеки описаны в [инструкции нативного экспорта](docs/NATIVE-EXPORT.md).
