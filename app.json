@@ -15,7 +15,8 @@
         "expo-camera",
         {
           "cameraPermission": "Разрешите MOMENTO записывать короткие видео.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": true,
+          "microphonePermission": "Разрешите MOMENTO записывать звук моментов."
         }
       ],
       "expo-notifications"
