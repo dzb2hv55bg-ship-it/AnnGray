@@ -1,3 +1,4 @@
+import { MomentStrip } from '../../components/ui/moment-strip';
 import colors from '../../features/colors.json';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { listMoments } from '../../features/store';
@@ -52,9 +53,13 @@ export default function DiaryScreen() {
             <Choice key={option} label={option} selected={period === option} onPress={() => setPeriod(option)} />
           ))}
         </View>
-        {days.length ? days.map(day => <Choice key={day}
-          label={new Date(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
-          selected={false} onPress={() => router.push({ pathname: '/player', params: { day } })} />) :
+        {days.length ? days.map(day => <View key={day} className="gap-2">
+          <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">
+            {new Date(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
+          </Text>
+          <MomentStrip moments={moments.filter(item => new Date(item.capturedAt).toDateString() === day)}
+            onOpen={id => router.push({ pathname: '/player', params: { day, clip: String(id) } })} />
+        </View>) :
         <View className="items-center gap-3 rounded-3xl bg-paper px-6 py-10 dark:bg-night-surface">
           <View accessible={false} className="rounded-2xl bg-brand-soft p-4 dark:bg-slate-800">
             <icons.Clapperboard size={28} color={dark ? colors['night-brand'] : colors.brand} />

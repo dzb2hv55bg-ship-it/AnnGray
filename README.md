@@ -2,7 +2,7 @@
 
 ## MOMENTO — галерея Expo
 
-SVG 393×852 получены из веб-рендера Expo. Камера и плеер показаны в веб-состояниях без живого видео.
+SVG 393×852 получены из веб-рендера Expo. Заполненные примеры используют демонстрационные фотографии. Камера и плеер показаны в веб-состояниях без живого видео.
 
 ![Дизайн-система и иконки](docs/previews/00-design-system-and-icons.svg)
 
@@ -13,6 +13,11 @@ SVG 393×852 получены из веб-рендера Expo. Камера и �
 ![Комнаты](docs/previews/03-rooms.svg)
 ![Профиль](docs/previews/04-profile.svg)
 ![Моменты дня](docs/previews/05-player-empty.svg)
+![Заполненный дневник](docs/previews/06-diary-filled.svg)
+![Плеер — первый момент](docs/previews/07-player-slide-1.svg)
+![Плеер — второй момент](docs/previews/08-player-slide-2.svg)
+![Плеер — третий момент](docs/previews/09-player-slide-3.svg)
+![Комната с серией клипов](docs/previews/10-room-series.svg)
 
 ### Тёмная тема
 
@@ -21,6 +26,11 @@ SVG 393×852 получены из веб-рендера Expo. Камера и �
 ![Комнаты](docs/previews/03-rooms-dark.svg)
 ![Профиль](docs/previews/04-profile-dark.svg)
 ![Моменты дня](docs/previews/05-player-empty-dark.svg)
+![Заполненный дневник](docs/previews/06-diary-filled-dark.svg)
+![Плеер — первый момент](docs/previews/07-player-slide-1-dark.svg)
+![Плеер — второй момент](docs/previews/08-player-slide-2-dark.svg)
+![Плеер — третий момент](docs/previews/09-player-slide-3-dark.svg)
+![Комната с серией клипов](docs/previews/10-room-series-dark.svg)
 
 # MOMENTO Android — development build
 

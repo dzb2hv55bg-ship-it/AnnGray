@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { Choice } from '../../components/ui/choice';
@@ -6,6 +7,8 @@ import { createRoom, listRooms } from '../../features/store';
 import type { Room } from '../../features/types';
 
 export default function Rooms() {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
   const [rooms, setRooms] = useState<Room[]>([]);
   const [name, setName] = useState('');
   const [error, setError] = useState(false);
@@ -31,6 +34,9 @@ export default function Rooms() {
       <Choice label={busy ? 'Сохраняем…' : 'Создать черновик'} selected onPress={() => void save()} />
     </View>
     {error && <Text accessibilityRole="alert" className="text-ink dark:text-night-ink">Возникла ошибка при работе с комнатами.</Text>}
-    {rooms.map(room => <Text key={room.id} className="rounded-3xl bg-paper p-4 text-ink dark:bg-night-surface dark:text-night-ink">{room.name}</Text>)}
+    <TextInput className="min-h-12 rounded-xl border border-slate-400 px-3 text-ink dark:text-night-ink"
+      accessibilityLabel="Поиск комнат" placeholder="Поиск комнат" placeholderTextColor="#727986" value={search} onChangeText={setSearch} />
+    {rooms.filter(room => room.name.toLowerCase().includes(search.trim().toLowerCase())).map(room =>
+      <Choice key={room.id} label={room.name} selected={false} onPress={() => router.push({ pathname:'/room',params:{id:String(room.id)} })} />)}
   </Section>;
 }

@@ -1,11 +1,23 @@
 import { chromium } from 'playwright-core';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const screenshots = {
   '01-diary': '/', '02-camera': '/camera', '03-rooms': '/rooms',
   '04-profile': '/profile', '05-player-empty': '/player',
 };
 
+const photos = await Promise.all(['street','coffee','trees'].map(async name =>
+  'data:image/jpeg;base64,' + (await readFile(`docs/previews/fixtures/${name}.jpg`)).toString('base64')));
+const days = [0,1,2].map(offset => new Date(Date.UTC(2026, 11, 11 - offset, 9)));
+const fixture = {rooms:[{id:7,name:'Тихие выходные'}], moments:days.flatMap((day, offset) =>
+  photos.map((source, i) => ({id:offset * 3+i+1, uri:'', capturedAt:+day+i*105*60_000, duration:3+i*.5,
+    poster:source, location:['Город','Дома','За городом'][i], roomId:offset===0?7:null}))).reverse()};
+const day = encodeURIComponent(days[0].toDateString());
+const populated = {
+  '06-diary-filled':'/', '07-player-slide-1':`/player?day=${day}&clip=1`,
+  '08-player-slide-2':`/player?day=${day}&clip=2`, '09-player-slide-3':`/player?day=${day}&clip=3`,
+  '10-room-series':'/room?id=7',
+};
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--no-sandbox'],
@@ -14,12 +26,24 @@ await mkdir('docs/previews', { recursive: true });
 try {
   for (const mode of ['light', 'dark'] as const) {
     const page = await browser.newPage({ viewport: { width: 393, height: 852 }, colorScheme: mode });
-    const pages = mode === 'light' ? {'00-design-system-and-icons': '/design-system', ...screenshots} : screenshots;
+    const pages = { ...(mode === 'light' ? {'00-design-system-and-icons': '/design-system', ...screenshots} : screenshots), ...populated };
+    const seeded = await browser.newPage({ viewport: { width: 393, height: 852 }, colorScheme: mode, timezoneId:'UTC' });
+    await seeded.addInitScript(data => { Object.assign(globalThis, {__momentoPreview:data}); }, fixture);
+    await seeded.clock.setFixedTime(new Date('2026-12-11T19:00:00Z'));
     for (const [file, route] of Object.entries(pages)) {
-      await page.goto(new URL(route, process.env.MOMENTO_PREVIEW_URL || 'http://127.0.0.1:4179').href);
-      await page.getByRole('heading').first().waitFor();
-      await page.evaluate(() => document.fonts.ready);
-      const markup = await page.evaluate(() => {
+      const mock = Object.hasOwn(populated,file);
+      const screen = mock ? seeded : page;
+      await screen.goto(new URL(route, process.env.MOMENTO_PREVIEW_URL || 'http://127.0.0.1:4179').href);
+      await screen.getByRole('heading').first().waitFor();
+      if (file === '06-diary-filled') {
+        await screen.getByRole('button', {name:'Неделя', exact:true}).click();
+        await screen.getByRole('heading', {name:'9 декабря'}).waitFor();
+      }
+      if (/^0[789]-player/.test(file)) await screen.getByText(/^Момент [123] из 3$/).waitFor();
+      if (file === '10-room-series') await screen.getByRole('heading',{name:'Тихие выходные'}).waitFor();
+      await screen.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode().catch(() => undefined))); });
+      await screen.waitForTimeout(240);
+      const markup = await screen.evaluate(() => {
         const escape = (s: string) => s.replace(/[&<>"']/g, char => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
         }[char] ?? char));
@@ -40,6 +64,13 @@ try {
           const border = parseFloat(css.borderTopWidth) || 0;
           if (opaque(css.backgroundColor) || border) {
             chunks.push(`<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${parseFloat(css.borderTopLeftRadius) || 0}" fill="${opaque(css.backgroundColor) ? css.backgroundColor : 'none'}" stroke="${css.borderTopColor}" stroke-width="${border}"/>`);
+          }
+          const source = /^url\("(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)"\)$/.exec(css.backgroundImage)?.[1];
+          if (source) {
+            const id = 'photo-' + chunks.length;
+            const radius = el.parentElement ? parseFloat(getComputedStyle(el.parentElement).borderTopLeftRadius) || 0 : 0;
+            chunks.push(`<defs><clipPath id="${id}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${radius}"/></clipPath></defs>`);
+            chunks.push(`<image href="${source}" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`);
           }
           for (const child of el.childNodes) {
             if (child instanceof Element) render(child);
@@ -69,5 +100,6 @@ try {
       await writeFile(`docs/previews/${file}${suffix}.svg`, markup);
     }
     await page.close();
+    await seeded.close();
   }
 } finally { await browser.close(); }

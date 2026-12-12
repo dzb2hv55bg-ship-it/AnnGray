@@ -4,6 +4,6 @@
 <text x="0" y="14.64" fill="rgb(159, 198, 255)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="700">MOMENTO</text>
 <text x="0" y="51.39" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="36px" font-weight="700">Моменты дня</text>
 <rect x="0" y="60" width="393" height="48" rx="9999" fill="rgb(32, 36, 42)" stroke="rgb(0, 0, 0)" stroke-width="0"/>
-<text x="16" y="88.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">К дневнику</text>
+<text x="16" y="88.64" fill="rgb(244, 242, 237)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="600">Назад</text>
 <text x="0" y="120.64" fill="rgb(185, 193, 203)" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif" font-size="14px" font-weight="400">Нет доступных моментов</text>
 </svg>
