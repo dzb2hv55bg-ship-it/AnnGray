@@ -33,7 +33,8 @@
           "savePhotosPermission": "Разрешите MOMENTO сохранять экспортированные видео в медиатеку.",
           "granularPermissions": []
         }
-      ]
+      ],
+      "./plugins/with-android-build-resources"
     ],
     "android": {
       "package": "ru.momento.expo",

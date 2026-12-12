@@ -44,8 +44,8 @@ export function RoomFeedback({ roomId, momentId, atMs, overlay=false, onOpenNote
       {reactions.map(item=><Pressable key={item.id} accessibilityRole="button"
         accessibilityLabel={item.label} aria-pressed={feedback.reaction===item.id}
         disabled={!ready} onPress={()=>react(item.id)}
-        className={'min-h-11 min-w-11 items-center justify-center rounded-full '+(feedback.reaction===item.id?'bg-brand-soft dark:bg-night-surface':'')}>
-        <Text className={feedback.reaction===item.id?'text-lg text-brand dark:text-night-brand':
+        className={'min-h-11 min-w-11 items-center justify-center rounded-full '+(feedback.reaction===item.id?'bg-chip-active dark:bg-night-chip-active':'')}>
+        <Text className={feedback.reaction===item.id?'text-lg text-on-brand dark:text-night-ink':
           overlay?'text-lg text-white':'text-lg text-ink dark:text-night-ink'}>{item.glyph}{feedback.counts?.[item.id] ? ' ' + feedback.counts[item.id] : ''}</Text>
       </Pressable>)}
       {atMs!==undefined && <Pressable accessibilityRole="button" accessibilityLabel="Заметки к моменту"

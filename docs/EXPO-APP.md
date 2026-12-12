@@ -1,6 +1,6 @@
 # Клиент MOMENTO на Expo
 
-Корневой package.json запускает клиент React Native. Маршруты Expo Router находятся в src/app, компоненты в src/components/ui, цветовые токены в tailwind.config.js. Существующий каталог app содержит исторический Android-клиент. У Expo отдельный идентификатор ru.momento.expo, чтобы сборки можно было установить рядом.
+Корневой package.json запускает клиент React Native. Маршруты Expo Router находятся в src/app, компоненты в src/components/ui, цветовые токены в `src/features/colors.json`. Expo Router и нативные модули составляют один клиент для Android и iOS. Папки `android/` и `ios/` генерируются Expo. Идентификатор приложения `ru.momento.expo` сохранён.
 
 ```sh
 npm ci

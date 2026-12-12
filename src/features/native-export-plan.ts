@@ -1,6 +1,8 @@
+import colors from './colors.json';
 import type { ExportSource } from './clip-export';
 import { clipFadeSeconds, recapGains, type RecapAudioMix } from './recap-audio';
 
+const backdrop='0x'+colors.graphite.slice(1);
 type Matrix=readonly number[];
 const identity=[1,0,0,0,1,0,0,0,1];
 const sepia=[.393,.769,.189,.349,.686,.168,.272,.534,.131];
@@ -54,14 +56,14 @@ export function clipCommand({clip,input,hasAudio,videoPath,audioPath,encoder,wat
   const duration=clip.duration.toFixed(3);
   const video=[
     'scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
-    'pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=0x15171A','setsar=1','fps=30',
+    'pad=720:1280:(ow-iw)/2:(oh-ih)/2:color='+backdrop,'setsar=1','fps=30',
     'tpad=stop_mode=clone:stop_duration=0.15',
     ...gradeFilters(clip.grade),
   ];
   if (watermark) video.push([
     'drawtext=fontfile='+filterPath(watermark.font),
     'textfile='+filterPath(watermark.text),'expansion=none','x=26','y=26','fontsize=29',
-    'fontcolor=white','box=1','boxborderw=12','boxcolor=0x15171A@0.8',
+    'fontcolor=white','box=1','boxborderw=12','boxcolor='+backdrop+'@0.8',
   ].join(':'));
   video.push('format=yuv420p');
   const audio=['aresample=48000:async=1:first_pts=0','aformat=sample_fmts=s16:channel_layouts=stereo','apad','atrim=duration='+duration];

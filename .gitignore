@@ -1,7 +1,8 @@
 /local.properties
 /.gradle/
 /build/
-/app/build/
+/android/
+/ios/
 /.idea/
 *.iml
 *.keystore

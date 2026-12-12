@@ -74,9 +74,9 @@ export default function DiaryScreen() {
               return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected}}
                 accessibilityLabel={date.toLocaleDateString('ru-RU', {day:'numeric', month:'long', weekday:'long'}) + ' · ' + count}
                 onPress={() => setSelectedDate(selected ? undefined : key)}
-                className={'min-h-12 min-w-11 items-center justify-center rounded-2xl px-2 py-2 ' + (selected ? 'bg-chip-active dark:bg-night-brand' : 'bg-brand-soft dark:bg-night-chip')}>
-                <Text className="text-xs text-muted dark:text-night-muted">{date.toLocaleDateString('ru-RU', {weekday:'short'})}</Text>
-                <Text className={'font-semibold ' + (count ? 'text-brand dark:text-night-brand' : 'text-ink dark:text-night-ink')}>{date.getDate()}</Text>
+                className={'min-h-12 min-w-11 items-center justify-center rounded-2xl px-2 py-2 ' + (selected ? 'bg-chip-active dark:bg-night-chip-active' : 'bg-brand-soft dark:bg-night-chip')}>
+                <Text className={selected ? "text-xs text-ink dark:text-night-ink" : "text-xs text-muted dark:text-night-muted"}>{date.toLocaleDateString('ru-RU', {weekday:'short'})}</Text>
+                <Text className={'font-semibold ' + (selected ? 'text-on-brand dark:text-night-ink' : count ? 'text-ink dark:text-night-brand' : 'text-ink dark:text-night-ink')}>{date.getDate()}</Text>
               </Pressable>;
             })}
           </View>

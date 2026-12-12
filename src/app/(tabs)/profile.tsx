@@ -1,3 +1,4 @@
+import { useColorScheme } from 'nativewind';
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Field } from '../../components/ui/field';
@@ -16,6 +17,7 @@ const themeLabels: Record<ThemeMode,string>={system:'Как в системе',l
 
 export default function Profile() {
   const router = useRouter();
+  const themeAccent = useColorScheme().colorScheme === 'dark' ? colors['night-brand'] : colors.brand;
   const account = useAccount();
   const [name, setName] = useState('');
   const [accent,setAccent]=useState<AvatarAccent>('blue');
@@ -80,7 +82,7 @@ export default function Profile() {
           const swatch=avatarAccents[color];
           return <Pressable key={color} accessibilityRole="button" accessibilityLabel={swatch.label} aria-pressed={accent===color}
             onPress={()=>setAccent(color)} className="min-h-12 min-w-12 items-center justify-center rounded-full border-2"
-            style={{backgroundColor:swatch.background,borderColor:accent===color?colors.brand:'transparent'}}>
+            style={{backgroundColor:swatch.background,borderColor:accent===color?themeAccent:'transparent'}}>
             <Text className="font-semibold" style={{color:swatch.foreground}}>{(name.trim().replace(/^@/,'')||'Я').slice(0,2).toUpperCase()}</Text>
           </Pressable>;
         })}
@@ -104,7 +106,7 @@ export default function Profile() {
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text accessibilityRole="header" className="text-xl font-semibold text-ink dark:text-night-ink">Ежедневное напоминание</Text>
         <Switch accessibilityLabel="Ежедневное напоминание" disabled={busy} value={reminder.enabled}
-          onValueChange={value=>void applyReminder(value,!value)} trackColor={{true:colors.brand}} />
+          onValueChange={value=>void applyReminder(value,!value)} trackColor={{true:themeAccent}} />
       </View>
       <View className="flex-row flex-wrap items-center gap-2">
         <Field accessibilityLabel="Часы" inputMode="numeric" maxLength={2} value={hour} onChangeText={setHour} />
@@ -123,7 +125,7 @@ export default function Profile() {
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text className="text-ink dark:text-night-ink">Дата и время на видео</Text>
         <Switch accessibilityLabel="Дата и время на видео" value={settings.watermark}
-          onValueChange={watermark=>changeSetting({watermark})} trackColor={{true:colors.brand}} />
+          onValueChange={watermark=>changeSetting({watermark})} trackColor={{true:themeAccent}} />
       </View>
     </View>
     {!!settingsError && <Text accessibilityRole="alert" className="text-ink dark:text-night-ink">{settingsError}</Text>}

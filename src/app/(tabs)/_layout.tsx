@@ -9,6 +9,7 @@ export default function TabLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false,
+      sceneStyle: {backgroundColor:dark?colors.graphite:colors.canvas},
       tabBarActiveTintColor: dark ? colors['night-brand'] : colors.brand,
       tabBarInactiveTintColor: dark ? colors['night-muted'] : colors.muted,
       tabBarStyle: { backgroundColor: dark ? colors['night-surface'] : colors.paper, borderTopColor: dark ? colors['night-outline'] : colors.outline },

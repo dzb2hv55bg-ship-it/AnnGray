@@ -40,7 +40,9 @@ export function CameraViewfinder({
   ready, onFlip, onTorch, torch, onZoom, zoomLabel, onSound, sound, message, mock,
 }: Props) {
   const dark = useColorScheme().colorScheme === 'dark';
-  const accent = dark ? colors['night-brand'] : colors['chip-active'];
+  const accent = dark ? colors['night-brand'] : colors.brand;
+  const activeChip = dark ? colors['night-chip-active'] : colors['chip-active'];
+  const inactiveChip = dark ? colors['night-chip'] : colors['brand-soft'];
   const [grid, setGrid] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -85,9 +87,9 @@ export function CameraViewfinder({
           <View className="flex-1">{destination}</View>
           <View className="flex-row gap-1">
             {onTorch && <MediaButton label={torch ? 'Выключить фонарь' : 'Включить фонарь'} disabled={busy || !ready}
-              onPress={onTorch}>{torch ? <Zap size={19} color={colors['night-brand']} /> : <ZapOff size={19} color={white} />}</MediaButton>}
+              onPress={onTorch}>{torch ? <Zap size={19} color={accent} /> : <ZapOff size={19} color={white} />}</MediaButton>}
             <MediaButton label={grid ? 'Скрыть сетку' : 'Показать сетку'} onPress={() => setGrid(value => !value)}>
-              <Grid2X2 size={19} color={grid ? colors['night-brand'] : white} />
+              <Grid2X2 size={19} color={grid ? accent : white} />
             </MediaButton>
             {onFlip && <MediaButton label="Переключить камеру" disabled={busy || !ready} onPress={onFlip}>
               <RotateCcw size={19} color={white} />
@@ -112,7 +114,7 @@ export function CameraViewfinder({
               {(Object.keys(filmPresets) as FilmPreset[]).filter(key => mock || key !== 'mono').map(key => (
                 <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: preset === key }}
                   onPress={() => onPreset(key)} className="min-h-12 min-w-12 items-center justify-center rounded-full border-2 px-3"
-                  style={{ borderColor: preset === key ? colors['night-brand'] : 'transparent' }}>
+                  style={{ borderColor: preset === key ? accent : 'transparent' }}>
                   <Text className="font-medium text-white">{filmPresets[key].label}</Text>
                 </Pressable>
               ))}
@@ -122,16 +124,16 @@ export function CameraViewfinder({
             {onZoom ? <MediaButton label={`Увеличение: ${zoomLabel ?? '1×'}`} disabled={busy || !ready} onPress={onZoom}>
               <Text className="font-semibold text-white">{zoomLabel ?? '1×'}</Text>
             </MediaButton> : <View className="w-12" />}
-            <View className="flex-row rounded-full bg-graphite/80 p-0.5">
+            <View className="flex-row rounded-full p-0.5" style={{backgroundColor:inactiveChip}}>
               {clipDurations.map(value => <Pressable key={value} accessibilityRole="radio"
                 accessibilityState={{ checked: duration === value, disabled: busy }} disabled={busy}
                 onPress={() => onDuration(value)} className="min-h-11 min-w-12 items-center justify-center rounded-full px-2"
-                style={{ backgroundColor: duration === value ? accent : 'transparent' }}>
-                <Text className={duration === value ? 'font-semibold text-on-brand' : 'font-semibold text-white'}>{value} с</Text>
+                style={{ backgroundColor: duration === value ? activeChip : 'transparent' }}>
+                <Text className={duration === value ? 'font-semibold text-on-brand dark:text-night-ink' : 'font-semibold text-ink dark:text-night-ink'}>{value} с</Text>
               </Pressable>)}
             </View>
             <MediaButton label={filtersOpen ? 'Скрыть фильтры' : 'Показать фильтры'} disabled={busy} onPress={() => setFiltersOpen(value => !value)}>
-              <Aperture size={21} color={filtersOpen || preset !== 'natural' ? colors['night-brand'] : white} />
+              <Aperture size={21} color={filtersOpen || preset !== 'natural' ? accent : white} />
             </MediaButton>
           </View>
           <View className="flex-row items-center justify-between">
@@ -141,13 +143,13 @@ export function CameraViewfinder({
               onPress={onRecord} className="h-[72px] w-[72px] items-center justify-center rounded-full bg-graphite/80 active:scale-95">
               <Svg pointerEvents="none" width={72} height={72} style={StyleSheet.absoluteFill}>
                 <Circle cx={36} cy={36} r={32} stroke="rgba(255,255,255,0.60)" strokeWidth={3} fill="none" />
-                <AnimatedCircle cx={36} cy={36} r={32} stroke={colors['night-brand']} strokeWidth={4} fill="none"
+                <AnimatedCircle cx={36} cy={36} r={32} stroke={accent} strokeWidth={4} fill="none"
                   strokeDasharray={[ringLength, ringLength]} strokeLinecap="round" transform="rotate(-90 36 36)" animatedProps={ringProps} />
               </Svg>
-              <Animated.View style={[shutterStyle, { backgroundColor: busy ? colors['night-brand'] : white, opacity: ready ? 1 : 0.45 }]} />
+              <Animated.View style={[shutterStyle, { backgroundColor: busy ? accent : white, opacity: ready ? 1 : 0.45 }]} />
             </Pressable>
             {onSound ? <MediaButton label={sound ? 'Выключить звук' : 'Включить звук'} disabled={busy || !ready} onPress={onSound}>
-              {sound ? <Mic size={19} color={colors['night-brand']} /> : <MicOff size={19} color={white} />}
+              {sound ? <Mic size={19} color={accent} /> : <MicOff size={19} color={white} />}
             </MediaButton> : <View className="w-12" />}
           </View>
         </View>

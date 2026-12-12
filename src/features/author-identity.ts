@@ -1,5 +1,5 @@
 export const avatarAccents = {
-  blue: {label:'Синий',background:'#DFEBFA',foreground:'#174A82'},
+  blue: {label:'Песочный',background:'#F2E2CF',foreground:'#2E2415'},
   sage: {label:'Шалфей',background:'#DFEDE4',foreground:'#27583F'},
   clay: {label:'Глиняный',background:'#F5E3D8',foreground:'#82422B'},
   plum: {label:'Сливовый',background:'#F0E3EF',foreground:'#69436A'},

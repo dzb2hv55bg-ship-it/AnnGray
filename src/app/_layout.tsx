@@ -5,6 +5,7 @@ import { useAppPreferences } from '../features/app-preferences';
 import { initializeDailyReminder } from '../features/reminders';
 import { AppState, Platform, useColorScheme as useSystemScheme } from 'react-native';
 import { startRoomSync } from '../features/room-repository';
+import colors from '../features/colors.json';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AccountProvider } from '../features/account';
@@ -24,7 +25,7 @@ export default function RootLayout() {
   return (
     <AccountProvider>
       <StatusBar style={colorScheme==='dark'?'light':'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle:{backgroundColor:colorScheme==='dark'?colors.graphite:colors.canvas} }} />
     </AccountProvider>
   );
 }

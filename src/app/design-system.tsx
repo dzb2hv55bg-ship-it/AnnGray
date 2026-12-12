@@ -8,7 +8,7 @@ const labels: Record<keyof typeof colors, string> = {
   canvas: 'Фон · светлая', paper: 'Поверхность · светлая', ink: 'Текст · светлая',
   muted: 'Вторичный · светлая', brand: 'Акцент · светлая', 'brand-soft': 'Чип · светлая',
   'chip-active': 'Выбранный чип · светлая', 'nav-muted': 'Иконки · светлая', outline: 'Обводка · светлая',
-  'night-chip': 'Чип · тёмная', 'night-nav-muted': 'Иконки · тёмная', 'night-outline': 'Обводка · тёмная', 'on-brand': 'Текст на акценте',
+  'night-chip': 'Чип · тёмная', 'night-chip-active': 'Выбранный чип · тёмная', 'night-nav-muted': 'Иконки · тёмная', 'night-outline': 'Обводка · тёмная', 'on-brand': 'Текст на акценте',
   graphite: 'Фон · тёмная', 'night-surface': 'Поверхность · тёмная', 'night-ink': 'Текст · тёмная',
   'night-muted': 'Вторичный · тёмная', 'night-brand': 'Акцент · тёмная',
 };

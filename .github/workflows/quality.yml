@@ -17,20 +17,18 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  reminder-invariants:
+  expo:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
         with:
-          distribution: temurin
-          java-version: '21'
-      - name: Install Kotlin CLI for isolated pure-Kotlin behavioural checks
-        run: |
-          curl -fsSL -o kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip
-          unzip -q kotlin.zip -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
-      - run: bash scripts/run_reminder_invariants.sh
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run export:web
+      - run: npm run export:android
 
   backend:
     runs-on: ubuntu-latest
@@ -45,8 +43,6 @@ jobs:
         working-directory: backend
       - run: npm run check
         working-directory: backend
-      - run: python3 scripts/test_upload_queue_migration.py
-      - run: python3 scripts/verify_project.py
       - run: python3 scripts/check_reference_integrity.py
 
   postgres-integration:

@@ -1,3 +1,4 @@
+import colors from './colors.json';
 import { recapAudioBlob } from './recap-audio-assets.web';
 import { clipEnvelope, duckMusic, recapGains, recapTracks } from './recap-audio';
 import { clipTimestamp, type ClipExportAdapter, type ExportSource } from './clip-export';
@@ -24,7 +25,7 @@ function draw(context: CanvasRenderingContext2D, media: HTMLVideoElement | HTMLI
   const { width, height } = context.canvas;
   const w = media instanceof HTMLVideoElement ? media.videoWidth : media.naturalWidth;
   const h = media instanceof HTMLVideoElement ? media.videoHeight : media.naturalHeight;
-  context.fillStyle = '#15171A';
+  context.fillStyle = colors.graphite;
   context.fillRect(0, 0, width, height);
   if (!w || !h) return;
   const scale = media instanceof HTMLVideoElement ? Math.min(width/w,height/h) : Math.max(width/w,height/h);
@@ -40,7 +41,7 @@ function draw(context: CanvasRenderingContext2D, media: HTMLVideoElement | HTMLI
   if (watermark) {
     const text = (clip.author ? clip.author+' · ' : '') + clipTimestamp(clip.capturedAt);
     context.font = '22px monospace';
-    context.fillStyle = 'rgba(21,23,26,.8)';
+    context.fillStyle = colors.graphite + 'CC';
     context.fillRect(20, 20, context.measureText(text).width + 24, 42);
     context.fillStyle = '#FFFFFF';
     context.fillText(text, 32, 48);
