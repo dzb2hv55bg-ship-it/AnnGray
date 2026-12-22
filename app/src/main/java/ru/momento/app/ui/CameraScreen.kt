@@ -23,6 +23,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -193,7 +194,7 @@ fun CameraScreen(
                                         val capture = VideoCapture.withOutput(recorder)
                                         provider.unbindAll()
                                         val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
-                                        camera.cameraControl.setZoomRatio(cameraState.value.zoomRatio)
+                                        camera.cameraControl.setZoomRatio(cameraState.floatValue)
                                         videoCapture = capture
                                         cameraProvider = provider
                                         activeCamera = camera

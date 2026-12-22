@@ -48,6 +48,7 @@ internal fun ProfileExperience(
         item { MomentoProfileIdentityCard(accountId) }
         item { avatarSection() }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
+        item { MomentoYearInMoments(moments = moments) }
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
         item { authSection() }
         item { reminderCard() }
@@ -128,7 +129,6 @@ private fun MomentoProfileStatsCard(stats: ProfileStats, roomCount: Int, publicR
         }
     }
 
-    MomentoYearInMoments(moments = moments)
 }
 
 @Composable

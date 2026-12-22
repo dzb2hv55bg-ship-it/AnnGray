@@ -118,7 +118,7 @@ internal fun MomentoStreakBadge(days: Int, modifier: Modifier = Modifier) {
 internal fun MomentoConfettiBurst(visible: Boolean, modifier: Modifier = Modifier) {
     if (!visible) return
     val infinite = rememberInfiniteTransition(label = "confetti")
-    val progress by infinite.animateFloat(0f, 1f, tween(1400, easing = LinearEasing), label = "confettiP")
+    val progress by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "confettiP")
     val colors = listOf(Color(0xFFFF6B6B), Color(0xFFFFD93D), Color(0xFF6BCB77), Color(0xFF4D96FF))
     Box(modifier.fillMaxSize()) {
         colors.forEachIndexed { i, c ->

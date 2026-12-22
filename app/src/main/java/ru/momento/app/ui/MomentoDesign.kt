@@ -264,7 +264,7 @@ internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Uni
 }
 
 @Composable
-internal fun MomentoEmptyState(emoji: String, title: String, message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+internal fun MomentoSimpleEmptyState(emoji: String, title: String, message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
