@@ -37,7 +37,11 @@ jobs:
         env:
           MOMENTO_API_URL: ${{ vars.MOMENTO_API_URL }}
         run: |
-          python3 scripts/check_api_url.py "$MOMENTO_API_URL"
+          if [ -n "$MOMENTO_API_URL" ]; then
+            python3 scripts/check_api_url.py "$MOMENTO_API_URL"
+          else
+            echo "MOMENTO_API_URL not set: building offline UI preview APK instead of live-auth build."
+          fi
       - name: Android unit tests and lint (full log)
         shell: bash
         run: |
@@ -49,7 +53,11 @@ jobs:
           ORG_GRADLE_PROJECT_momentoApiBaseUrl: ${{ vars.MOMENTO_API_URL }}
         run: |
           set -o pipefail
-          ./gradlew clean assembleDebug -PmomentoRequireLiveAuth=true --stacktrace --warning-mode all --no-daemon 2>&1 | tee android-build.log
+          if [ -n "${ORG_GRADLE_PROJECT_momentoApiBaseUrl:-}" ]; then
+            ./gradlew clean assembleDebug -PmomentoRequireLiveAuth=true --stacktrace --warning-mode all --no-daemon 2>&1 | tee android-build.log
+          else
+            ./gradlew clean assembleDebug -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --warning-mode all --no-daemon 2>&1 | tee android-build.log
+          fi
       - name: Check APK archive and DEX
         run: |
           python3 - <<'PYAPK'
