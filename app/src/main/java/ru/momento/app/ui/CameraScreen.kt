@@ -302,7 +302,7 @@ fun CameraScreen(
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(if (isBusy) 32.dp else 54.dp)
-                        .background(if (isBusy) Color(0xFF8BB9FF) else Color.White,
+                        .background(if (isBusy) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surface,
                             if (isBusy) MaterialTheme.shapes.small else CircleShape))
                 }
             }
