@@ -3,9 +3,12 @@
 import sqlite3
 from pathlib import Path
 source = (Path(__file__).resolve().parents[1] / 'app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt').read_text()
-assert 'DATABASE_VERSION = 5' in source
+assert 'DATABASE_VERSION = 8' in source
 assert 'if (oldVersion < 4) addRemoteMapping(db)' in source
 assert 'if (oldVersion < 5) addPublishIntent(db)' in source
+assert 'if (oldVersion < 6) addRoomIcon(db)' in source
+assert 'if (oldVersion < 7) addSocial(db)' in source
+assert 'if (oldVersion < 8) addSocialV2(db)' in source
 assert 'if (oldVersion < 3) addRoomMomentTable(db)' in source
 assert 'if (oldVersion < 2) addRoomColumns(db)' in source
 assert 'require(visibility in setOf("PRIVATE", "PUBLIC", "LINK"))' in source
