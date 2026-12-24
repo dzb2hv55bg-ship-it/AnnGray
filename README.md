@@ -2,6 +2,8 @@
 
 This repository is the first implementation scaffold, not a finished or installable release.
 
+Политика конфиденциальности: site/privacy.html
+
 ## Current contents
 - Kotlin + Jetpack Compose Android app shell.
 - Five core destinations: Home, Archive, Record, Rooms, Profile.

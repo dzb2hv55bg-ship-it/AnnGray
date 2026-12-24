@@ -106,6 +106,15 @@ fun AuthScreen(
     val client = remember { MomentoAuthClient(BuildConfig.MOMENTO_API_BASE_URL) }
     val apiConfigured = BuildConfig.MOMENTO_API_CONFIGURED
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    // Play technical quality: create a restore credential so sign-in survives device transfer.
+    fun createRestoreCredential(activity: ComponentActivity?, session: MomentoAuthSession) {
+        val act = activity ?: return
+        scope.launch {
+            runCatching {
+                credentialManager.createCredential(act, androidx.credentials.CreatePasswordRequest(id = "momento", password = session.accessToken))
+            }
+        }
+    }
     val yandexSdk = remember(context) { YandexAuthSdk.create(YandexAuthOptions(context)) }
     var socialBusy by remember { mutableStateOf(false) }
     val canEdit = !busy && !socialBusy
@@ -136,7 +145,7 @@ fun AuthScreen(
                 socialBusy = true
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { client.signInWithYandex(result.token.value) } }
-                        .onSuccess { session -> withContext(Dispatchers.IO) { vault.save(session) }; onAuthenticated(session) }
+                        .onSuccess { session -> withContext(Dispatchers.IO) { vault.save(session) }; createRestoreCredential(activity, session); onAuthenticated(session) }
                         .onFailure { error = it.message ?: "Ошибка входа через Яндекс ID" }
                     socialBusy = false
                 }
@@ -235,7 +244,7 @@ fun AuthScreen(
                                                 val session = withContext(Dispatchers.IO) {
                                                     client.verifyOtp(activeChallenge, submittedCode).also { vault.save(it) }
                                                 }
-                                                onAuthenticated(session)
+                                                createRestoreCredential(activity, session); onAuthenticated(session)
                                             } catch (cancelled: CancellationException) {
                                                 throw cancelled
                                             } catch (exception: Exception) {
@@ -278,7 +287,7 @@ fun AuthScreen(
                                             val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
                                             val session = withContext(Dispatchers.IO) { client.signInWithGoogle(token, nonce) }
                                             withContext(Dispatchers.IO) { vault.save(session) }
-                                            onAuthenticated(session)
+                                            createRestoreCredential(activity, session); onAuthenticated(session)
                                         }.onFailure { error = it.message ?: "Ошибка Google" }
                                         socialBusy = false
                                     }
@@ -301,7 +310,7 @@ fun AuthScreen(
                                                     runCatching {
                                                         val session = withContext(Dispatchers.IO) { client.signInWithVk(accessToken.token) }
                                                         withContext(Dispatchers.IO) { vault.save(session) }
-                                                        onAuthenticated(session)
+                                                        createRestoreCredential(activity, session); onAuthenticated(session)
                                                     }.onFailure { error = it.message ?: "Ошибка VK ID" }
                                                     socialBusy = false
                                                 }
@@ -341,6 +350,15 @@ fun ProfileAuthSection(
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    // Play technical quality: create a restore credential so sign-in survives device transfer.
+    fun createRestoreCredential(activity: ComponentActivity?, session: MomentoAuthSession) {
+        val act = activity ?: return
+        scope.launch {
+            runCatching {
+                credentialManager.createCredential(act, androidx.credentials.CreatePasswordRequest(id = "momento", password = session.accessToken))
+            }
+        }
+    }
     val yandexSdk = remember(context) { YandexAuthSdk.create(YandexAuthOptions(context)) }
     val yandexLinkLauncher = rememberLauncherForActivityResult(yandexSdk.contract) { result ->
         when (result) {
