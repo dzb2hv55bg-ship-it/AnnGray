@@ -142,6 +142,8 @@ fun MomentoApp() {
     var guestMode by rememberSaveable { mutableStateOf(false) }
     var guestPublishing by rememberSaveable { mutableStateOf(false) }
     var guestLoginOnly by rememberSaveable { mutableStateOf(false) }
+    // Device-only local account: full offline access before a server exists.
+    var localMode by rememberSaveable { mutableStateOf(false) }
     if (authSession == null && guestMode && !guestPublishing) {
         GuestHomeScreen(
             onPublish = { guestPublishing = true; guestLoginOnly = false },
@@ -159,7 +161,8 @@ fun MomentoApp() {
         }
         AuthScreen(vault = sessionVault,
             onAuthenticated = { authSession = it; if (guestPublishing && !guestLoginOnly) selectedTab = Tab.CREATE; guestPublishing = false; guestMode = false },
-            onGuest = { guestMode = true; guestPublishing = false })
+            onGuest = { guestMode = true; guestPublishing = false },
+            onLocalAccount = { localMode = true; guestPublishing = false; guestMode = false })
         return
     }
     // Fail closed until /auth/me verifies which account owns the local archive.
@@ -182,12 +185,12 @@ fun MomentoApp() {
             if (bound) verifiedAccountId = verified
         }
     }
-    if (verifiedAccountId == null) {
+    if (verifiedAccountId == null && !localMode) {
         Text("Для первого входа в архив нужен интернет. После подтверждения аккаунта архив будет доступен офлайн.",
             modifier = Modifier.padding(24.dp))
         return
     }
-    val accountId = verifiedAccountId!!
+    val accountId = if (localMode) ru.momento.app.data.LocalAccountStore.ensure(context) else verifiedAccountId!!
     var remindersEnabled by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)) }
     var reminderSettings by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)) }
     LaunchedEffect(accountId) {
@@ -407,7 +410,13 @@ fun MomentoApp() {
                 accountId = accountId,
                 heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
                 avatarSection = { VideoAvatarSection(savedMoments) },
-                authSection = { ProfileAuthSection(
+                authSection = { if (localMode) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Локальный аккаунт", style = MaterialTheme.typography.titleMedium)
+                        Text("Приложение работает без сервера: запись, комнаты и архив сохраняются на устройстве. Публикация и подписки появятся после подключения сервера.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick = { localMode = false }, modifier = Modifier.fillMaxWidth()) { Text("Выйти из локального аккаунта") }
+                    }
+                } else ProfileAuthSection(
                     accessToken = authSession?.accessToken.orEmpty(),
                     client = authClient,
                     busy = logoutBusy,
