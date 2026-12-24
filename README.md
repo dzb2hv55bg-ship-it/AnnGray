@@ -2,7 +2,7 @@
 
 This repository is the first implementation scaffold, not a finished or installable release.
 
-Политика конфиденциальности: site/privacy.html
+Политика конфиденциальности: https://momento-privacy-rokh7fa3.agent.mira.tg
 
 ## Current contents
 - Kotlin + Jetpack Compose Android app shell.
