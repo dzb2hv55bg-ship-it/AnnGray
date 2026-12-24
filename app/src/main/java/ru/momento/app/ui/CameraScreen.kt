@@ -128,6 +128,9 @@ fun CameraScreen(
         }
     }
 
+    var countdown by remember { mutableIntStateOf(0) }
+    var gridVisible by remember { mutableStateOf(true) }
+    var holdToRecord by remember { mutableStateOf(true) }
     var pendingAutoStart by remember { mutableStateOf(false) }
     fun startRecording() {
         if (isBusy) return
@@ -217,9 +220,6 @@ fun CameraScreen(
     }
 
     var roomPickerOpen by remember { mutableStateOf(false) }
-    var countdown by remember { mutableIntStateOf(0) }
-    var gridVisible by remember { mutableStateOf(true) }
-    var holdToRecord by remember { mutableStateOf(true) }
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         horizontalAlignment = Alignment.CenterHorizontally
