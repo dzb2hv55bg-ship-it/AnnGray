@@ -307,11 +307,17 @@ fun MomentoApp() {
                     onBack = { publicRoomId = null })
             }
             Tab.MINE -> {
+                var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
+                var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
+                LaunchedEffect(localSpaces, savedMoments.size) {
+                    engagementScores = withContext(Dispatchers.IO) {
+                        localSpaces.associate { room -> room.id to spacesDatabase.engagementScore(room.id) }
+                    }
+                    authorLevelText = spacesDatabase.authorLevel(savedMoments.size, 0)
+                }
                 MyRoomsScreen(localSpaces, onCreate = { selectedTab = Tab.CREATE }, onOpen = ::openRoom,
-                    engagement = localSpaces.associate { room ->
-                        room.id to runCatching { spacesDatabase.engagementScore(room.id) }.getOrDefault(0)
-                    },
-                    authorLevel = spacesDatabase.authorLevel(savedMoments.size, 0),
+                    engagement = engagementScores,
+                    authorLevel = authorLevelText,
                     referralBadge = true
                 )
             }

@@ -112,7 +112,7 @@ fun RoomMomentsScreen(
         }
         Text("Чат комнаты", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.fillMaxWidth().height(160.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(chat) { (text, ts) ->
+            items(chat) { (text, _) ->
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }

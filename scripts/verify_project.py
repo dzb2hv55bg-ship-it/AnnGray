@@ -182,7 +182,7 @@ rooms_ui = (ROOT / "app/src/main/java/ru/momento/app/ui/RoomsExperience.kt").rea
 assert "LiveHomeScreen" in ui and "localSpaces" in ui
 assert "CreateRoomScreen" in ui and "spacesDatabase.createRoom" in ui
 assert "Мои комнаты" in rooms_ui and "Публичный каталог появится" in rooms_ui
-assert "onSave(name.trim(), description.trim(), visibility, topic)" in rooms_ui
+assert "onSave(name.trim(), description.trim(), visibility, topic, icon)" in rooms_ui
 
 # The archive must reflect asynchronous WorkManager state transitions.
 assert 'LaunchedEffect(database, selectedTab)' in ui

@@ -129,13 +129,13 @@ fun CameraScreen(
     }
 
     var pendingAutoStart by remember { mutableStateOf(false) }
-    val startRecording: () -> Unit = {
-        if (isBusy) return@let
-        val capture = videoCapture ?: return@let
+    fun startRecording() {
+        if (isBusy) return
+        val capture = videoCapture ?: return
         val directory = File(context.filesDir, "moments_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(verifiedOwnerId).removeSuffix(".db")}").apply { mkdirs() }
         if (!directory.isDirectory || StatFs(directory.absolutePath).availableBytes < 30L * 1024 * 1024) {
             errorMessage = "Недостаточно места для записи момента."
-            return@let
+            return
         }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
         val output = File(directory, "moment_$stamp.mp4")

@@ -262,7 +262,8 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     @Synchronized
     fun createInvite(roomId: String, kind: String): String {
         require(kind in setOf("QR", "LINK"))
-        val code = java.security.SecureRandom().let { r -> (1..8).map { ('A'..'Z') + ('0'..'9') }.map { it.random(r) }.joinToString("") }
+        val alphabet = ('A'..'Z') + ('0'..'9')
+        val code = (1..8).map { alphabet.random() }.joinToString("")
         writableDatabase.insertOrThrow("invites", null, ContentValues().apply { put("code", code); put("room_id", roomId); put("kind", kind); put("created_at_ms", System.currentTimeMillis()) })
         return code
     }
