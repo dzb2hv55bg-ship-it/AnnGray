@@ -28,7 +28,7 @@ import ru.momento.app.network.RemoteSpace
 fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> Unit) {
     var rooms by remember { mutableStateOf<List<RemoteSpace>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var unavailable by remember { mutableStateOf(!BuildConfig.MOMENTO_API_CONFIGURED) }
+    var unavailable by remember { mutableStateOf(false) } // demo catalog fills in when API is absent
     var openedRoom by remember { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -36,8 +36,9 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
     val api = remember { MomentoApiClient() }
     LaunchedEffect(retry, searchQuery) {
         if (!BuildConfig.MOMENTO_API_CONFIGURED) {
-            unavailable = true
-            rooms = emptyList()
+            // Demo catalog: lets guests explore the UI before a server exists.
+            rooms = demoRooms()
+            unavailable = false
             return@LaunchedEffect
         }
         loading = true
@@ -55,6 +56,17 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
         } finally { loading = false }
     }
     if (openedRoom != null) {
+        if (!BuildConfig.MOMENTO_API_CONFIGURED) {
+            // Demo room: show a preview card instead of hitting the absent server.
+            Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = { openedRoom = null }) { Text("← Назад") }
+                    Text("Демо-комната", style = MaterialTheme.typography.headlineSmall)
+                    Text("Это демо-каталог без сервера. Настоящие комнаты появятся, когда сервер MOMENTO будет подключён.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            return
+        }
         PublicRoomScreen("", openedRoom!!, api, onBack = { openedRoom = null })
         return
     }
@@ -105,6 +117,15 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
         }
     }
 }
+
+/** Offline demo rooms shown when no server is connected yet. */
+private fun demoRooms(): List<RemoteSpace> = listOf(
+    RemoteSpace(id = "demo-1", name = "Утро Москвы", description = "Городские моменты с чашкой кофе", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 128, createdAt = "2026-12-01"),
+    RemoteSpace(id = "demo-2", name = "Спорт каждый день", description = "Маленькие победы: зарядка, зал, бег", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 64, createdAt = "2026-12-05"),
+    RemoteSpace(id = "demo-3", name = "Семейный круг", description = "Тёплые секунды с близкими", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 12, createdAt = "2026-12-10"),
+    RemoteSpace(id = "demo-4", name = "Крипта в обед", description = "Рынок глазами тех, кто в нём живёт", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 256, createdAt = "2026-12-12"),
+    RemoteSpace(id = "demo-5", name = "Дача и огород", description = "От рассады до урожая, по 5 секунд", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 89, createdAt = "2026-12-15")
+)
 
 @Composable
 private fun ColumnScope.PublicRooms(
