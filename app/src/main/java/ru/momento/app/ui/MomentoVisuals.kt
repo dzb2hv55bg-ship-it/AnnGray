@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.dp
  * gradient accents, haptics helper.
  */
 internal object MomentoPalette {
-    val gradientPrimary = listOf(Color(0xFF287FE8), Color(0xFF6C4DF6))
-    val gradientWarm = listOf(Color(0xFFFF6B6B), Color(0xFFB983FF))
-    val storyRing = listOf(Color(0xFFFF6B6B), Color(0xFFB983FF), Color(0xFF287FE8))
-    val flame = Color(0xFFFF7043)
+    val gradientPrimary = listOf(Color(0xFFB98257), Color(0xFFBE7B5F))
+    val gradientWarm = listOf(Color(0xFFB98257), Color(0xFFD9A67E))
+    val storyRing = listOf(Color(0xFFB98257), Color(0xFFD9A67E), Color(0xFFBE7B5F))
+    val flame = Color(0xFFBE7B5F)
 }
 
 /** 1. Breathing (pulsing) record button like Snapchat. */
