@@ -53,6 +53,19 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         if (oldVersion < 5) addPublishIntent(db)
         if (oldVersion < 6) addRoomIcon(db)
         if (oldVersion < 7) addSocial(db)
+        if (oldVersion < 8) addSocialV2(db)
+    }
+
+    private fun addSocialV2(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE spaces ADD COLUMN co_authors TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE TABLE IF NOT EXISTS room_pins (room_id TEXT NOT NULL, moment_id TEXT NOT NULL, PRIMARY KEY(room_id, moment_id))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS moment_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, moment_id TEXT NOT NULL, text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 500), created_at_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS invites (code TEXT NOT NULL PRIMARY KEY, room_id TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('QR','LINK')), created_at_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS capsules (id TEXT NOT NULL PRIMARY KEY, room_id TEXT NOT NULL, moment_id TEXT NOT NULL, open_at_ms INTEGER NOT NULL, created_at_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS challenges (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, day TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS challenge_joins (challenge_id TEXT NOT NULL, room_id TEXT NOT NULL, joined_at_ms INTEGER NOT NULL, PRIMARY KEY(challenge_id, room_id))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS view_events (moment_id TEXT NOT NULL, viewed_at_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_view_events ON view_events(moment_id)")
     }
 
     private fun addSocial(db: SQLiteDatabase) {
@@ -209,6 +222,96 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     }
 
     @Synchronized
+    fun setCoAuthors(roomId: String, coAuthors: String) {
+        require(coAuthors.length <= 2000)
+        writableDatabase.update("spaces", ContentValues().apply { put("co_authors", coAuthors) }, "id = ?", arrayOf(roomId))
+    }
+
+    @Synchronized
+    fun togglePin(roomId: String, momentId: String) {
+        val exists = readableDatabase.rawQuery("SELECT 1 FROM room_pins WHERE room_id = ? AND moment_id = ?", arrayOf(roomId, momentId)).use { it.moveToFirst() }
+        if (exists) writableDatabase.delete("room_pins", "room_id = ? AND moment_id = ?", arrayOf(roomId, momentId))
+        else writableDatabase.insertOrThrow("room_pins", null, ContentValues().apply { put("room_id", roomId); put("moment_id", momentId) })
+    }
+
+    @Synchronized
+    fun pinnedMoments(roomId: String): List<String> {
+        val result = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT moment_id FROM room_pins WHERE room_id = ? ORDER BY rowid", arrayOf(roomId)).use {
+            while (it.moveToNext()) result.add(it.getString(0))
+        }
+        return result
+    }
+
+    @Synchronized
+    fun addComment(momentId: String, text: String) {
+        val clean = text.trim()
+        require(clean.length in 1..500)
+        writableDatabase.insertOrThrow("moment_comments", null, ContentValues().apply { put("moment_id", momentId); put("text", clean); put("created_at_ms", System.currentTimeMillis()) })
+    }
+
+    @Synchronized
+    fun commentsFor(momentId: String): List<String> {
+        val result = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT text FROM moment_comments WHERE moment_id = ? ORDER BY id", arrayOf(momentId)).use {
+            while (it.moveToNext()) result.add(it.getString(0))
+        }
+        return result
+    }
+
+    @Synchronized
+    fun createInvite(roomId: String, kind: String): String {
+        require(kind in setOf("QR", "LINK"))
+        val code = java.security.SecureRandom().let { r -> (1..8).map { ('A'..'Z') + ('0'..'9') }.map { it.random(r) }.joinToString("") }
+        writableDatabase.insertOrThrow("invites", null, ContentValues().apply { put("code", code); put("room_id", roomId); put("kind", kind); put("created_at_ms", System.currentTimeMillis()) })
+        return code
+    }
+
+    @Synchronized
+    fun createCapsule(roomId: String, momentId: String, openAtMs: Long): String {
+        val id = UUID.randomUUID().toString()
+        writableDatabase.insertOrThrow("capsules", null, ContentValues().apply { put("id", id); put("room_id", roomId); put("moment_id", momentId); put("open_at_ms", openAtMs); put("created_at_ms", System.currentTimeMillis()) })
+        return id
+    }
+
+    @Synchronized
+    fun capsulesFor(roomId: String): List<Triple<String, String, Long>> {
+        val result = mutableListOf<Triple<String, String, Long>>()
+        readableDatabase.rawQuery("SELECT id, moment_id, open_at_ms FROM capsules WHERE room_id = ?", arrayOf(roomId)).use {
+            while (it.moveToNext()) result.add(Triple(it.getString(0), it.getString(1), it.getLong(2)))
+        }
+        return result
+    }
+
+    @Synchronized
+    fun logView(momentId: String) {
+        writableDatabase.insertOrThrow("view_events", null, ContentValues().apply { put("moment_id", momentId); put("viewed_at_ms", System.currentTimeMillis()) })
+    }
+
+    @Synchronized
+    fun engagementScore(roomId: String): Int {
+        val moments = readableDatabase.rawQuery("SELECT moment_id FROM room_moments WHERE room_id = ?", arrayOf(roomId)).use { c ->
+            val ids = mutableListOf<String>(); while (c.moveToNext()) ids.add(c.getString(0)); ids
+        }
+        if (moments.isEmpty()) return 0
+        val placeholders = moments.joinToString(",") { "?" }
+        val views = readableDatabase.rawQuery("SELECT COUNT(*) FROM view_events WHERE moment_id IN ($placeholders)", moments.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
+        val reactions = readableDatabase.rawQuery("SELECT COUNT(*) FROM moment_reactions WHERE moment_id IN ($placeholders)", moments.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
+        val comments = readableDatabase.rawQuery("SELECT COUNT(*) FROM moment_comments WHERE moment_id IN ($placeholders)", moments.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
+        return views + reactions * 3 + comments * 5
+    }
+
+    @Synchronized
+    fun authorLevel(momentCount: Int, streakDays: Int): String = when {
+        momentCount >= 200 -> "Хроникёр"
+        momentCount >= 100 -> "Летописец"
+        momentCount >= 50 -> "Рассказчик"
+        momentCount >= 20 -> "Наблюдатель"
+        momentCount >= 5 || streakDays >= 7 -> "Искатель"
+        else -> "Новичок"
+    }
+
+    @Synchronized
     fun updateRoomIcon(roomId: String, iconEmoji: String) {
         require(iconEmoji.length <= 8)
         writableDatabase.update("spaces", ContentValues().apply { put("icon_emoji", iconEmoji) }, "id = ?", arrayOf(roomId))
@@ -255,6 +358,6 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         const val SYNC_LOCAL_ONLY = "LOCAL_ONLY"
         private const val SYNC_SYNCED = "SYNCED"
         // Legacy unscoped rooms remain quarantined until ownership can be verified.
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
     }
 }

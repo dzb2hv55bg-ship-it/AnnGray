@@ -31,6 +31,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -124,6 +128,78 @@ fun CameraScreen(
         }
     }
 
+    var pendingAutoStart by remember { mutableStateOf(false) }
+    val startRecording: () -> Unit = {
+        if (isBusy) return@let
+        val capture = videoCapture ?: return@let
+        val directory = File(context.filesDir, "moments_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(verifiedOwnerId).removeSuffix(".db")}").apply { mkdirs() }
+        if (!directory.isDirectory || StatFs(directory.absolutePath).availableBytes < 30L * 1024 * 1024) {
+            errorMessage = "Недостаточно места для записи момента."
+            return@let
+        }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+        val output = File(directory, "moment_$stamp.mp4")
+        val options = FileOutputOptions.Builder(output).build()
+        errorMessage = null
+        secondsElapsed = 0
+        secondsLeft = 5
+        isBusy = true
+        activeOutput = output
+        try {
+            val pending = capture.output.prepareRecording(context, options)
+            if (hasAudioPermission) pending.withAudioEnabled()
+            recording = pending.start(mainExecutor) { event ->
+                when (event) {
+                    is VideoRecordEvent.Start -> { startedAt = SystemClock.elapsedRealtime(); isRecording = true }
+                    is VideoRecordEvent.Finalize -> {
+                        isRecording = false
+                        recording = null
+                        isBusy = false
+                        activeOutput = null
+                        if (cancelledPaths.remove(output.absolutePath)) {
+                            output.delete()
+                            errorMessage = "Запись отменена"
+                        } else if (!event.hasError() && output.exists() && output.length() > 0L) {
+                            val retriever = MediaMetadataRetriever()
+                            val duration = try {
+                                retriever.setDataSource(output.absolutePath)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                            } catch (_: Exception) { null }
+                            finally { try { retriever.release() } catch (_: Exception) { } }
+                            if (duration != null && duration in 2_000L..5_000L) {
+                                try { onSaved(output, duration) }
+                                catch (e: Exception) { errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}" }
+                            } else {
+                                output.delete()
+                                errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                            }
+                        } else {
+                            output.delete()
+                            errorMessage = "Не удалось сохранить видео. Попробуй ещё раз."
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            isBusy = false
+            isRecording = false
+            recording = null
+            activeOutput = null
+            output.delete()
+            errorMessage = "Не удалось начать запись: ${e.localizedMessage ?: "ошибка камеры"}"
+        }
+    }
+    LaunchedEffect(countdown) {
+        if (countdown > 0) {
+            delay(1_000L)
+            countdown--
+            if (countdown == 0 && pendingAutoStart) {
+                pendingAutoStart = false
+                startRecording()
+            }
+        }
+    }
+
     // Only the finalized event can commit a moment. A timer never marks recording successful.
     LaunchedEffect(isRecording, startedAt) {
         if (isRecording) {
@@ -141,6 +217,9 @@ fun CameraScreen(
     }
 
     var roomPickerOpen by remember { mutableStateOf(false) }
+    var countdown by remember { mutableIntStateOf(0) }
+    var gridVisible by remember { mutableStateOf(true) }
+    var holdToRecord by remember { mutableStateOf(true) }
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -218,6 +297,20 @@ fun CameraScreen(
                     Text("REC  ${secondsLeft}", color = Color.White, style = MaterialTheme.typography.labelLarge)
                 }
             }
+            if (gridVisible && !isRecording) {
+                // Rule-of-thirds grid for framing.
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width; val h = size.height
+                    listOf(1f / 3f, 2f / 3f).forEach { f ->
+                        drawLine(Color.White.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(w * f, 0f), androidx.compose.ui.geometry.Offset(w * f, h), strokeWidth = 2f)
+                        drawLine(Color.White.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, h * f), androidx.compose.ui.geometry.Offset(w, h * f), strokeWidth = 2f)
+                    }
+                }
+            }
+            if (countdown > 0) {
+                Text("$countdown", color = Color.White, style = MaterialTheme.typography.displayLarge,
+                    modifier = Modifier.align(Alignment.Center))
+            }
         }
 
         errorMessage?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(8.dp)) }
@@ -230,70 +323,20 @@ fun CameraScreen(
         }
         Text(if (isRecording) "Не закрывай камеру до сохранения" else "Только камера · без загрузки готовых видео",
             color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
+                OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (holdToRecord) "Удержание" else "Тап") }
+            }
             Button(
                 onClick = {
                     if (isBusy) return@Button
-                    val capture = videoCapture ?: return@Button
-                    val directory = File(context.filesDir, "moments_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(verifiedOwnerId).removeSuffix(".db")}").apply { mkdirs() }
-                    if (!directory.isDirectory || StatFs(directory.absolutePath).availableBytes < 30L * 1024 * 1024) {
-                        errorMessage = "Недостаточно места для записи момента."
+                    if (videoCapture == null) return@Button
+                    if (holdToRecord && countdown == 0 && !isRecording) {
+                        pendingAutoStart = true
+                        countdown = 3
                         return@Button
                     }
-                    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-                    val output = File(directory, "moment_$stamp.mp4")
-                    val options = FileOutputOptions.Builder(output).build()
-                    errorMessage = null
-                    secondsElapsed = 0
-                    secondsLeft = 5
-                    isBusy = true
-                    activeOutput = output
-                    try {
-                    val pending = capture.output.prepareRecording(context, options)
-                    if (hasAudioPermission) pending.withAudioEnabled()
-                    recording = pending.start(mainExecutor) { event ->
-                        when (event) {
-                            is VideoRecordEvent.Start -> { startedAt = SystemClock.elapsedRealtime(); isRecording = true }
-                            is VideoRecordEvent.Finalize -> {
-                                isRecording = false
-                                recording = null
-                                isBusy = false
-                                activeOutput = null
-                                if (cancelledPaths.remove(output.absolutePath)) {
-                                    output.delete()
-                                    errorMessage = "Запись отменена"
-                                } else if (!event.hasError() && output.exists() && output.length() > 0L) {
-                                    val retriever = MediaMetadataRetriever()
-                                    val duration = try {
-                                        retriever.setDataSource(output.absolutePath)
-                                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                                    } catch (_: Exception) {
-                                        null
-                                    } finally {
-                                        try { retriever.release() } catch (_: Exception) { }
-                                    }
-                                    if (duration != null && duration in 2_000L..5_000L) {
-                                        // Keep the only successful file until the caller has indexed it.
-                                        try { onSaved(output, duration) }
-                                        catch (e: Exception) { errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}" }
-                                    } else {
-                                        output.delete()
-                                        errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
-                                    }
-                                } else {
-                                    output.delete()
-                                    errorMessage = "Не удалось сохранить видео. Попробуй ещё раз."
-                                }
-                            }
-                        }
-                    }
-                    } catch (e: Exception) {
-                        isBusy = false
-                        isRecording = false
-                        recording = null
-                        activeOutput = null
-                        output.delete()
-                        errorMessage = "Не удалось начать запись: ${e.localizedMessage ?: "ошибка камеры"}"
-                    }
+                    startRecording()
                 },
                 enabled = hasCameraPermission && videoCapture != null && !isBusy,
                 modifier = Modifier.padding(bottom = 20.dp).size(86.dp),

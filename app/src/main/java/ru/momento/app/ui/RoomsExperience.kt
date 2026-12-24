@@ -58,6 +58,26 @@ fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: 
             }
         }
         item {
+            val dayOfWeek = java.time.LocalDate.now().dayOfWeek.value
+            val challenge = listOf(
+                "Момент дня: твоё утро",
+                "Момент дня: дорога",
+                "Момент дня: еда",
+                "Момент дня: работа",
+                "Момент дня: движение",
+                "Момент дня: близкие",
+                "Момент дня: вечер"
+            )[dayOfWeek - 1]
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("🔥 Челлендж дня", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(challenge, style = MaterialTheme.typography.bodyLarge)
+                    Text("Сними 5 секунд на тему дня и добавь в комнату. Комнаты-участники получают буст в рейтинге.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
             Text("Открытые комнаты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text("Публичный каталог появится после подключения сервера. Мы не показываем чужие личные комнаты.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -68,7 +88,9 @@ fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: 
 }
 
 @Composable
-fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String) -> Unit) {
+fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String) -> Unit,
+    engagement: Map<String, Int> = emptyMap(), authorLevel: String = "Новичок", referralBadge: Boolean = false
+) {
     var filter by rememberSaveable { mutableStateOf("Все") }
     val visible = rooms.filter { filter == "Все" || when (filter) {
         "Черновики" -> it.status == "DRAFT"
@@ -80,7 +102,19 @@ fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Мои комнаты", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item {
+            Text("Мои комнаты", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Уровень автора: $authorLevel" + (if (referralBadge) " · 🤝 Реферальный бейдж" else ""),
+                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (engagement.isNotEmpty()) item {
+            Text("Рейтинг комнат по вовлечённости", style = MaterialTheme.typography.titleMedium)
+            engagement.entries.sortedByDescending { it.value }.take(5).forEachIndexed { index, (roomId, score) ->
+                val room = rooms.firstOrNull { it.id == roomId } ?: return@forEachIndexed
+                Text("${index + 1}. ${room.iconEmoji.ifBlank { "🎬" }} ${room.name} — $score очков",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Все", "Черновики", "Личные").forEach { option ->

@@ -100,6 +100,10 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                         modifier = Modifier.fillMaxWidth()
                     )
                     InterestChips(selectedInterest, { selectedInterest = it; if (it != null) searchQuery = it else if (searchQuery in interests) searchQuery = "" })
+                    if (selectedInterest == null && searchQuery.isBlank()) {
+                        Text("Умная лента: комнаты подстраиваются под твои интересы — выбери тег",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, searchQuery.isNotBlank())
                 }
                 2 -> {

@@ -209,11 +209,20 @@ fun MomentoApp() {
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
     var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
     var roomChat by remember(accountId) { mutableStateOf(emptyList<Pair<String, Long>>()) }
+    var roomPinned by remember(accountId) { mutableStateOf(emptyList<String>()) }
+    var roomComments by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
+    var roomCapsules by remember(accountId) { mutableStateOf(emptyList<Triple<String, String, Long>>()) }
+    var inviteCode by remember(accountId) { mutableStateOf<String?>(null) }
     fun refreshRoomLinks(roomId: String) {
         scope.launch {
             activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) }
             roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
             roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(roomId) }
+            roomPinned = withContext(Dispatchers.IO) { spacesDatabase.pinnedMoments(roomId) }
+            roomComments = withContext(Dispatchers.IO) {
+                activeRoomLinks.map { it.momentId }.associateWith { spacesDatabase.commentsFor(it) }
+            }
+            roomCapsules = withContext(Dispatchers.IO) { spacesDatabase.capsulesFor(roomId) }
         }
     }
     fun openRoom(roomId: String) {
@@ -297,7 +306,15 @@ fun MomentoApp() {
                 else PublicRoomScreen(authSession!!.accessToken, opened, uploadClient,
                     onBack = { publicRoomId = null })
             }
-            Tab.MINE -> MyRoomsScreen(localSpaces, onCreate = { selectedTab = Tab.CREATE }, onOpen = ::openRoom)
+            Tab.MINE -> {
+                MyRoomsScreen(localSpaces, onCreate = { selectedTab = Tab.CREATE }, onOpen = ::openRoom,
+                    engagement = localSpaces.associate { room ->
+                        room.id to runCatching { spacesDatabase.engagementScore(room.id) }.getOrDefault(0)
+                    },
+                    authorLevel = spacesDatabase.authorLevel(savedMoments.size, 0),
+                    referralBadge = true
+                )
+            }
             Tab.SEARCH -> RoomSearchScreen(localSpaces, onOpen = ::openRoom)
             Tab.CREATE -> CreateRoomScreen(
                 onSave = { name, description, visibility, topic, icon ->
@@ -354,6 +371,28 @@ fun MomentoApp() {
                     onSendChat = { text -> scope.launch {
                         withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
                         roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                    } },
+                    pinned = roomPinned,
+                    comments = roomComments,
+                    capsules = roomCapsules,
+                    onPin = { momentId -> scope.launch {
+                        withContext(Dispatchers.IO) { spacesDatabase.togglePin(room.id, momentId) }
+                        roomPinned = withContext(Dispatchers.IO) { spacesDatabase.pinnedMoments(room.id) }
+                    } },
+                    onComment = { momentId, text -> scope.launch {
+                        withContext(Dispatchers.IO) { spacesDatabase.addComment(momentId, text) }
+                        roomComments = withContext(Dispatchers.IO) {
+                            activeRoomLinks.map { it.momentId }.associateWith { spacesDatabase.commentsFor(it) }
+                        }
+                    } },
+                    onInvite = { scope.launch {
+                        inviteCode = withContext(Dispatchers.IO) { spacesDatabase.createInvite(room.id, "LINK") }
+                        archiveError = "Код приглашения: $inviteCode (QR-экран появится после подключения сервера)"
+                    } },
+                    onCapsule = { momentId -> scope.launch {
+                        val openAt = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
+                        withContext(Dispatchers.IO) { spacesDatabase.createCapsule(room.id, momentId, openAt) }
+                        roomCapsules = withContext(Dispatchers.IO) { spacesDatabase.capsulesFor(room.id) }
                     } }
                 )
             }

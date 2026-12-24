@@ -37,7 +37,14 @@ fun RoomMomentsScreen(
     reactions: Map<String, List<String>> = emptyMap(),
     chat: List<Pair<String, Long>> = emptyList(),
     onReact: (String, String) -> Unit = { _, _ -> },
-    onSendChat: (String) -> Unit = {}
+    onSendChat: (String) -> Unit = {},
+    pinned: List<String> = emptyList(),
+    comments: Map<String, List<String>> = emptyMap(),
+    capsules: List<Triple<String, String, Long>> = emptyList(),
+    onPin: (String) -> Unit = {},
+    onComment: (String, String) -> Unit = { _, _ -> },
+    onInvite: () -> Unit = {},
+    onCapsule: (String) -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(room.name, style = MaterialTheme.typography.headlineSmall)
@@ -74,9 +81,33 @@ fun RoomMomentsScreen(
                                     Text(if (active) "$emoji ✓" else emoji)
                                 }
                             }
+                            TextButton(onClick = { onPin(link.momentId) }) {
+                                Text(if (pinned.contains(link.momentId)) "📌 ✓" else "📌")
+                            }
+                            TextButton(onClick = { onCapsule(link.momentId) }) { Text("⏳") }
+                        }
+                        (comments[link.momentId] ?: emptyList()).forEach { comment ->
+                            Text("💬 $comment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        var commentInput by remember(link.momentId) { mutableStateOf("") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            OutlinedTextField(value = commentInput, onValueChange = { commentInput = it.take(500) },
+                                modifier = Modifier.weight(1f), placeholder = { Text("Комментарий…") }, singleLine = true)
+                            TextButton(onClick = { if (commentInput.isNotBlank()) { onComment(link.momentId, commentInput); commentInput = "" } }) { Text("Отправить") }
                         }
                     }
                 }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onInvite) { Text("Пригласить (QR/ссылка)") }
+        }
+        if (capsules.isNotEmpty()) {
+            Text("Капсулы времени", style = MaterialTheme.typography.titleMedium)
+            capsules.forEach { (id, momentId, openAt) ->
+                val opened = System.currentTimeMillis() >= openAt
+                Text(if (opened) "🔓 Капсула готова к вскрытию" else "🔒 Вскрытие: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("ru")).format(java.util.Date(openAt))}",
+                    style = MaterialTheme.typography.bodySmall)
             }
         }
         Text("Чат комнаты", style = MaterialTheme.typography.titleMedium)
