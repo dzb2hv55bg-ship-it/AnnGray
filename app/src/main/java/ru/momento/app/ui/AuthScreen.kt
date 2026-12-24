@@ -63,7 +63,8 @@ import ru.momento.app.network.MomentoSessionVault
 fun AuthScreen(
     vault: MomentoSessionVault,
     onAuthenticated: (MomentoAuthSession) -> Unit,
-    onGuest: () -> Unit = {}
+    onGuest: () -> Unit = {},
+    onLocalAccount: () -> Unit = {}
 ) {
     var contactType by rememberSaveable { mutableStateOf("EMAIL") }
     var contact by rememberSaveable { mutableStateOf("") }
@@ -188,6 +189,13 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         shape = RoundedCornerShape(18.dp)
                     ) { Text("Войти как гость", style = MaterialTheme.typography.titleMedium) }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = onLocalAccount,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("Продолжить без сервера — локальный аккаунт", style = MaterialTheme.typography.titleMedium) }
                 }
                 item { MomentoPrivacyPolicyLink() }
                 if (!apiConfigured) {
