@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Shared, dependency-free MOMENTO visual language. */
 @Composable
@@ -119,7 +120,7 @@ internal fun MomentoStatePanel(
 @Composable
 internal fun MomentoRoomTile(
     title: String, description: String, metadata: String, onClick: () -> Unit,
-    footer: String? = null
+    footer: String? = null, iconEmoji: String = ""
 ) {
     Card(
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
@@ -131,8 +132,12 @@ internal fun MomentoRoomTile(
             MomentoStoryRing(hasNew = metadata.contains("Черновик").not() && footer == null) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.VideoLibrary, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                    if (iconEmoji.isNotBlank()) {
+                        Text(iconEmoji, fontSize = 24.sp)
+                    } else {
+                        Icon(Icons.Default.VideoLibrary, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                    }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

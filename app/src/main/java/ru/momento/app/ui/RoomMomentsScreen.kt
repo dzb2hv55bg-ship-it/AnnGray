@@ -33,7 +33,11 @@ fun RoomMomentsScreen(
     onPlay: () -> Unit,
     onRecord: () -> Unit,
     onPublish: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    reactions: Map<String, List<String>> = emptyMap(),
+    chat: List<Pair<String, Long>> = emptyList(),
+    onReact: (String, String) -> Unit = { _, _ -> },
+    onSendChat: (String) -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(room.name, style = MaterialTheme.typography.headlineSmall)
@@ -63,9 +67,29 @@ fun RoomMomentsScreen(
                             TextButton(onClick = { onSeries(link.momentId, nextSeries(link.series)) }) { Text("Серия +") }
                             TextButton(onClick = { onRemove(link.momentId) }) { Text("Убрать") }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("❤️", "🔥", "😂", "👍", "😮").forEach { emoji ->
+                                val active = (reactions[link.momentId] ?: emptyList()).contains(emoji)
+                                TextButton(onClick = { onReact(link.momentId, emoji) }) {
+                                    Text(if (active) "$emoji ✓" else emoji)
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+        Text("Чат комнаты", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.fillMaxWidth().height(160.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(chat) { (text, ts) ->
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        var chatInput by remember { mutableStateOf("") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(value = chatInput, onValueChange = { chatInput = it.take(500) },
+                modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") }, singleLine = true)
+            Button(onClick = { if (chatInput.isNotBlank()) { onSendChat(chatInput); chatInput = "" } }) { Text("→") }
         }
         TextButton(onClick = onBack) { Text("Назад к комнатам") }
     }

@@ -2,6 +2,7 @@ package ru.momento.app.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,12 +33,14 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
     var openedRoom by remember { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedInterest by rememberSaveable { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val api = remember { MomentoApiClient() }
     LaunchedEffect(retry, searchQuery) {
         if (!BuildConfig.MOMENTO_API_CONFIGURED) {
             // Demo catalog: lets guests explore the UI before a server exists.
-            rooms = demoRooms()
+            val q = searchQuery.trim()
+            rooms = demoRooms().filter { q.isBlank() || it.name.contains(q, true) || it.description.contains(q, true) }
             unavailable = false
             return@LaunchedEffect
         }
@@ -86,18 +89,17 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                     Text("Снимай короткие видео здесь и сейчас — 2–5 секунд.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     MomentoPrimaryAction("Войти, чтобы записать момент", onPublish)
-                    Text("Публичные влоги", style = MaterialTheme.typography.titleLarge)
-                    PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, searchQuery.isNotBlank())
                 }
                 1 -> {
-                    MomentoSectionTitle("Открытые комнаты", "Находи людей и истории по интересам")
+                    MomentoSectionTitle("Комнаты", "Публичные комнаты и поиск по интересам")
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { if (it.length <= 120) searchQuery = it },
-                        label = { Text("Поиск открытых комнат") },
+                        label = { Text("Поиск комнат") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    InterestChips(selectedInterest, { selectedInterest = it; if (it != null) searchQuery = it else if (searchQuery in interests) searchQuery = "" })
                     PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, searchQuery.isNotBlank())
                 }
                 2 -> {
@@ -118,13 +120,30 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
     }
 }
 
+/** Curated interest tags for room discovery. */
+private val interests = listOf("Аниме", "Кино", "Бизнес", "Европа", "Мир", "Спорт", "Музыка", "Путешествия", "Еда", "Крипта", "Игры", "Искусство", "Мода", "Технологии", "Наука", "Авто", "Природа", "Книги", "Танцы", "Животные")
+
+@Composable
+private fun InterestChips(selected: String?, onSelect: (String?) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(interests) { interest ->
+            val isSelected = interest == selected
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(if (isSelected) null else interest) },
+                label = { Text(interest) }
+            )
+        }
+    }
+}
+
 /** Offline demo rooms shown when no server is connected yet. */
 private fun demoRooms(): List<RemoteSpace> = listOf(
-    RemoteSpace(id = "demo-1", name = "Утро Москвы", description = "Городские моменты с чашкой кофе", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 128, createdAt = "2026-12-01"),
-    RemoteSpace(id = "demo-2", name = "Спорт каждый день", description = "Маленькие победы: зарядка, зал, бег", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 64, createdAt = "2026-12-05"),
-    RemoteSpace(id = "demo-3", name = "Семейный круг", description = "Тёплые секунды с близкими", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 12, createdAt = "2026-12-10"),
-    RemoteSpace(id = "demo-4", name = "Крипта в обед", description = "Рынок глазами тех, кто в нём живёт", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 256, createdAt = "2026-12-12"),
-    RemoteSpace(id = "demo-5", name = "Дача и огород", description = "От рассады до урожая, по 5 секунд", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 89, createdAt = "2026-12-15")
+    RemoteSpace(id = "demo-1", name = "Утро Москвы", description = "Городские моменты с чашкой кофе — Европа, путешествия", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 128, createdAt = "2026-12-01"),
+    RemoteSpace(id = "demo-2", name = "Спорт каждый день", description = "Маленькие победы: зарядка, зал, бег — спорт", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 64, createdAt = "2026-12-05"),
+    RemoteSpace(id = "demo-3", name = "Семейный круг", description = "Тёплые секунды с близкими — еда, мир", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 12, createdAt = "2026-12-10"),
+    RemoteSpace(id = "demo-4", name = "Крипта в обед", description = "Рынок глазами тех, кто в нём живёт — бизнес, крипта", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 256, createdAt = "2026-12-12"),
+    RemoteSpace(id = "demo-5", name = "Дача и огород", description = "От рассады до урожая, по 5 секунд — музыка, кино", kind = "PUBLIC_LOG", visibility = "PUBLIC", joinPolicy = "OPEN", memberCount = 89, createdAt = "2026-12-15")
 )
 
 @Composable

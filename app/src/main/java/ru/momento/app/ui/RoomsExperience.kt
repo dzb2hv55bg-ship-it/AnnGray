@@ -103,7 +103,8 @@ private fun RoomDraftCard(room: LocalSpace, onOpen: (String) -> Unit) {
         description = room.description,
         metadata = "${room.topic} · ${if (room.visibility == "PUBLIC") "Открытая" else if (room.visibility == "LINK") "По ссылке" else "Личная"} · ${if (room.status == "DRAFT") "Черновик" else "Сохранена локально"}",
         onClick = { onOpen(room.id) },
-        footer = "Хранится на устройстве. Публикация требует подтверждения сервера."
+        footer = "Хранится на устройстве. Публикация требует подтверждения сервера.",
+        iconEmoji = room.iconEmoji
     )
 }
 
@@ -124,11 +125,13 @@ fun RoomSearchScreen(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
 }
 
 @Composable
-fun CreateRoomScreen(onSave: (String, String, String, String) -> Unit, onCancel: () -> Unit) {
+fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, onCancel: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var visibility by rememberSaveable { mutableStateOf("PRIVATE") }
     var topic by rememberSaveable { mutableStateOf("День") }
+    var icon by rememberSaveable { mutableStateOf("") }
+    val roomIcons = listOf("🎬", "☕️", "🏔", "🎮", "💼", "🍳", "🎸", "🌍", "🐾", "💡", "🔥", "⭐️")
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { MomentoScreenHeading("Создать комнату", "Выбери, с кем будешь делиться живыми моментами") }
         item { MomentoSectionTitle("Видимость") }
@@ -149,10 +152,20 @@ fun CreateRoomScreen(onSave: (String, String, String, String) -> Unit, onCancel:
                 }
             }
         }
+        item { MomentoSectionTitle("Иконка комнаты") }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                roomIcons.chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { e -> FilterChip(selected = icon == e, onClick = { icon = if (icon == e) "" else e }, label = { Text(e) }) }
+                    }
+                }
+            }
+        }
         item { OutlinedTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text("Название комнаты") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), singleLine = true) }
         item { OutlinedTextField(value = description, onValueChange = { description = it.take(500) }, label = { Text("Описание (необязательно)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), minLines = 3) }
         item { MomentoStatePanel("Сначала черновик", when (visibility) { "PRIVATE" -> "Личная комната видна только тебе. Публикация не выполняется автоматически."; "LINK" -> "Совместная комната требует приглашения и серверной проверки доступа."; else -> "Открытая комната станет доступна другим только после отдельной публикации на сервере." }) }
-        item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic) }, enabled = name.trim().isNotEmpty()) }
+        item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic, icon) }, enabled = name.trim().isNotEmpty()) }
         item { OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Отмена") } }
     }
 }

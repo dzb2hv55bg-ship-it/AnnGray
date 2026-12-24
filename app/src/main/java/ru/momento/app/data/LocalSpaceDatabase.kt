@@ -17,7 +17,8 @@ data class LocalSpace(
     val status: String = "DRAFT",
     val topic: String = "Другое",
     val remoteId: String? = null,
-    val publicationRequested: Boolean = false
+    val publicationRequested: Boolean = false,
+    val iconEmoji: String = ""
 )
 
 data class RoomMomentLink(val momentId: String, val series: String, val position: Int)
@@ -50,6 +51,18 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         if (oldVersion < 3) addRoomMomentTable(db)
         if (oldVersion < 4) addRemoteMapping(db)
         if (oldVersion < 5) addPublishIntent(db)
+        if (oldVersion < 6) addRoomIcon(db)
+        if (oldVersion < 7) addSocial(db)
+    }
+
+    private fun addSocial(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS moment_reactions (moment_id TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY(moment_id, emoji))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS room_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, room_id TEXT NOT NULL, text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 500), created_at_ms INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_room_chat_room ON room_chat(room_id, id)")
+    }
+
+    private fun addRoomIcon(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE spaces ADD COLUMN icon_emoji TEXT NOT NULL DEFAULT ''")
     }
 
     private fun addRoomColumns(db: SQLiteDatabase) {
@@ -161,7 +174,48 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     fun createSpace(name: String): LocalSpace = createRoom(name, "", "PRIVATE", "Другое")
 
     @Synchronized
-    fun createRoom(name: String, description: String, visibility: String, topic: String): LocalSpace {
+    fun toggleReaction(momentId: String, emoji: String) {
+        require(emoji.length <= 8)
+        val exists = readableDatabase.rawQuery("SELECT 1 FROM moment_reactions WHERE moment_id = ? AND emoji = ?", arrayOf(momentId, emoji)).use { it.moveToFirst() }
+        if (exists) writableDatabase.delete("moment_reactions", "moment_id = ? AND emoji = ?", arrayOf(momentId, emoji))
+        else writableDatabase.insertOrThrow("moment_reactions", null, ContentValues().apply { put("moment_id", momentId); put("emoji", emoji) })
+    }
+
+    @Synchronized
+    fun reactionsFor(momentIds: List<String>): Map<String, List<String>> {
+        if (momentIds.isEmpty()) return emptyMap()
+        val result = mutableMapOf<String, MutableList<String>>()
+        val placeholders = momentIds.joinToString(",") { "?" }
+        readableDatabase.rawQuery("SELECT moment_id, emoji FROM moment_reactions WHERE moment_id IN ($placeholders)", momentIds.toTypedArray()).use {
+            while (it.moveToNext()) result.getOrPut(it.getString(0)) { mutableListOf() }.add(it.getString(1))
+        }
+        return result
+    }
+
+    @Synchronized
+    fun postChatMessage(roomId: String, text: String) {
+        val clean = text.trim()
+        require(clean.length in 1..500)
+        writableDatabase.insertOrThrow("room_chat", null, ContentValues().apply { put("room_id", roomId); put("text", clean); put("created_at_ms", System.currentTimeMillis()) })
+    }
+
+    @Synchronized
+    fun chatFor(roomId: String, limit: Int = 100): List<Pair<String, Long>> {
+        val result = mutableListOf<Pair<String, Long>>()
+        readableDatabase.rawQuery("SELECT text, created_at_ms FROM room_chat WHERE room_id = ? ORDER BY id DESC LIMIT ?", arrayOf(roomId, limit.toString())).use {
+            while (it.moveToNext()) result.add(it.getString(0) to it.getLong(1))
+        }
+        return result.asReversed()
+    }
+
+    @Synchronized
+    fun updateRoomIcon(roomId: String, iconEmoji: String) {
+        require(iconEmoji.length <= 8)
+        writableDatabase.update("spaces", ContentValues().apply { put("icon_emoji", iconEmoji) }, "id = ?", arrayOf(roomId))
+    }
+
+    @Synchronized
+    fun createRoom(name: String, description: String, visibility: String, topic: String, iconEmoji: String = ""): LocalSpace {
         val cleanName = name.trim()
         require(cleanName.length in 1..60) { "Room name must contain 1–60 characters" }
         require(visibility in setOf("PRIVATE", "PUBLIC", "LINK"))
@@ -177,20 +231,21 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
             put("visibility", visibility)
             put("topic", topic)
             put("status", "DRAFT")
+            put("icon_emoji", iconEmoji)
         }
         writableDatabase.insertOrThrow("spaces", null, values)
-        return LocalSpace(id, cleanName, now, SYNC_LOCAL_ONLY, description.trim(), visibility, "DRAFT", topic)
+        return LocalSpace(id, cleanName, now, SYNC_LOCAL_ONLY, description.trim(), visibility, "DRAFT", topic, null, false, iconEmoji)
     }
 
     @Synchronized
     fun getSpaces(): List<LocalSpace> {
         val result = mutableListOf<LocalSpace>()
         readableDatabase.query(
-            "spaces", arrayOf("id", "name", "created_at_ms", "sync_state", "description", "visibility", "status", "topic", "remote_id", "publication_requested"),
+            "spaces", arrayOf("id", "name", "created_at_ms", "sync_state", "description", "visibility", "status", "topic", "remote_id", "publication_requested", "icon_emoji"),
             null, null, null, null, "created_at_ms DESC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                result += LocalSpace(cursor.getString(0), cursor.getString(1), cursor.getLong(2), cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7), if (cursor.isNull(8)) null else cursor.getString(8), cursor.getInt(9) == 1)
+                result += LocalSpace(cursor.getString(0), cursor.getString(1), cursor.getLong(2), cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7), if (cursor.isNull(8)) null else cursor.getString(8), cursor.getInt(9) == 1, cursor.getString(10) ?: "")
             }
         }
         return result
@@ -200,6 +255,6 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         const val SYNC_LOCAL_ONLY = "LOCAL_ONLY"
         private const val SYNC_SYNCED = "SYNCED"
         // Legacy unscoped rooms remain quarantined until ownership can be verified.
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 7
     }
 }

@@ -152,7 +152,7 @@ fun MomentoApp() {
         )
         return
     }
-    if (authSession == null) {
+    if (authSession == null && !localMode) {
         if (guestPublishing) {
             androidx.compose.material3.TextButton(onClick = { guestPublishing = false }) {
                 Text("Отмена — вернуться в гостевой режим")
@@ -207,8 +207,14 @@ fun MomentoApp() {
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
     var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(initialRoom) }
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
+    var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
+    var roomChat by remember(accountId) { mutableStateOf(emptyList<Pair<String, Long>>()) }
     fun refreshRoomLinks(roomId: String) {
-        scope.launch { activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) } }
+        scope.launch {
+            activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) }
+            roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+            roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(roomId) }
+        }
     }
     fun openRoom(roomId: String) {
         activeRoomId = roomId
@@ -294,10 +300,10 @@ fun MomentoApp() {
             Tab.MINE -> MyRoomsScreen(localSpaces, onCreate = { selectedTab = Tab.CREATE }, onOpen = ::openRoom)
             Tab.SEARCH -> RoomSearchScreen(localSpaces, onOpen = ::openRoom)
             Tab.CREATE -> CreateRoomScreen(
-                onSave = { name, description, visibility, topic ->
+                onSave = { name, description, visibility, topic, icon ->
                     scope.launch {
                         val result = runCatching {
-                            withContext(Dispatchers.IO) { spacesDatabase.createRoom(name, description, visibility, topic) }
+                            withContext(Dispatchers.IO) { spacesDatabase.createRoom(name, description, visibility, topic, icon) }
                         }
                         result.onSuccess {
                             localSpaces.add(0, it)
@@ -338,7 +344,17 @@ fun MomentoApp() {
                             }.onFailure { archiveError = "Не удалось поставить в очередь: ${it.message}" }
                         }
                     },
-                    onBack = { selectedTab = Tab.MINE }
+                    onBack = { selectedTab = Tab.MINE },
+                    reactions = roomReactions,
+                    chat = roomChat,
+                    onReact = { momentId, emoji -> scope.launch {
+                        withContext(Dispatchers.IO) { spacesDatabase.toggleReaction(momentId, emoji) }
+                        roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+                    } },
+                    onSendChat = { text -> scope.launch {
+                        withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
+                        roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                    } }
                 )
             }
             Tab.ROOM_PLAYER -> {
