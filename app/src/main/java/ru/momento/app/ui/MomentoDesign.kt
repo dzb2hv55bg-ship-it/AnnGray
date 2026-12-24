@@ -164,7 +164,7 @@ internal fun MomentoRecordingStatus(isRecording: Boolean, secondsElapsed: Int) {
                 color = Color.White, style = MaterialTheme.typography.labelLarge)
         }
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
-            color = Color(0xFF81B7FF), trackColor = Color(0xFF36465E))
+            color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.outline)
     }
 }
 
