@@ -28,6 +28,29 @@ data class RemoteSpace(
 )
 
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
+data class RemoteSpaceRole(
+    val id: String,
+    val name: String,
+    val roleKey: String?,
+    val permissions: List<String>,
+    val isSystem: Boolean
+)
+data class RemoteSpaceMember(
+    val userId: String,
+    val displayName: String,
+    val roleId: String,
+    val roleName: String,
+    val roleKey: String?
+)
+data class RemoteSpaceRolesResult(
+    val items: List<RemoteSpaceRole>,
+    val canManage: Boolean
+)
+data class RemoteSpaceMembersResult(
+    val items: List<RemoteSpaceMember>,
+    val canManage: Boolean
+)
+
 data class JoinRequest(
     val id: String,
     val userId: String,
@@ -205,6 +228,62 @@ class MomentoApiClient(
         buildList(items.length()) {
             for (index in 0 until items.length()) add(items.getJSONObject(index).toRemoteSpace())
         }
+    }
+
+    suspend fun listSpaceRoles(accessToken: String, spaceId: String): RemoteSpaceRolesResult = withContext(Dispatchers.IO) {
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/roles", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        val roles = buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                val rawPermissions = item.optJSONArray("permissions") ?: JSONArray()
+                add(RemoteSpaceRole(
+                    id = item.getString("id"),
+                    name = item.getString("name"),
+                    roleKey = if (item.isNull("role_key")) null else item.optString("role_key"),
+                    permissions = buildList(rawPermissions.length()) { for (i in 0 until rawPermissions.length()) add(rawPermissions.getString(i)) },
+                    isSystem = item.optBoolean("is_system", false)
+                ))
+            }
+        }
+        RemoteSpaceRolesResult(roles, response.optBoolean("canManage", false))
+    }
+
+    suspend fun listSpaceMembers(accessToken: String, spaceId: String): RemoteSpaceMembersResult = withContext(Dispatchers.IO) {
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/members", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        val members = buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(RemoteSpaceMember(
+                    userId = item.getString("user_id"),
+                    displayName = item.optString("display_name", "Участник"),
+                    roleId = item.getString("role_id"),
+                    roleName = item.optString("role_name", "Участник"),
+                    roleKey = if (item.isNull("role_key")) null else item.optString("role_key")
+                ))
+            }
+        }
+        RemoteSpaceMembersResult(members, response.optBoolean("canManage", false))
+    }
+
+    suspend fun createSpaceRole(accessToken: String, spaceId: String, name: String, permissions: List<String>): RemoteSpaceRole = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("name", name).put("permissions", JSONArray(permissions))
+        requestWithRetry("POST", "/v1/spaces/${spaceId.asUuidPathSegment()}/roles", accessToken, body).toRemoteSpaceRole()
+    }
+
+    suspend fun updateSpaceRole(accessToken: String, spaceId: String, roleId: String, name: String, permissions: List<String>): RemoteSpaceRole = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("name", name).put("permissions", JSONArray(permissions))
+        requestWithRetry("PATCH", "/v1/spaces/${spaceId.asUuidPathSegment()}/roles/${roleId.asUuidPathSegment()}", accessToken, body).toRemoteSpaceRole()
+    }
+
+    suspend fun deleteSpaceRole(accessToken: String, spaceId: String, roleId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/spaces/${spaceId.asUuidPathSegment()}/roles/${roleId.asUuidPathSegment()}", accessToken)
+    }
+
+    suspend fun assignSpaceRole(accessToken: String, spaceId: String, userId: String, roleId: String): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("roleId", roleId)
+        requestWithRetry("PUT", "/v1/spaces/${spaceId.asUuidPathSegment()}/members/${userId.asUuidPathSegment()}/role", accessToken, body)
     }
 
     suspend fun joinPublicSpace(accessToken: String, spaceId: String): JSONObject = withContext(Dispatchers.IO) {
