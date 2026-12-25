@@ -40,7 +40,8 @@ data class RemoteSpaceMember(
     val displayName: String,
     val roleId: String,
     val roleName: String,
-    val roleKey: String?
+    val roleKey: String?,
+    val isSelf: Boolean
 )
 data class RemoteRoomFilmProject(
     val id: String,
@@ -93,7 +94,7 @@ data class RemoteSpaceRolesResult(
 data class RemoteSpaceMembersResult(
     val items: List<RemoteSpaceMember>,
     val canManage: Boolean,
-    val canRemove: Boolean
+    val canRemoveMembers: Boolean
 )
 
 data class JoinRequest(
@@ -309,7 +310,7 @@ class MomentoApiClient(
                 ))
             }
         }
-        RemoteSpaceMembersResult(members, response.optBoolean("canManage", false), response.optBoolean("canRemove", false))
+        RemoteSpaceMembersResult(members, response.optBoolean("canManage", false), response.optBoolean("canRemoveMembers", false))
     }
 
     /** Lists server-pinned moments for a room. */
