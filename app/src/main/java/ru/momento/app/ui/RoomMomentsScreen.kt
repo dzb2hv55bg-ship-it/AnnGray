@@ -55,12 +55,16 @@ fun RoomMomentsScreen(
     var pinnedMomentIds by remember(room.id) { mutableStateOf(pinned.toSet()) }
     var pinError by remember(room.id) { mutableStateOf<String?>(null) }
     val pinScope = rememberCoroutineScope()
-    LaunchedEffect(pinned, remoteRoomId, accessToken, apiClient) {
+    LaunchedEffect(pinned, remoteRoomId, accessToken, apiClient, moments) {
         if (remoteRoomId.isNullOrBlank() || accessToken.isNullOrBlank() || apiClient == null) {
             pinnedMomentIds = pinned.toSet()
         } else {
             runCatching { apiClient.listPinnedRoomMomentIds(accessToken, remoteRoomId) }
-                .onSuccess { pinnedMomentIds = it; pinError = null }
+                .onSuccess { result ->
+                    val remoteIds = result.ids
+                    pinnedMomentIds = moments.filter { it.remoteMomentId in remoteIds }.map { it.id }.toSet()
+                    pinError = null
+                }
                 .onFailure { pinError = it.message ?: "Не удалось загрузить закреплённые моменты" }
         }
     }
@@ -105,11 +109,12 @@ fun RoomMomentsScreen(
                                 }
                             }
                             val isPinned = pinnedMomentIds.contains(link.momentId)
+                            val remoteMomentId = moment.remoteMomentId
                             TextButton(onClick = {
                                 val nextPinned = !isPinned
-                                if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+                                if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null && !remoteMomentId.isNullOrBlank()) {
                                     pinScope.launch {
-                                        runCatching { apiClient.setRoomMomentPinned(accessToken, remoteRoomId, link.momentId, nextPinned) }
+                                        runCatching { apiClient.setRoomMomentPinned(accessToken, remoteRoomId, remoteMomentId, nextPinned) }
                                             .onSuccess {
                                                 pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
                                                 onPin(link.momentId)
