@@ -23,7 +23,7 @@ import ru.momento.app.data.LocalSpace
 import ru.momento.app.data.RoomMomentLink
 import ru.momento.app.network.MomentoApiClient
 
-/** Offline-only room editor. Never publishes local videos without server consent. */
+/** Room editor. Server role management is available only for authenticated, server-synced rooms. */
 @Composable
 fun RoomMomentsScreen(
     room: LocalSpace,
