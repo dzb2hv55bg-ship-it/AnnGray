@@ -88,7 +88,8 @@ This register records repositories inspected before implementation. A repository
 
 ### VideomatorNG (not adopted)
 - Repository: https://github.com/michael-dev/videomator
-- License identified in upstream README: AGPL-3.0-only.
+- Default branch: `master`; exact commit inspected: `943ee24edb2759e3c3a3050bc4570c8d7d543c76` (2026-12-08).
+- Repository metadata inspected: pushed 2026-12-08; not archived; 0 open issues; GitHub license metadata and LICENSE file confirm AGPL-3.0.
 - Decision: **not adopted**. Its multitrack editing features are relevant for comparison, but AGPL obligations require a separate legal review and the app is not a suitable source to copy into MOMENTO's current distribution model.
 
 ### Official Media3 Transformer documentation
