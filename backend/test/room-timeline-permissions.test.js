@@ -10,8 +10,8 @@ const rows=(items=[])=>({rows:items,rowCount:items.length});
 test('room members without timeline.read cannot fetch the room timeline',async()=>{
   let timelineQueried=false;
   const db={query:async(sql)=>{
+    if(sql.includes('sr.permissions'))return rows();
     if(sql.includes('FROM spaces s'))return rows([{owner_id:OWNER,is_member:true}]);
-    if(sql.includes('JOIN space_members sm'))return rows();
     timelineQueried=true;
     return rows();
   }};
@@ -33,8 +33,8 @@ test('public non-members can read a published room timeline without a member rol
 test('room members with timeline.read can fetch the room timeline',async()=>{
   let timelineQueried=false;
   const db={query:async(sql)=>{
+    if(sql.includes('sr.permissions'))return rows([{allowed:true}]);
     if(sql.includes('FROM spaces s'))return rows([{owner_id:OWNER,is_member:true}]);
-    if(sql.includes('JOIN space_members sm'))return rows([{allowed:true}]);
     timelineQueried=true;
     return rows([{id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',captured_at:'2026-12-26T00:00:00Z'}]);
   }};
