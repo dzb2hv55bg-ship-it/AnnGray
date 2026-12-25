@@ -65,6 +65,37 @@ This register records repositories inspected before implementation. A repository
 - Decision: **reference only; no package or source code imported**. MOMENTO's room-specific role definitions are persisted in PostgreSQL and require owner-only role assignment, so a separate in-memory grant engine would create a second authorization source. The implementation uses a narrow server-side permission vocabulary and database-backed role assignments, inspired by these safety principles.
 - Compatibility note: the package's Node >=20 requirement is compatible with MOMENTO's declared Node >=22, but this alone is not a reason to add the dependency.
 
+
+## Shared film assembly and video editing
+
+### AndroidX Media3 Transformer demo (official)
+- Repository: https://github.com/androidx/media
+- Default branch: `release`
+- Exact commit inspected: `c2ad13e8f34b72c4b4bf63bfa0af811e0f129e14` (2026-12-15)
+- Repository metadata inspected: pushed 2026-12-24; not archived; Apache-2.0.
+- Files inspected: `demos/transformer/README.md`, `demos/transformer/build.gradle.kts`, `TransformerActivity.java`, and `LICENSE`.
+- Current upstream Media3 version at that commit: 1.11.2.
+- Decision: **official API and demo reference**. Prefer Media3 Transformer for trimming, effects, composition and MP4 export. No demo app UI or source files imported. MOMENTO currently declares Media3 1.8.0, so any upgrade must align ExoPlayer/UI/Transformer/effect artifacts to one compatible version and pass device/export tests before release.
+
+### OpenCut Android editor
+- Repository: https://github.com/zaitxcode/opencut
+- Default branch: `main`
+- Exact commit inspected: `89af7e7edeeebe432769064957f3d1a9deadcbb4` (2026-10-22)
+- Repository metadata inspected: not archived; MIT; 9 stars; 0 open issues at inspection.
+- Files inspected: `README.md`, `LICENSE`, `app/build.gradle.kts`.
+- Relevant ideas: a non-destructive timeline model with source/target time ranges, split/trim/move operations, undo/redo, and a single preview/export renderer.
+- Decision: **reference only; no code imported**. The project is small and uses a different rendering architecture; MOMENTO should keep its own warm visual style and use the official Media3 pipeline for export.
+
+### VideomatorNG (not adopted)
+- Repository: https://github.com/michael-dev/videomator
+- License identified in upstream README: AGPL-3.0-only.
+- Decision: **not adopted**. Its multitrack editing features are relevant for comparison, but AGPL obligations require a separate legal review and the app is not a suitable source to copy into MOMENTO's current distribution model.
+
+### Official Media3 Transformer documentation
+- Editing guide: https://developer.android.com/media/implement/editing-app
+- Transformer guide: https://developer.android.com/media/media3/transformer
+- Decision: use as primary API documentation for the shared-film export engine; no source code copied.
+
 ## Adoption rules
 1. Before importing code or adding a dependency, inspect the exact file, upstream commit, license and notices, dependency tree, maintenance state, known vulnerabilities, and compatibility with MOMENTO's Kotlin/Compose/AGP versions.
 2. Keep any imported code minimal and attributable. Record exact file paths, commit SHA, license, modifications, and NOTICE/attribution requirements here.
