@@ -19,10 +19,16 @@ test('permission vocabulary is explicit and bounded',()=>{
     {name:'x',permissions:[]},
     {name:'Valid',permissions:['owner.transfer']},
     {name:'Valid',permissions:['roles.manage']},
+    {name:'Valid',permissions:['roles.manage']},
     {name:'Valid',permissions:['moments.add','moments.add']},
     {name:'Valid',permissions:'moments.add'},
     {name:'Valid',permissions:Array(20).fill('moments.add')},
   ]) assert.ok(validateSpaceRoleInput(body).error);
+});
+
+test('room creator permission cannot be delegated through custom roles',()=>{
+  assert.equal(validateSpaceRoleInput({name:'Delegate',permissions:['roles.manage']}).error,'INVALID_ROLE_PERMISSIONS');
+  assert.equal(SPACE_PERMISSIONS.includes('roles.manage'),true);
 });
 
 test('only room members can list roles',async()=>{
