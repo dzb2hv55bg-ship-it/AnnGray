@@ -6,7 +6,8 @@ import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
 import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole,listSpaceRoles} from '../src/space-permissions.js';
 import {validateRoomFilmInput,saveRoomFilm,getRoomFilm} from '../src/room-films.js';
-import {listPinnedRoomMoments,setRoomMomentPinned,removeSpaceMember} from '../src/space-management.js';
+import {listPinnedRoomMoments,pinRoomMoment,unpinRoomMoment} from '../src/room-pins.js';
+import {removeSpaceMember} from '../src/space-management.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -156,10 +157,12 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const moment=await pool.query(`INSERT INTO moments(owner_id,media_asset_id,captured_at,duration_ms)
     VALUES($1,$2,now(),2000) RETURNING id`,[member,asset]);
   assert.equal((await attachMoment(pool,member,room.id,moment.rows[0].id)).momentId,moment.rows[0].id);
-  const pinned=await setRoomMomentPinned(pool,member,room.id,moment.rows[0].id,true);
-  assert.deepEqual(pinned,{pinned:true,alreadyPinned:false});
-  assert.equal((await listPinnedRoomMoments(pool,member,room.id)).items.length,1);
-  assert.deepEqual(await setRoomMomentPinned(pool,member,room.id,moment.rows[0].id,false),{pinned:false,removed:true});
+  const pinned=await pinRoomMoment(pool,member,room.id,moment.rows[0].id);
+  assert.equal(pinned.pin.moment_id,moment.rows[0].id);
+  const pinList=await listPinnedRoomMoments(pool,member,room.id);
+  assert.equal(pinList.items.length,1);
+  assert.equal(pinList.canPin,true);
+  assert.deepEqual(await unpinRoomMoment(pool,member,room.id,moment.rows[0].id),{unpinned:true,momentId:moment.rows[0].id});
   await pool.query(`INSERT INTO space_members(space_id,user_id,role,role_id)
     SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,removedMember]);
   assert.deepEqual(await removeSpaceMember(pool,member,room.id,owner),{error:'OWNER_CANNOT_BE_REMOVED'});
