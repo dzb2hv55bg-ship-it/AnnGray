@@ -18,7 +18,7 @@ import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, 
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
-import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
+import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole, removeSpaceMember } from './space-permissions.js';
 import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
@@ -197,8 +197,7 @@ async function issueGoogleNonce() {
      VALUES ($1, 'google', now() + interval '5 minutes')`,
     [digest],
   );
-  return nonce;}
-async function consumeGoogleNonce(nonce) {
+  return nonce;}async function consumeGoogleNonce(nonce) {
   if (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{40,64}$/.test(nonce)) return false;
   const digest = createHash('sha256').update(nonce, 'utf8').digest();
   const result = await pool.query(
@@ -397,8 +396,7 @@ const server = http.createServer(async (req, res) => {
       } catch (error) {
         const message = String(error.message || '');
         const notConfigured = message.endsWith('_NOT_CONFIGURED');        const upstreamUnavailable = /HTTP_(408|425|429|5\d\d)/.test(message) || message.includes('fetch failed') || message.includes('timeout');        return send(res, notConfigured || upstreamUnavailable ? 503 : 401, {
-          error: notConfigured ? 'PROVIDER_NOT_CONFIGURED' : upstreamUnavailable ? 'PROVIDER_TEMPORARILY_UNAVAILABLE' : 'PROVIDER_TOKEN_INVALID',
-        });
+          error: notConfigured ? 'PROVIDER_NOT_CONFIGURED' : upstreamUnavailable ? 'PROVIDER_TEMPORARILY_UNAVAILABLE' : 'PROVIDER_TOKEN_INVALID',        });
       }
       if (provider === 'google' && !(await consumeGoogleNonce(body.nonce))) {
         return send(res, 401, { error: 'GOOGLE_NONCE_EXPIRED_OR_REPLAYED' });
@@ -597,8 +595,7 @@ const server = http.createServer(async (req, res) => {
     }    if (req.method === 'GET' && url.pathname === '/v1/me/capsules') {
       return send(res, 200, await listCapsules(pool, userId));    }
     if (req.method === 'GET' && url.pathname === '/v1/me/calendar') {
-      const options = parseCalendarOptions(url.searchParams);
-      if (options.error) return send(res, 422, { error: options.error });
+      const options = parseCalendarOptions(url.searchParams);      if (options.error) return send(res, 422, { error: options.error });
       return send(res, 200, await getPrivateCalendar(pool, userId, options));
     }
     if (req.method === 'GET' && url.pathname === '/v1/spaces') {
@@ -666,6 +663,14 @@ const server = http.createServer(async (req, res) => {
     if (roomRole && isUuid(roomRole[1]) && isUuid(roomRole[2]) && req.method === 'DELETE') {
       const result = await deleteSpaceRole(pool,userId,roomRole[1],roomRole[2]);
       return send(res,result.error? (result.error==='ROLE_IN_USE'?409:403):200,result);
+    }
+    const removeMember = /^\/v1\/spaces\/([0-9a-f-]{36})\/members\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (req.method === 'DELETE' && removeMember && isUuid(removeMember[1]) && isUuid(removeMember[2])) {
+      const result = await removeSpaceMember(pool,userId,removeMember[1],removeMember[2]);
+      const status = result.error === 'FORBIDDEN' ? 403 :
+        result.error === 'ROOM_NOT_FOUND' || result.error === 'MEMBER_NOT_FOUND' ? 404 :
+        result.error ? 409 : 200;
+      return send(res,status,result);
     }
     const memberRole = /^\/v1\/spaces\/([0-9a-f-]{36})\/members\/([0-9a-f-]{36})\/role$/i.exec(url.pathname);
     if (memberRole && isUuid(memberRole[1]) && isUuid(memberRole[2]) && req.method === 'PUT') {
