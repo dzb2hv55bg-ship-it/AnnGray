@@ -1,0 +1,133 @@
+export const SPACE_PERMISSIONS = Object.freeze([
+  'room.edit','room.publish','room.archive','room.delete','roles.manage',
+  'members.invite','members.review','members.remove','invites.manage',
+  'moments.add','moments.delete_own','moments.delete_any','timeline.read',
+  'timeline.pin','comments.create','comments.moderate',
+  'film.view','film.edit','film.export',
+]);
+const permissionSet = new Set(SPACE_PERMISSIONS);
+
+export function validateSpaceRoleInput(body) {
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const permissions = body?.permissions;
+  if (name.length < 2 || name.length > 40) return { error: 'INVALID_ROLE_NAME' };
+  if (!Array.isArray(permissions) || permissions.length > SPACE_PERMISSIONS.length ||
+      permissions.some(p => typeof p !== 'string' || !permissionSet.has(p)) ||
+      new Set(permissions).size !== permissions.length) return { error: 'INVALID_ROLE_PERMISSIONS' };
+  return { value: { name, permissions: [...permissions].sort() } };
+}
+
+async function isRoomOwner(db, userId, spaceId, lock = false) {
+  const result = await db.query(
+    `SELECT 1 FROM spaces WHERE id=$1 AND owner_id=$2 AND archived_at IS NULL ${lock ? 'FOR UPDATE' : ''}`,
+    [spaceId,userId],
+  );
+  return result.rowCount === 1;
+}
+
+export async function listSpaceRoles(pool,userId,spaceId) {
+  const member=await pool.query('SELECT 1 FROM space_members WHERE space_id=$1 AND user_id=$2',[spaceId,userId]);
+  if(!member.rowCount) return {error:'FORBIDDEN'};
+  const result=await pool.query(
+    `SELECT id,name,role_key,permissions,is_system,created_at,updated_at
+       FROM space_roles WHERE space_id=$1 ORDER BY is_system DESC,created_at ASC,id ASC`,
+    [spaceId],
+  );
+  return {items:result.rows};
+}
+
+export async function createSpaceRole(pool,userId,spaceId,input) {
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if(!await isRoomOwner(client,userId,spaceId,true)){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const result=await client.query(
+      `INSERT INTO space_roles(space_id,name,permissions,is_system,created_by)
+       VALUES($1,$2,$3,FALSE,$4) RETURNING id,name,permissions,is_system,created_at`,
+      [spaceId,input.name,input.permissions,userId],
+    );
+    await client.query('COMMIT');
+    return {role:result.rows[0]};
+  } catch(error) {
+    await client.query('ROLLBACK');
+    if(error.code==='23505') return {error:'ROLE_NAME_EXISTS'};
+    throw error;
+  } finally {client.release();}
+}
+
+export async function updateSpaceRole(pool,userId,spaceId,roleId,input) {
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if(!await isRoomOwner(client,userId,spaceId,true)){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const result=await client.query(
+      `UPDATE space_roles SET name=$4,permissions=$5,updated_at=now()
+       WHERE id=$1 AND space_id=$2 AND is_system=FALSE
+         AND NOT EXISTS(SELECT 1 FROM space_members WHERE space_id=$2 AND role_id=$1 AND user_id=(SELECT owner_id FROM spaces WHERE id=$2))
+       RETURNING id,name,permissions,is_system,updated_at`,
+      [roleId,spaceId,userId,input.name,input.permissions],
+    );
+    if(!result.rowCount){await client.query('ROLLBACK');return {error:'ROLE_NOT_EDITABLE'};}
+    await client.query('COMMIT');
+    return {role:result.rows[0]};
+  } catch(error) {
+    await client.query('ROLLBACK');
+    if(error.code==='23505') return {error:'ROLE_NAME_EXISTS'};
+    throw error;
+  } finally {client.release();}
+}
+
+export async function deleteSpaceRole(pool,userId,spaceId,roleId) {
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if(!await isRoomOwner(client,userId,spaceId,true)){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const used=await client.query('SELECT 1 FROM space_members WHERE space_id=$1 AND role_id=$2 LIMIT 1',[spaceId,roleId]);
+    if(used.rowCount){await client.query('ROLLBACK');return {error:'ROLE_IN_USE'};}
+    const removed=await client.query('DELETE FROM space_roles WHERE id=$1 AND space_id=$2 AND is_system=FALSE RETURNING id',[roleId,spaceId]);
+    if(!removed.rowCount){await client.query('ROLLBACK');return {error:'ROLE_NOT_DELETABLE'};}
+    await client.query('COMMIT');
+    return {deleted:true,roleId};
+  } catch(error){await client.query('ROLLBACK');throw error;}
+  finally{client.release();}
+}
+
+export async function assignSpaceRole(pool,userId,spaceId,targetUserId,roleId) {
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if(!await isRoomOwner(client,userId,spaceId,true)){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const role=await client.query(
+      `SELECT id,role_key FROM space_roles WHERE id=$1 AND space_id=$2 AND NOT (is_system AND role_key='OWNER')`,
+      [roleId,spaceId],
+    );
+    if(!role.rowCount){await client.query('ROLLBACK');return {error:'ROLE_NOT_ASSIGNABLE'};}
+    const target=await client.query(
+      `UPDATE space_members SET role_id=$4,role='MEMBER'
+       WHERE space_id=$1 AND user_id=$2
+         AND user_id<>(SELECT owner_id FROM spaces WHERE id=$1)
+       RETURNING user_id,role_id`,
+      [spaceId,targetUserId,roleId,roleId],
+    );
+    if(!target.rowCount){await client.query('ROLLBACK');return {error:'MEMBER_NOT_FOUND'};}
+    await client.query('COMMIT');
+    return {member:target.rows[0]};
+  } catch(error){await client.query('ROLLBACK');throw error;}
+  finally{client.release();}
+}
+
+export async function hasSpacePermission(db,userId,spaceId,permission) {
+  if(!permissionSet.has(permission)) return false;
+  const result=await db.query(
+    `SELECT 1 FROM spaces s
+      JOIN space_members sm ON sm.space_id=s.id AND sm.user_id=$2
+      JOIN space_roles sr ON sr.id=sm.role_id AND sr.space_id=s.id
+     WHERE s.id=$1 AND s.archived_at IS NULL AND s.owner_id<>$2
+       AND sr.permissions @> ARRAY[$3]::TEXT[]
+     UNION ALL
+     SELECT 1 FROM spaces s WHERE s.id=$1 AND s.owner_id=$2 AND s.archived_at IS NULL
+     LIMIT 1`,
+    [spaceId,userId,permission],
+  );
+  return result.rowCount===1;
+}
