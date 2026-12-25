@@ -95,3 +95,10 @@ test('room members can view member roles but outsiders cannot',async()=>{
   const outsiderDb={query:async()=>rows()};
   assert.deepEqual(await listSpaceMembers(outsiderDb,OTHER,ROOM),{error:'FORBIDDEN'});
 });
+
+test('film editors and exporters implicitly receive read access to the film',async()=>{
+  let sql='';
+  const db={query:async(q)=>{sql=q;return rows([{allowed:true}]);}};
+  assert.equal(await hasSpacePermission(db,USER,ROOM,'film.view'),true);
+  assert.match(sql,/sr\.permissions && ARRAY\['film.edit','film.export'\]/);
+});
