@@ -66,7 +66,8 @@ data class RemoteRoomFilmClip(
 )
 data class RemoteRoomFilm(
     val project: RemoteRoomFilmProject?,
-    val clips: List<RemoteRoomFilmClip>
+    val clips: List<RemoteRoomFilmClip>,
+    val canEdit: Boolean
 )
 data class RoomFilmClipDraft(
     val momentId: String,
@@ -629,7 +630,7 @@ class MomentoApiClient(
                 ))
             }
         }
-        return RemoteRoomFilm(project,clips)
+        return RemoteRoomFilm(project,clips,optBoolean("canEdit",false))
     }
 
     private fun JSONObject.toRemoteSpaceRole(): RemoteSpaceRole {
