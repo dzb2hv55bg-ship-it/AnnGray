@@ -197,7 +197,8 @@ class MomentoApiClient(
         var lastError: Exception? = null
         for (attempt in 0 until 3) {
             try {
-                return@withContext downloadMomentVideoOnce(accessToken, momentId, target, onProgress)            } catch (e: MomentoApiException) {
+                return@withContext downloadMomentVideoOnce(accessToken, momentId, target, onProgress)
+            } catch (e: MomentoApiException) {
                 if (e.statusCode !in listOf(408, 429, 500, 502, 503, 504)) throw e
                 lastError = e
             } catch (e: IOException) {
@@ -416,7 +417,8 @@ class MomentoApiClient(
     }
 
     suspend fun createInvite(
-        accessToken: String,        spaceId: String,
+        accessToken: String,
+        spaceId: String,
         expiresInHours: Int = 168,
         maxUses: Int? = null
     ): CreatedInvite = withContext(Dispatchers.IO) {
@@ -666,3 +668,40 @@ class MomentoApiClient(
 
     private fun JSONObject.toRemoteSpace() = RemoteSpace(
         id = getString("id"),
+        name = getString("name"),
+        description = optString("description", ""),
+        kind = getString("kind"),
+        visibility = getString("visibility"),
+        joinPolicy = if (has("join_policy")) getString("join_policy") else getString("joinPolicy"),
+        memberCount = optInt("memberCount", optInt("member_count", 1)),
+        createdAt = optString("created_at", optString("createdAt"))
+    )
+
+    private fun String.asPathSegment(): String {
+        require(matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Некорректный идентификатор" }
+        return this
+    }
+
+    private fun String.asUuidPathSegment(): String {
+        require(matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"))) {
+            "Некорректный идентификатор комнаты или приглашения"
+        }
+        return this
+    }
+
+    /** Reports a moment or room: POST /complaints. Moderation hides content after a threshold. */
+    suspend fun fileComplaint(accessToken: String, targetType: String, targetId: String, reason: String): Boolean =
+        runCatching {
+            val body = buildString {
+                append("{\"targetType\":\"").append(targetType).append("\",\"targetId\":\"").append(targetId)
+                append("\",\"reason\":\"").append(reason.replace("\"", "'")).append("\"}")
+            }
+            val request = java.net.URL(baseUrl.trimEnd('/') + "/complaints").openConnection() as java.net.HttpURLConnection
+            request.requestMethod = "POST"
+            request.doOutput = true
+            request.setRequestProperty("Authorization", "Bearer $accessToken")
+            request.setRequestProperty("Content-Type", "application/json")
+            request.outputStream.use { it.write(body.toByteArray()) }
+            request.responseCode in 200..299
+        }.getOrDefault(false)
+}
