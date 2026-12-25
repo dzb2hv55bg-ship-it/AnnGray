@@ -102,3 +102,26 @@ test('film editors and exporters implicitly receive read access to the film',asy
   assert.equal(await hasSpacePermission(db,USER,ROOM,'film.view'),true);
   assert.match(sql,/sr\.permissions && ARRAY\['film.edit','film.export'\]/);
 });
+
+test('member removal requires members.remove and protects owner and self',async()=>{
+  const statements=[];
+  const client={query:async(sql,args)=>{
+    statements.push({sql,args});
+    if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return rows();
+    if(sql.includes('SELECT owner_id FROM spaces'))return rows([{owner_id:USER}]);
+    if(sql.includes('JOIN space_members sm'))return rows([{allowed:true}]);
+    if(sql.includes('DELETE FROM space_members'))return rows([{user_id:OTHER}]);
+    return rows();
+  },release(){}};
+  const pool={connect:async()=>client};
+  const {removeSpaceMember}=await import('../src/space-permissions.js');
+  assert.deepEqual(await removeSpaceMember(pool,USER,ROOM,OTHER),{removed:true,userId:OTHER});
+  assert.ok(statements.some(x=>x.sql.includes('DELETE FROM space_members')));
+  assert.deepEqual(await removeSpaceMember(pool,USER,ROOM,USER),{error:'CANNOT_REMOVE_SELF'});
+});
+
+test('member removal cannot remove room creator',async()=>{
+  const client={query:async(sql)=>sql==='BEGIN'||sql==='ROLLBACK'?rows():sql.includes('SELECT owner_id FROM spaces')?rows([{owner_id:USER}]):rows([{allowed:true}]),release(){}};
+  const {removeSpaceMember}=await import('../src/space-permissions.js');
+  assert.deepEqual(await removeSpaceMember({connect:async()=>client},OTHER,ROOM,USER),{error:'FORBIDDEN'});
+});
