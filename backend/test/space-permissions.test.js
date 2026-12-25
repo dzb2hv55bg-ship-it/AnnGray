@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SPACE_PERMISSIONS, validateSpaceRoleInput, listSpaceRoles, createSpaceRole,
-  updateSpaceRole, deleteSpaceRole, assignSpaceRole, hasSpacePermission,
+  updateSpaceRole, deleteSpaceRole, assignSpaceRole, hasSpacePermission, listSpaceMembers,
 } from '../src/space-permissions.js';
 
 const USER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
