@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { isDurationAllowed } from './entitlements.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
@@ -35,20 +36,20 @@ export async function readVideoBytes(req, length) {
   return Buffer.concat(chunks, size);
 }
 
-export function validateVideoProbe(probe) {
+export function validateVideoProbe(probe, maxDurationMs = 10000) {
   const streams = Array.isArray(probe?.streams) ? probe.streams : [];
   const video = streams.filter(x => x.codec_type === 'video');
   if (video.length !== 1 || streams.some(x => !['video', 'audio'].includes(x.codec_type))) return { error: 'INVALID_VIDEO_STREAMS' };
   if (!['h264', 'hevc', 'av1'].includes(video[0].codec_name)) return { error: 'UNSUPPORTED_VIDEO_CODEC' };
   const duration = Number(probe?.format?.duration);
   const durationMs = Math.round(duration * 1000);
-  if (!Number.isFinite(duration) || durationMs < 2000 || durationMs > 5000) return { error: 'INVALID_VIDEO_DURATION' };
+  if (!Number.isFinite(duration) || !isDurationAllowed(durationMs, maxDurationMs)) return { error: 'INVALID_VIDEO_DURATION' };
   const width = Number(video[0].width), height = Number(video[0].height);
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) return { error: 'INVALID_VIDEO_DIMENSIONS' };
   return { durationMs, width, height };
 }
 
-export async function storeMomentUpload(pool, userId, bytes, { storageDir, capturedAt, probeFn, clientRequestId } = {}) {
+export async function storeMomentUpload(pool, userId, bytes, { storageDir, capturedAt, probeFn, clientRequestId, maxDurationMs = 2000 } = {}) {
   if (!UUID.test(userId)) return { error: 'INVALID_USER' };
   if (!validateClientRequestId(clientRequestId)) return { error: 'INVALID_CLIENT_REQUEST_ID', status: 422 };
   const date = new Date(capturedAt);
@@ -64,7 +65,7 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
   try {
     await writeFile(tmp, bytes, { flag: 'wx', mode: 0o600 });
     const probe = probeFn ? await probeFn(tmp) : JSON.parse((await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name,width,height','-of','json',tmp], {timeout: 10000, maxBuffer: 64 * 1024})).stdout);
-    const checked = validateVideoProbe(probe);
+    const checked = validateVideoProbe(probe, maxDurationMs);
     if (checked.error) return checked;
     await mkdir(dir, { recursive: true, mode: 0o700 });
     await rename(tmp, target);
