@@ -6,6 +6,7 @@ import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
 import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole,listSpaceRoles} from '../src/space-permissions.js';
 import {validateRoomFilmInput,saveRoomFilm,getRoomFilm} from '../src/room-films.js';
+import {listPinnedRoomMoments,setRoomMomentPinned,removeSpaceMember} from '../src/space-management.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -135,13 +136,13 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
  {skip:!process.env.MOMENTO_TEST_DATABASE_URL}, async()=>{
  const {Pool}=await import('pg');
  const pool=new Pool({connectionString:process.env.MOMENTO_TEST_DATABASE_URL});
- const owner=randomUUID(),member=randomUUID(),roomKey=randomUUID();
+ const owner=randomUUID(),member=randomUUID(),removedMember=randomUUID(),roomKey=randomUUID();
  try {
-  await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2),($3,$4)',[owner,'Room owner',member,'Room member']);
+  await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2),($3,$4),($5,$6)',[owner,'Room owner',member,'Room member',removedMember,'Removable member']);
   const room=await createSpace(pool,owner,{name:'Roles test',description:'',kind:'CIRCLE',visibility:'PRIVATE',joinPolicy:'INVITE_ONLY'},roomKey);
   await pool.query(`INSERT INTO space_members(space_id,user_id,role,role_id)
     SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,member]);
-  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add']});
+  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add','timeline.pin','members.remove']});
   assert.ok(role.role?.id,JSON.stringify(role));
   assert.equal((await listSpaceRoles(pool,owner,room.id)).canManage,true);
   assert.equal(await hasSpacePermission(pool,member,room.id,'roles.manage'),false);
@@ -155,6 +156,15 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const moment=await pool.query(`INSERT INTO moments(owner_id,media_asset_id,captured_at,duration_ms)
     VALUES($1,$2,now(),2000) RETURNING id`,[member,asset]);
   assert.equal((await attachMoment(pool,member,room.id,moment.rows[0].id)).momentId,moment.rows[0].id);
+  const pinned=await setRoomMomentPinned(pool,member,room.id,moment.rows[0].id,true);
+  assert.deepEqual(pinned,{pinned:true,alreadyPinned:false});
+  assert.equal((await listPinnedRoomMoments(pool,member,room.id)).items.length,1);
+  assert.deepEqual(await setRoomMomentPinned(pool,member,room.id,moment.rows[0].id,false),{pinned:false,removed:true});
+  await pool.query(`INSERT INTO space_members(space_id,user_id,role,role_id)
+    SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,removedMember]);
+  assert.deepEqual(await removeSpaceMember(pool,member,room.id,owner),{error:'OWNER_CANNOT_BE_REMOVED'});
+  assert.deepEqual(await removeSpaceMember(pool,member,room.id,member),{error:'USE_LEAVE_ROOM'});
+  assert.deepEqual(await removeSpaceMember(pool,member,room.id,removedMember),{removed:true,userId:removedMember});
   const filmInput=validateRoomFilmInput({
     title:'Фильм комнаты',style:'CINEMATIC',musicMode:'AUTO',expectedRevision:0,
     clips:[{momentId:moment.rows[0].id,position:0,trackIndex:0,trimStartMs:0,trimEndMs:2000,transitionAfter:'CUT'}]
@@ -179,7 +189,7 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   assert.deepEqual(await assignSpaceRole(pool,owner,room.id,member,ownerRole.rows[0].id),{error:'ROLE_NOT_ASSIGNABLE'});
  } finally {
   await pool.query('DELETE FROM spaces WHERE owner_id=$1',[owner]).catch(()=>{});
-  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[owner,member]]).catch(()=>{});
+  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[owner,member,removedMember]]).catch(()=>{});
   await pool.end();
  }
 });
