@@ -23,6 +23,7 @@ CREATE TABLE space_roles (
       OR (NOT is_system AND role_key IS NULL))
 );
 CREATE UNIQUE INDEX space_roles_name_unique_idx ON space_roles(space_id, lower(name));
+CREATE UNIQUE INDEX space_roles_system_key_unique_idx ON space_roles(space_id,role_key) WHERE role_key IS NOT NULL;
 CREATE INDEX space_roles_space_idx ON space_roles(space_id, created_at);
 
 ALTER TABLE space_members ADD COLUMN role_id UUID;
