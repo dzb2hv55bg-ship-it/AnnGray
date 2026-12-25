@@ -37,7 +37,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
                 byte_size INTEGER NOT NULL CHECK(byte_size > 0),
                 upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
-                upload_request_id TEXT,
+                upload_request_id TEXT UNIQUE,
                 remote_moment_id TEXT,
                 created_at_ms INTEGER NOT NULL
             )""".trimIndent()
@@ -64,22 +64,22 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         // SQLite cannot alter a CHECK constraint in place. Rebuild the table while
         // preserving every indexed moment and all pending upload/sync metadata.
         db.execSQL(
-            \"\"\"CREATE TABLE moments_new (
+            """CREATE TABLE moments_new (
                 id TEXT NOT NULL PRIMARY KEY,
                 local_path TEXT NOT NULL UNIQUE,
                 captured_at_ms INTEGER NOT NULL,
                 duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
                 byte_size INTEGER NOT NULL CHECK(byte_size > 0),
                 upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
-                upload_request_id TEXT UNIQUE,
+                upload_request_id TEXT,
                 remote_moment_id TEXT,
                 created_at_ms INTEGER NOT NULL,
                 sync_room_id TEXT,
                 sync_phase TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
-            )\"\"\".trimIndent()
+            )""".trimIndent()
         )
         db.execSQL(
-            \"\"\"INSERT INTO moments_new (
+            """INSERT INTO moments_new (
                 id, local_path, captured_at_ms, duration_ms, byte_size,
                 upload_state, upload_request_id, remote_moment_id, created_at_ms,
                 sync_room_id, sync_phase
@@ -87,7 +87,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
             SELECT id, local_path, captured_at_ms, duration_ms, byte_size,
                 upload_state, upload_request_id, remote_moment_id, created_at_ms,
                 sync_room_id, sync_phase
-            FROM moments\"\"\".trimIndent()
+            FROM moments""".trimIndent()
         )
         db.execSQL("DROP TABLE moments")
         db.execSQL("ALTER TABLE moments_new RENAME TO moments")
