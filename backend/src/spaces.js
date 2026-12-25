@@ -78,6 +78,8 @@ export async function createInvite(pool, userId, spaceId, expiresInHours, maxUse
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const roomLock=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!roomLock.rowCount){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
     const allowed = await hasSpacePermission(client,userId,spaceId,'members.invite');
     if (!allowed) {
       await client.query('ROLLBACK');
@@ -103,6 +105,8 @@ export async function revokeInvite(pool, userId, spaceId, inviteId) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const roomLock=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!roomLock.rowCount){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
     const allowed = await hasSpacePermission(client,userId,spaceId,'invites.manage');
     if (!allowed) {
       await client.query('ROLLBACK');
@@ -311,6 +315,8 @@ export async function reviewJoinRequest(pool, userId, spaceId, requestId, decisi
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const roomLock=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!roomLock.rowCount){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
     const allowed = await hasSpacePermission(client,userId,spaceId,'members.review');
     if (!allowed) {
       await client.query('ROLLBACK');
