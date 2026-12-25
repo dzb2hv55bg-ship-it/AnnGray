@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.momento.app.data.LocalMoment
+import ru.momento.app.data.RoomMomentLink
 import ru.momento.app.network.MomentoApiClient
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,6 +36,7 @@ fun RoomPinnedMomentsDialog(
     accessToken: String,
     roomId: String,
     moments: List<LocalMoment>,
+    links: List<RoomMomentLink>,
     client: MomentoApiClient,
     onDismiss: () -> Unit
 ) {
@@ -69,7 +71,8 @@ fun RoomPinnedMomentsDialog(
                 if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall) }
                 if(!canPin) Text("У вас есть доступ только к просмотру закреплений.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                val synced=moments.filter { !it.remoteMomentId.isNullOrBlank() }
+                val roomMomentIds=links.map { it.momentId }.toSet()
+                val synced=moments.filter { it.id in roomMomentIds && !it.remoteMomentId.isNullOrBlank() }
                 if(synced.isEmpty()) Text("После синхронизации моментов здесь можно будет закреплять важные записи.")
                 synced.forEach { moment ->
                     val id=moment.remoteMomentId!!
