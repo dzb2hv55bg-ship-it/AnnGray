@@ -129,7 +129,7 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                         val db = LocalMomentDatabase(context, accountId)
                         guestStats = withContext(Dispatchers.IO) {
                             val moments = db.getMoments()
-                            val newest = moments.maxOfOrNull { it.createdAt } ?: 0L
+                            val newest = moments.maxOfOrNull { it.capturedAtMillis } ?: 0L
                             moments.size to newest
                         }
                     }
