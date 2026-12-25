@@ -130,3 +130,46 @@ fun WeekMovieCard(moments: List<LocalMoment>, context: Context) {
         error?.let { Text("Ошибка: $it", color = MaterialTheme.colorScheme.error) }
     }
 }
+
+// ---------- Filter application via media3 (post-record) ----------
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+object MomentoFilterExporter {
+    private val lut = mapOf(
+        MomentoFilter.WARM to androidx.media3.effect.RgbFilter::class,
+        MomentoFilter.MONO to androidx.media3.effect.RgbFilter::class,
+        MomentoFilter.VINTAGE to androidx.media3.effect.RgbFilter::class
+    )
+
+    /** Applies the selected filter to a recorded moment file, in place-safe (writes to a new file). */
+    suspend fun apply(context: Context, input: File, filter: MomentoFilter): File = withContext(Dispatchers.Dispatchers.IO) {
+        if (filter == MomentoFilter.NONE) return@withContext input
+        val output = File(input.parentFile, input.nameWithoutExtension + "_f.mp4")
+        output.delete()
+        var done = false
+        var failure: Exception? = null
+        val listener = object : androidx.media3.transformer.Transformer.Listener() {
+            override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) { done = true }
+            override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exception: androidx.media3.transformer.ExportException) { failure = exception }
+        }
+        val transformer = androidx.media3.transformer.Transformer.Builder(context).build().also { it.addListener(listener) }
+        val effects = androidx.media3.effect.Presentation.createForHeight(1280)
+        val rgb = androidx.media3.effect.RgbFilter().apply {
+            when (filter) {
+                MomentoFilter.WARM -> setWarmAdjustment(0.15f)
+                MomentoFilter.MONO -> setGrayscaleAdjustment(1f)
+                MomentoFilter.VINTAGE -> { setWarmAdjustment(0.25f); setSaturationAdjustment(0.7f) }
+                MomentoFilter.NONE -> {}
+            }
+        }
+        val edited = androidx.media3.transformer.EditedMediaItem.Builder(
+            androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(input)))
+            .setEffects(androidx.media3.effect.Effects(listOf(rgb, effects), emptyList()))
+            .build()
+        val composition = androidx.media3.transformer.Composition.Builder(
+            androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(edited)).build()).build()
+        transformer.start(composition, output.absolutePath)
+        while (!done && failure == null) Thread.sleep(200)
+        failure?.let { throw it }
+        output
+    }
+}

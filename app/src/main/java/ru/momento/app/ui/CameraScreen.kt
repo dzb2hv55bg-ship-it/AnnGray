@@ -103,6 +103,7 @@ fun CameraScreen(
     var secondsLeft by remember { mutableIntStateOf(5) }
     var secondsElapsed by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedFilter by remember { mutableStateOf(MomentoFilter.NONE) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCameraPermission = granted
@@ -170,7 +171,12 @@ fun CameraScreen(
                             } catch (_: Exception) { null }
                             finally { try { retriever.release() } catch (_: Exception) { } }
                             if (duration != null && duration in 2_000L..5_000L) {
-                                try { onSaved(output, duration) }
+                                try {
+                                    val finalFile = if (selectedFilter != MomentoFilter.NONE) {
+                                        kotlinx.coroutines.runBlocking { ru.momento.app.ui.MomentoFilterExporter.apply(context, output, selectedFilter) }
+                                    } else output
+                                    onSaved(finalFile, duration)
+                                }
                                 catch (e: Exception) { errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}" }
                             } else {
                                 output.delete()
@@ -327,7 +333,6 @@ fun CameraScreen(
                 OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
                 OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (holdToRecord) "Удержание" else "Тап") }
             }
-            var selectedFilter by remember { mutableStateOf(MomentoFilter.NONE) }
             MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
             Button(
                 onClick = {
