@@ -8,7 +8,7 @@ CREATE TABLE user_entitlements (
   status VARCHAR(12) NOT NULL CHECK (status IN ('ACTIVE', 'GRACE', 'EXPIRED', 'REVOKED', 'PENDING')),
   source_reference_hash BYTEA UNIQUE,
   started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  expires_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (expires_at IS NULL OR expires_at > started_at)
 );
