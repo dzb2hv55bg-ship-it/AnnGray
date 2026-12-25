@@ -91,6 +91,7 @@ test('room members can view member roles but outsiders cannot',async()=>{
   assert.deepEqual(await listSpaceMembers(memberDb,USER,ROOM),{
     items:[{user_id:USER,display_name:'Owner',role_id:ROLE,role_name:'Создатель',role_key:'OWNER'}],
     canManage:true,
+    canRemoveMembers:true,
     canRemoveMembers:true
   });
   const outsiderDb={query:async()=>rows()};
