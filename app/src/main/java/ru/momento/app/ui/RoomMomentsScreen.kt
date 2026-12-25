@@ -54,15 +54,18 @@ fun RoomMomentsScreen(
 ) {
     var pinnedMomentIds by remember(room.id) { mutableStateOf(pinned.toSet()) }
     var pinError by remember(room.id) { mutableStateOf<String?>(null) }
+    var canPinMoments by remember(room.id) { mutableStateOf(false) }
     val pinScope = rememberCoroutineScope()
     LaunchedEffect(pinned, remoteRoomId, accessToken, apiClient, moments) {
         if (remoteRoomId.isNullOrBlank() || accessToken.isNullOrBlank() || apiClient == null) {
             pinnedMomentIds = pinned.toSet()
+            canPinMoments = true
         } else {
             runCatching { apiClient.listPinnedRoomMomentIds(accessToken, remoteRoomId) }
                 .onSuccess { result ->
                     val remoteIds = result.ids
                     pinnedMomentIds = moments.filter { it.remoteMomentId in remoteIds }.map { it.id }.toSet()
+                    canPinMoments = result.canPin
                     pinError = null
                 }
                 .onFailure { pinError = it.message ?: "Не удалось загрузить закреплённые моменты" }
@@ -110,7 +113,7 @@ fun RoomMomentsScreen(
                             }
                             val isPinned = pinnedMomentIds.contains(link.momentId)
                             val remoteMomentId = moment.remoteMomentId
-                            TextButton(onClick = {
+                            if (canPinMoments) TextButton(onClick = {
                                 val nextPinned = !isPinned
                                 if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null && !remoteMomentId.isNullOrBlank()) {
                                     pinScope.launch {
