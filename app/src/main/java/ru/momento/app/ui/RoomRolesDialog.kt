@@ -36,12 +36,27 @@ import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteSpaceMember
 import ru.momento.app.network.RemoteSpaceRole
 
+// Every grantable permission is exposed here. roles.manage is deliberately reserved
+// for the room creator and is never assignable through custom roles.
 private val roomPermissionOptions = listOf(
-    "moments.add" to "Добавлять свои моменты",
+    "room.edit" to "Изменять название, описание и настройки комнаты",
+    "room.publish" to "Публиковать комнату",
+    "room.archive" to "Архивировать комнату",
+    "room.delete" to "Удалять комнату",
     "members.invite" to "Приглашать участников",
     "members.review" to "Рассматривать заявки на вступление",
+    "members.remove" to "Удалять участников",
     "invites.manage" to "Отзывать приглашения",
-    "room.publish" to "Публиковать комнату"
+    "moments.add" to "Добавлять свои моменты",
+    "moments.delete_own" to "Удалять собственные моменты",
+    "moments.delete_any" to "Удалять любые моменты",
+    "timeline.read" to "Просматривать общую шкалу времени",
+    "timeline.pin" to "Закреплять важные моменты",
+    "comments.create" to "Оставлять комментарии",
+    "comments.moderate" to "Скрывать и модерировать комментарии",
+    "film.view" to "Просматривать общий фильм комнаты",
+    "film.edit" to "Совместно монтировать фильм комнаты",
+    "film.export" to "Экспортировать готовый фильм"
 )
 @Composable
 fun RoomRolesDialog(
@@ -90,6 +105,7 @@ fun RoomRolesDialog(
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Text("Роли", style = MaterialTheme.typography.titleMedium)
+                Text("Только создатель комнаты назначает роли и права. Полный доступ создателя нельзя передать другому участнику.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 roles.forEach { role ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
