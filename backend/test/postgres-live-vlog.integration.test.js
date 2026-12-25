@@ -117,6 +117,8 @@ test('PostgreSQL: paid tier controls upload duration and expiry falls back to Fr
   await pool.query(`UPDATE user_entitlements SET status='EXPIRED', expires_at=now()-interval '1 second' WHERE user_id=$1`,[user]);
   assert.deepEqual(await getEffectiveEntitlement(pool,user),{tier:'FREE',maxDurationMs:2000});
  } finally {
+  await pool.query('DELETE FROM moments WHERE owner_id=$1',[user]).catch(()=>{});
+  await pool.query('DELETE FROM media_assets WHERE owner_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
   await pool.end();
   await rm(storageDir,{recursive:true,force:true});
