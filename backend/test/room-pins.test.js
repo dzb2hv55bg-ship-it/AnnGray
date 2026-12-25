@@ -34,7 +34,7 @@ test('unpin requires permission and returns not-found for an absent pin',async()
 
 test('pinned moments are visible only to room viewers and respect user blocks',async()=>{
   let called=false;
-  const db={query:async(sql,args)=>{called=true;assert.deepEqual(args,[ROOM,USER]);if(sql.includes('FROM spaces s'))return rows([{owner_id:USER,is_member:true}]);if(sql.includes('JOIN space_members sm'))return rows([{allowed:true}]);if(sql.includes('FROM room_pins')){assert.match(sql,/NOT EXISTS\(SELECT 1 FROM user_blocks/);return rows([{id:MOMENT}]);}return rows();}};
+  const db={query:async(sql,args)=>{called=true;assert.deepEqual(args,[ROOM,USER]);if(sql.includes('sr.permissions'))return rows([{allowed:true}]);if(sql.includes('FROM spaces s'))return rows([{owner_id:USER,is_member:true}]);if(sql.includes('FROM room_pins')){assert.match(sql,/NOT EXISTS\(SELECT 1 FROM user_blocks/);return rows([{id:MOMENT}]);}return rows();}};
   assert.deepEqual(await listPinnedRoomMoments(db,USER,ROOM),{items:[{id:MOMENT}]});
   assert.equal(called,true);
   assert.deepEqual(await listPinnedRoomMoments({query:async()=>rows()},USER,ROOM),{error:'FORBIDDEN'});
