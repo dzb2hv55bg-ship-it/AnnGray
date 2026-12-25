@@ -149,7 +149,7 @@ object MomentoFilterExporter {
         }
         val transformer = androidx.media3.transformer.Transformer.Builder(context).build().also { it.addListener(listener) }
         val effects = androidx.media3.effect.Presentation.createForHeight(1280)
-        val rgb = androidx.media3.effect.RgbFilter.createIdentity().apply {
+        val rgb = androidx.media3.effect.RgbFilter().apply {
             when (filter) {
                 MomentoFilter.WARM -> setWarmAdjustment(0.15f)
                 MomentoFilter.MONO -> setGrayscaleAdjustment(1f)
