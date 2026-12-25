@@ -6,13 +6,14 @@ CREATE TABLE licensed_music_tracks (
   artist VARCHAR(100),
   duration_ms INTEGER NOT NULL CHECK(duration_ms > 0),
   storage_key TEXT NOT NULL UNIQUE,
-  license_code VARCHAR(24) NOT NULL CHECK(license_code IN ('CC0','CC_BY','CC_BY_SA','ROYALTY_FREE','ORIGINAL')),
+  license_code VARCHAR(24) NOT NULL CHECK(license_code IN ('CC0','CC_BY','CC_BY_SA','PUBLIC_DOMAIN','ORIGINAL')),
   license_url TEXT NOT NULL,
   attribution TEXT,
   is_active BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (length(btrim(title)) BETWEEN 1 AND 100),
-  CHECK (length(btrim(license_url)) BETWEEN 8 AND 2048)
+  CHECK (length(btrim(license_url)) BETWEEN 8 AND 2048),
+  CHECK (license_url ~ '^https://')
 );
 CREATE INDEX licensed_music_active_idx ON licensed_music_tracks(is_active,title) WHERE is_active=TRUE;
 
