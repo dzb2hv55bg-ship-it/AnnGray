@@ -148,6 +148,13 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   assert.deepEqual(await assignSpaceRole(pool,owner,room.id,member,role.role.id),{member:{user_id:member,role_id:role.role.id}});
   assert.equal(await hasSpacePermission(pool,member,room.id,'film.edit'),true);
   assert.equal(await hasSpacePermission(pool,member,room.id,'room.delete'),false);
+  const asset=randomUUID();
+  await pool.query(`INSERT INTO media_assets(id,owner_id,storage_key,mime_type,byte_size,duration_ms,status)
+    VALUES($1,$2,$3,'video/mp4',100,2000,'READY')`,[asset,member,asset+'.mp4']);
+  const moment=await pool.query(`INSERT INTO moments(owner_id,media_asset_id,captured_at,duration_ms)
+    VALUES($1,$2,now(),2000) RETURNING id`,[member,asset]);
+  assert.equal((await attachMoment(pool,member,room.id,moment.rows[0].id)).momentId,moment.rows[0].id);
+  assert.equal((await publishRoom(pool,member,room.id)).error,'FORBIDDEN');
   assert.deepEqual(await deleteSpaceRole(pool,owner,room.id,role.role.id),{error:'ROLE_IN_USE'});
   const memberRole=await pool.query(`SELECT id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id]);
   assert.ok((await assignSpaceRole(pool,owner,room.id,member,memberRole.rows[0].id)).member);
