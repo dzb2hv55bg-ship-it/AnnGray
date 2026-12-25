@@ -274,7 +274,7 @@ fun MomentoApp() {
     val spacesDatabase = remember(context, accountId) { LocalSpaceDatabase(context, accountId) }
     val savedMoments = remember(accountId) { mutableStateListOf<LocalMoment>() }
     val uploadClient = remember { MomentoApiClient() }
-    var maxMomentDurationMs by remember(accountId) { mutableIntStateOf(2000) }
+    var maxMomentDurationMs by remember(accountId) { mutableStateOf(2000) }
     LaunchedEffect(authSession?.accessToken, localMode, accountId) {
         maxMomentDurationMs = 2000
         val token = authSession?.accessToken ?: return@LaunchedEffect
