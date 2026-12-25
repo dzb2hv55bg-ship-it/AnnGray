@@ -39,6 +39,18 @@ This register records repositories inspected before implementation. A repository
 - Documentation: https://developer.android.com/topic/architecture/data-layer/offline-first
 - Decision: use as authoritative design guidance for a local source of truth, repository-mediated data access, queued writes, and background synchronization. No code copied.
 
+
+## Subscription purchase reference
+
+### Google Play Billing Samples
+- Repository: https://github.com/googlesamples/play-billing-samples
+- Purpose: official Google sample for Play Billing product queries, purchase flow, and subscription handling.
+- Default branch: `main`
+- Latest commit inspected: `9a0ff8e53373bf43865391864688f6b94b992928` (2026-11-30)
+- Repository metadata inspected: pushed 2026-11-30; not archived; 3 open issues at inspection.
+- License: Apache-2.0 (LICENSE file inspected).
+- Decision: **reference only; no dependency or billing code imported**. MOMENTO still needs to choose and validate its real Android distribution and payment channels. A Play Billing purchase must be verified by a trusted server before a paid entitlement is granted; a client callback alone is not proof of payment.
+
 ## Adoption rules
 1. Before importing code or adding a dependency, inspect the exact file, upstream commit, license and notices, dependency tree, maintenance state, known vulnerabilities, and compatibility with MOMENTO's Kotlin/Compose/AGP versions.
 2. Keep any imported code minimal and attributable. Record exact file paths, commit SHA, license, modifications, and NOTICE/attribution requirements here.
