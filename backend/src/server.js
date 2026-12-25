@@ -18,7 +18,7 @@ import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, 
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
-import { validateSpaceRoleInput, listSpaceRoles, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
+import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -626,6 +626,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/v1/me/subscription-updates') {
       return send(res,200,await getSubscriptionUpdates(pool,userId));
+    }
+    const roomMembers = /^\/v1\/spaces\/([0-9a-f-]{36})\/members$/i.exec(url.pathname);
+    if (roomMembers && isUuid(roomMembers[1]) && req.method === 'GET') {
+      const result = await listSpaceMembers(pool,userId,roomMembers[1]);
+      return send(res,result.error?403:200,result);
     }
     const roomRoles = /^\/v1\/spaces\/([0-9a-f-]{36})\/roles$/i.exec(url.pathname);
     if (roomRoles && isUuid(roomRoles[1]) && req.method === 'GET') {
