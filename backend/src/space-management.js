@@ -18,7 +18,8 @@ export async function listPinnedRoomMoments(pool,userId,spaceId) {
       WHERE p.space_id=$1 ORDER BY p.position,p.pinned_at`,
     [spaceId],
   );
-  return {items:result.rows};
+  const canPin=await hasSpacePermission(pool,userId,spaceId,'timeline.pin');
+  return {items:result.rows,canPin};
 }
 
 export async function setRoomMomentPinned(pool,userId,spaceId,momentId,pinned) {
