@@ -16,7 +16,7 @@ export async function getEffectiveEntitlement(pool, userId) {
     `SELECT tier FROM user_entitlements
       WHERE user_id = $1
         AND status IN ('ACTIVE', 'GRACE')
-        AND (expires_at IS NULL OR expires_at > now())
+        AND expires_at > now()
       ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, updated_at DESC
       LIMIT 1`,
     [userId],
