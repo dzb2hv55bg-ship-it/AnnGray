@@ -133,21 +133,10 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
 }
 
 /** Curated interest tags for room discovery. */
-private val interests = listOf("Аниме", "Кино", "Бизнес", "Европа", "Мир", "Спорт", "Музыка", "Путешествия", "Еда", "Крипта", "Игры", "Искусство", "Мода", "Технологии", "Наука", "Авто", "Природа", "Книги", "Танцы", "Животные")
+private val interests = momentoInterests
 
 @Composable
-private fun InterestChips(selected: String?, onSelect: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(interests) { interest ->
-            val isSelected = interest == selected
-            FilterChip(
-                selected = isSelected,
-                onClick = { onSelect(if (isSelected) null else interest) },
-                label = { Text(interest) }
-            )
-        }
-    }
-}
+private fun InterestChips(selected: String?, onSelect: (String?) -> Unit) = MomentoInterestChips(selected, onSelect)
 
 /** Offline demo rooms shown when no server is connected yet. */
 private fun demoRooms(): List<RemoteSpace> = listOf(

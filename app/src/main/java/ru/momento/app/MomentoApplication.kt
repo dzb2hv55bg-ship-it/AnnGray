@@ -9,5 +9,6 @@ class MomentoApplication : Application() {
         if (BuildConfig.VK_CLIENT_CONFIGURED) {
             VKID.init(this)
         }
+        ru.momento.app.data.PushTokenStore.initFirebase(this)
     }
 }

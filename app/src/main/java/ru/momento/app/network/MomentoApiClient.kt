@@ -82,6 +82,16 @@ class MomentoApiClient(
         val UUID_REGEX = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")
     }
     /** All subscription data comes from the server; never fabricate a local subscription. */
+    /** Registers this device's FCM token so the server can push room updates. */
+    suspend fun registerPushToken(accessToken: String, deviceId: String, fcmToken: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("PUT", "/v1/me/push-token", accessToken,
+            JSONObject().put("device_id", deviceId).put("fcm_token", fcmToken))
+    }
+
+    suspend fun unregisterPushToken(accessToken: String, deviceId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/me/push-token/" + java.net.URLEncoder.encode(deviceId, Charsets.UTF_8.name()), accessToken)
+    }
+
     suspend fun getSubscriptions(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/subscriptions", accessToken)
     }
