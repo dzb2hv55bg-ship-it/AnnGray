@@ -91,6 +91,8 @@ data class RemoteSpaceRolesResult(
     val items: List<RemoteSpaceRole>,
     val canManage: Boolean
 )
+data class RemotePinnedMomentsResult(val ids: Set<String>, val canPin: Boolean)
+
 data class RemoteSpaceMembersResult(
     val items: List<RemoteSpaceMember>,
     val canManage: Boolean,
@@ -199,7 +201,8 @@ class MomentoApiClient(
         var lastError: Exception? = null
         for (attempt in 0 until 3) {
             try {
-                return@withContext downloadMomentVideoOnce(accessToken, momentId, target, onProgress)            } catch (e: MomentoApiException) {
+                return@withContext downloadMomentVideoOnce(accessToken, momentId, target, onProgress)
+            } catch (e: MomentoApiException) {
                 if (e.statusCode !in listOf(408, 429, 500, 502, 503, 504)) throw e
                 lastError = e
             } catch (e: IOException) {
@@ -314,12 +317,13 @@ class MomentoApiClient(
     }
 
     /** Lists server-pinned moments for a room. */
-    suspend fun listPinnedRoomMomentIds(accessToken: String, spaceId: String): Set<String> = withContext(Dispatchers.IO) {
+    suspend fun listPinnedRoomMomentIds(accessToken: String, spaceId: String): RemotePinnedMomentsResult = withContext(Dispatchers.IO) {
         val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/pinned-moments", accessToken)
         val items = response.optJSONArray("items") ?: JSONArray()
-        buildSet {
+        val ids = buildSet {
             for (index in 0 until items.length()) add(items.getJSONObject(index).getString("id"))
         }
+        RemotePinnedMomentsResult(ids,response.optBoolean("canPin",false))
     }
 
     /** Pin or unpin a moment in this room; authorization is enforced by the server. */
