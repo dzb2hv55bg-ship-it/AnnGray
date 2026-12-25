@@ -653,3 +653,60 @@ class MomentoApiClient(
                     ownerId = clip.getString("owner_id"),
                     authorDisplayName = clip.optString("display_name","MOMENTO user")
                 ))
+            }
+        }
+        return RemoteRoomFilm(project,clips,optBoolean("canEdit",false))
+    }
+
+    private fun JSONObject.toRemoteSpaceRole(): RemoteSpaceRole {
+        val rawPermissions = optJSONArray("permissions") ?: JSONArray()
+        return RemoteSpaceRole(
+            id = getString("id"),
+            name = getString("name"),
+            roleKey = if (isNull("role_key")) null else optString("role_key"),
+            permissions = buildList(rawPermissions.length()) {
+                for (index in 0 until rawPermissions.length()) add(rawPermissions.getString(index))
+            },
+            isSystem = optBoolean("is_system", false)
+        )
+    }
+
+    private fun JSONObject.toRemoteSpace() = RemoteSpace(
+        id = getString("id"),
+        name = getString("name"),
+        description = optString("description", ""),
+        kind = getString("kind"),
+        visibility = getString("visibility"),
+        joinPolicy = if (has("join_policy")) getString("join_policy") else getString("joinPolicy"),
+        memberCount = optInt("memberCount", optInt("member_count", 1)),
+        createdAt = optString("created_at", optString("createdAt"))
+    )
+
+    private fun String.asPathSegment(): String {
+        require(matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Некорректный идентификатор" }
+        return this
+    }
+
+    private fun String.asUuidPathSegment(): String {
+        require(matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"))) {
+            "Некорректный идентификатор комнаты или приглашения"
+        }
+        return this
+    }
+
+    /** Reports a moment or room: POST /complaints. Moderation hides content after a threshold. */
+    suspend fun fileComplaint(accessToken: String, targetType: String, targetId: String, reason: String): Boolean =
+        runCatching {
+            val body = buildString {
+                append("{\"targetType\":\"").append(targetType).append("\",\"targetId\":\"").append(targetId)
+                append("\",\"reason\":\"").append(reason.replace("\"", "'")).append("\"}")
+            }
+            val request = java.net.URL(baseUrl.trimEnd('/') + "/complaints").openConnection() as java.net.HttpURLConnection
+            request.requestMethod = "POST"
+            request.doOutput = true
+            request.setRequestProperty("Authorization", "Bearer $accessToken")
+            request.setRequestProperty("Content-Type", "application/json")
+            request.outputStream.use { it.write(body.toByteArray()) }
+            request.responseCode in 200..299
+        }.getOrDefault(false)
+}
