@@ -160,7 +160,7 @@ object MomentoFilterExporter {
         }
         val edited = androidx.media3.transformer.EditedMediaItem.Builder(
             androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(input)))
-            .setEffects(androidx.media3.transformer.Effects(listOf<androidx.media3.common.effect.Effect>(rgb, effects), emptyList<androidx.media3.common.audio.AudioProcessor>()))
+            .setEffects(androidx.media3.transformer.Effects(emptyList<androidx.media3.common.audio.AudioProcessor>(), listOf<androidx.media3.common.Effect>(rgb, effects)))
             .build()
         val composition = androidx.media3.transformer.Composition.Builder(
             androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(edited)).build()).build()
