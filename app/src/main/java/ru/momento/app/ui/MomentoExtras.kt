@@ -1,0 +1,130 @@
+package ru.momento.app.ui
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import ru.momento.app.data.LocalMoment
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Feature set from the competitive report: hourly gentle reminders, quiet hours,
+ *  granular notification settings, day/week export in 9:16. */
+
+object MomentoReminderPrefs {
+    private const val PREFS = "momento_reminder_prefs"
+
+    fun hourlyEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("hourly_enabled", false)
+
+    fun setHourlyEnabled(context: Context, enabled: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("hourly_enabled", enabled).apply()
+
+    fun quietFrom(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("quiet_from", 23)
+
+    fun quietTo(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("quiet_to", 8)
+
+    fun setQuietHours(context: Context, from: Int, to: Int) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("quiet_from", from).putInt("quiet_to", to).apply()
+
+    fun isQuietNow(context: Context): Boolean {
+        val hour = java.time.LocalTime.now().hour
+        val from = quietFrom(context); val to = quietTo(context)
+        return if (from <= to) hour in from until to else hour >= from || hour < to
+    }
+}
+
+/** Gentle hourly nudge: shows a low-importance notification once per hour when enabled
+ *  and outside quiet hours. Called from MomentoApplication on an hourly check. */
+object MomentoHourlyReminder {
+    private const val PREFS = "momento_hourly"
+    private const val NOTIF_ID = 84190
+
+    fun maybeNotify(context: Context) {
+        if (!MomentoReminderPrefs.hourlyEnabled(context)) return
+        if (MomentoReminderPrefs.isQuietNow(context)) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val last = prefs.getLong("last_fire", 0L)
+        val now = System.currentTimeMillis()
+        if (now - last < 55 * 60 * 1000L) return
+        prefs.edit().putLong("last_fire", now).apply()
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(android.app.NotificationChannel(
+                "momento_hourly", "Часовые напоминания", android.app.NotificationManager.IMPORTANCE_LOW))
+        }
+        val open = android.content.Intent(context, ru.momento.app.MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val click = android.app.PendingIntent.getActivity(context, NOTIF_ID, open,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        manager.notify(NOTIF_ID, androidx.core.app.NotificationCompat.Builder(context, "momento_hourly")
+            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentTitle("Момент часа")
+            .setContentText("Один клип — и день не потерян. Стрик продолжает жить.")
+            .setContentIntent(click).setAutoCancel(true).build())
+    }
+}
+
+/** Settings screen: hourly reminders toggle, quiet hours, streak nudge. */
+@Composable
+fun MomentoNotificationSettings(context: Context) {
+    var hourly by remember { mutableStateOf(MomentoReminderPrefs.hourlyEnabled(context)) }
+    var quietFrom by remember { mutableStateOf(MomentoReminderPrefs.quietFrom(context)) }
+    var quietTo by remember { mutableStateOf(MomentoReminderPrefs.quietTo(context)) }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Настройки напоминаний", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = hourly, onCheckedChange = {
+                hourly = it; MomentoReminderPrefs.setHourlyEnabled(context, it)
+            })
+            Text("Часовое напоминание «момент часа»")
+        }
+        Text("Тихие часы: уведомления не приходят", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = quietFrom.toString(), onValueChange = { it.toIntOrNull()?.let { v -> if (v in 0..23) { quietFrom = v; MomentoReminderPrefs.setQuietHours(context, v, quietTo) } } },
+                label = { Text("с (час)") }, modifier = Modifier.width(110.dp))
+            OutlinedTextField(value = quietTo.toString(), onValueChange = { it.toIntOrNull()?.let { v -> if (v in 0..23) { quietTo = v; MomentoReminderPrefs.setQuietHours(context, quietFrom, v) } } },
+                label = { Text("до (час)") }, modifier = Modifier.width(110.dp))
+        }
+        Text("Стрик «не пропусти день» считается по дням с хотя бы одним моментом.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Week export: same Transformer pipeline as DayMovieExporter, but over the last 7 days. */
+@Composable
+fun WeekMovieCard(moments: List<LocalMoment>, context: Context) {
+    var exporting by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val weekStart = remember {
+        LocalDate.now().minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+    val weekMoments = remember(moments) { moments.filter { it.createdAt >= weekStart } }
+    if (weekMoments.size < 2) return
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Влог недели", style = MaterialTheme.typography.titleMedium)
+        Text("${weekMoments.size} моментов за 7 дней", style = MaterialTheme.typography.bodySmall)
+        Button(onClick = {
+            if (exporting) return@Button
+            exporting = true; error = null; done = false
+            scope.launch {
+                try {
+                    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                    DayMovieExporter(context).export(weekMoments, File(dir, "momento_week.mp4"))
+                    done = true
+                } catch (e: Exception) { error = e.message } finally { exporting = false }
+            }
+        }) { Text(if (exporting) "Собираю…" else "Собрать влог недели (9:16)") }
+        if (done) Text("Готово: momento_week.mp4 в экспортах", style = MaterialTheme.typography.bodySmall)
+        error?.let { Text("Ошибка: $it", color = MaterialTheme.colorScheme.error) }
+    }
+}

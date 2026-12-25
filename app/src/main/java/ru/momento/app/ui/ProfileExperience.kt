@@ -51,11 +51,13 @@ internal fun ProfileExperience(
         item { avatarSection() }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
         item { DayMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
+        item { WeekMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoYearInMoments(moments = moments) }
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
         item { authSection() }
         item { reminderCard() }
         item { reminderSettings() }
+        item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoSectionTitle("Мои материалы") }
         item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
         item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
