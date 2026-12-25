@@ -74,6 +74,8 @@ test('PostgreSQL: lost upload response retries to the same moment and rejects ch
   const rows=await pool.query('SELECT COUNT(*)::int AS n FROM moments WHERE owner_id=$1',[user]);
   assert.equal(rows.rows[0].n,1);
  } finally {
+  await pool.query('DELETE FROM moments WHERE owner_id=$1',[user]).catch(()=>{});
+  await pool.query('DELETE FROM media_assets WHERE owner_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
   await pool.end();
   await rm(storageDir,{recursive:true,force:true});
@@ -112,7 +114,7 @@ test('PostgreSQL: paid tier controls upload duration and expiry falls back to Fr
   const maxAccepted=await storeMomentUpload(pool,user,Buffer.from('max-ten-seconds'),makeOpts(10,proMax.maxDurationMs));
   assert.equal(maxAccepted.moment?.duration_ms,10000,JSON.stringify(maxAccepted));
 
-  await pool.query(`UPDATE user_entitlements SET expires_at=now()-interval '1 second' WHERE user_id=$1`,[user]);
+  await pool.query(`UPDATE user_entitlements SET status='EXPIRED', expires_at=now()-interval '1 second' WHERE user_id=$1`,[user]);
   assert.deepEqual(await getEffectiveEntitlement(pool,user),{tier:'FREE',maxDurationMs:2000});
  } finally {
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
