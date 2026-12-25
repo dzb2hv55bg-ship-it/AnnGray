@@ -5,37 +5,49 @@ export const isUuid = value => typeof value === 'string' && UUID.test(value);
 export const isVisibleRoom = row => Boolean(row && !row.archived_at && (row.owner_id === row.viewer_id || row.is_member || (row.visibility === 'PUBLIC' && row.published_at)));
 
 export async function publishRoom(pool, userId, spaceId) {
-  if (!await hasSpacePermission(pool,userId,spaceId,'room.publish')) return {error:'FORBIDDEN'};
-  const result = await pool.query(`UPDATE spaces s SET published_at=COALESCE(published_at,now())
-    WHERE s.id=$1 AND s.visibility='PUBLIC' AND s.archived_at IS NULL
-      AND s.completed_at IS NULL AND EXISTS (
-        SELECT 1 FROM moment_audiences ma JOIN moments m ON m.id=ma.moment_id
-        JOIN media_assets a ON a.id=m.media_asset_id
-        WHERE ma.space_id=s.id AND m.deleted_at IS NULL AND a.status='READY')
-    RETURNING id,published_at`, [spaceId]);
-  if (!result.rowCount) return {error:'ROOM_NOT_PUBLISHABLE'};
-  await pool.query(`INSERT INTO room_updates(space_id,moment_id,author_id)
-    SELECT ma.space_id,m.id,m.owner_id FROM moment_audiences ma
-    JOIN moments m ON m.id=ma.moment_id AND m.deleted_at IS NULL
-    JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY'
-    WHERE ma.space_id=$1 ON CONFLICT(moment_id) DO NOTHING`,[spaceId]);
-  return {room:result.rows[0]};
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const room=await client.query(
+      'SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL AND completed_at IS NULL FOR UPDATE',
+      [spaceId],
+    );
+    if(!room.rowCount){await client.query('ROLLBACK');return {error:'ROOM_NOT_PUBLISHABLE'};}
+    if (!await hasSpacePermission(client,userId,spaceId,'room.publish')) {
+      await client.query('ROLLBACK');return {error:'FORBIDDEN'};
+    }
+    const result = await client.query(`UPDATE spaces s SET published_at=COALESCE(published_at,now())
+      WHERE s.id=$1 AND s.visibility='PUBLIC' AND s.archived_at IS NULL
+        AND s.completed_at IS NULL AND EXISTS (
+          SELECT 1 FROM moment_audiences ma JOIN moments m ON m.id=ma.moment_id
+          JOIN media_assets a ON a.id=m.media_asset_id
+          WHERE ma.space_id=s.id AND m.deleted_at IS NULL AND a.status='READY')
+      RETURNING id,published_at`, [spaceId]);
+    if (!result.rowCount) {await client.query('ROLLBACK');return {error:'ROOM_NOT_PUBLISHABLE'};}
+    await client.query(`INSERT INTO room_updates(space_id,moment_id,author_id)
+      SELECT ma.space_id,m.id,m.owner_id FROM moment_audiences ma
+      JOIN moments m ON m.id=ma.moment_id AND m.deleted_at IS NULL
+      JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY'
+      WHERE ma.space_id=$1 ON CONFLICT(moment_id) DO NOTHING`,[spaceId]);
+    await client.query('COMMIT');
+    return {room:result.rows[0]};
+  } catch(error){await client.query('ROLLBACK');throw error;}
+  finally{client.release();}
 }
 
 export async function attachMoment(pool,userId,spaceId,momentId) {
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
-    if (!await hasSpacePermission(client,userId,spaceId,'moments.add')) {
-      await client.query('ROLLBACK');
-      return {error:'FORBIDDEN'};
-    }
     const permitted=await client.query(`SELECT s.id,s.visibility,s.published_at,s.owner_id FROM spaces s
       JOIN moments m ON m.id=$3 AND m.owner_id=$2 AND m.deleted_at IS NULL
       JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY'
       WHERE s.id=$1 AND s.archived_at IS NULL AND s.completed_at IS NULL
       FOR UPDATE OF s`,[spaceId,userId,momentId]);
     if (!permitted.rowCount) {await client.query('ROLLBACK');return {error:'FORBIDDEN_OR_MISSING'};}
+    if (!await hasSpacePermission(client,userId,spaceId,'moments.add')) {
+      await client.query('ROLLBACK');return {error:'FORBIDDEN'};
+    }
     await client.query(`INSERT INTO moment_audiences(moment_id,space_id,granted_by)
       VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,[momentId,spaceId,userId]);
     // Publishing a new moment is separate from storing it on the device or uploading the asset.
