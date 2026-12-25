@@ -482,7 +482,10 @@ fun MomentoApp() {
                         val openAt = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
                         withContext(Dispatchers.IO) { spacesDatabase.createCapsule(room.id, momentId, openAt) }
                         roomCapsules = withContext(Dispatchers.IO) { spacesDatabase.capsulesFor(room.id) }
-                    } }
+                    } },
+                    remoteRoomId = room.remoteId,
+                    accessToken = authSession?.accessToken,
+                    apiClient = uploadClient
                 )
             }
             Tab.ROOM_PLAYER -> {
