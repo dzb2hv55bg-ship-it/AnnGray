@@ -125,6 +125,8 @@ fun RoomMomentsScreen(
                                             }
                                             .onFailure { pinError = it.message ?: "Не удалось изменить закрепление" }
                                     }
+                                } else if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+                                    pinError = "Момент ещё не синхронизирован с сервером"
                                 } else {
                                     pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
                                     onPin(link.momentId)
