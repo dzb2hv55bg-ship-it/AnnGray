@@ -1,14 +1,18 @@
 import { hasSpacePermission } from './space-permissions.js';
 
 async function canReadRoom(db,userId,spaceId) {
-  const result=await db.query(`SELECT 1 FROM spaces s
-    WHERE s.id=$1 AND s.archived_at IS NULL
+  const result=await db.query(`SELECT s.owner_id,
+      EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2) AS is_member
+    FROM spaces s WHERE s.id=$1 AND s.archived_at IS NULL
       AND (EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2)
         OR (s.visibility='PUBLIC' AND s.published_at IS NOT NULL))
       AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
         (b.blocker_id=$2 AND b.blocked_id=s.owner_id) OR
         (b.blocker_id=s.owner_id AND b.blocked_id=$2))`,[spaceId,userId]);
-  return result.rowCount===1;
+  if(result.rowCount!==1) return false;
+  const room=result.rows[0];
+  return !room.is_member || room.owner_id===userId ||
+    await hasSpacePermission(db,userId,spaceId,'timeline.read');
 }
 
 export async function pinRoomMoment(pool,userId,spaceId,momentId) {
