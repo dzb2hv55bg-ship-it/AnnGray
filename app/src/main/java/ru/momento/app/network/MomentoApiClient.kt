@@ -81,6 +81,13 @@ class MomentoApiClient(
         const val MAX_UPLOAD_BYTES = 25L * 1024 * 1024
         val UUID_REGEX = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")
     }
+    /** Read server-authoritative video entitlement; invalid responses fail closed to Free. */
+    suspend fun getMaxMomentDurationMs(accessToken: String): Int = withContext(Dispatchers.IO) {
+        val response = requestWithRetry("GET", "/v1/me/entitlement", accessToken)
+        val duration = response.optJSONObject("entitlement")?.optInt("maxDurationMs", 2000) ?: 2000
+        if (duration in setOf(2000, 5000, 7000, 10000)) duration else 2000
+    }
+
     /** All subscription data comes from the server; never fabricate a local subscription. */
     /** Registers this device's FCM token so the server can push room updates. */
     suspend fun registerPushToken(accessToken: String, deviceId: String, fcmToken: String): JSONObject = withContext(Dispatchers.IO) {
