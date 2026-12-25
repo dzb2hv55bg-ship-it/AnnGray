@@ -36,28 +36,19 @@ import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteSpaceMember
 import ru.momento.app.network.RemoteSpaceRole
 
-// Every grantable permission is exposed here. roles.manage is deliberately reserved
-// for the room creator and is never assignable through custom roles.
+// Only permissions currently enforced by the server are exposed in this editor.
 private val roomPermissionOptions = listOf(
-    "room.edit" to "Изменять название, описание и настройки комнаты",
     "room.publish" to "Публиковать комнату",
-    "room.archive" to "Архивировать комнату",
-    "room.delete" to "Удалять комнату",
     "members.invite" to "Приглашать участников",
     "members.review" to "Рассматривать заявки на вступление",
     "members.remove" to "Удалять участников",
     "invites.manage" to "Отзывать приглашения",
     "moments.add" to "Добавлять свои моменты",
-    "moments.delete_own" to "Удалять собственные моменты",
-    "moments.delete_any" to "Удалять любые моменты",
-    "timeline.read" to "Просматривать общую шкалу времени",
     "timeline.pin" to "Закреплять важные моменты",
-    "comments.create" to "Оставлять комментарии",
-    "comments.moderate" to "Скрывать и модерировать комментарии",
     "film.view" to "Просматривать общий фильм комнаты",
-    "film.edit" to "Совместно монтировать фильм комнаты",
-    "film.export" to "Экспортировать готовый фильм"
+    "film.edit" to "Совместно монтировать фильм комнаты"
 )
+
 @Composable
 fun RoomRolesDialog(
     accessToken: String,
@@ -70,7 +61,6 @@ fun RoomRolesDialog(
     var members by remember(roomId) { mutableStateOf<List<RemoteSpaceMember>>(emptyList()) }
     var canManage by remember(roomId) { mutableStateOf(false) }
     var canRemoveMembers by remember(roomId) { mutableStateOf(false) }
-    var canRemove by remember(roomId) { mutableStateOf(false) }
     var memberToRemove by remember(roomId) { mutableStateOf<RemoteSpaceMember?>(null) }
     var loading by remember(roomId) { mutableStateOf(true) }
     var error by remember(roomId) { mutableStateOf<String?>(null) }
@@ -87,7 +77,7 @@ fun RoomRolesDialog(
             roles = roleResult.items
             members = memberResult.items
             canManage = roleResult.canManage && memberResult.canManage
-            canRemove = memberResult.canRemove
+            canRemoveMembers = memberResult.canRemoveMembers
             error = null
         } catch (failure: Exception) {
             error = failure.message ?: "Не удалось загрузить роли комнаты"
@@ -109,7 +99,11 @@ fun RoomRolesDialog(
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Text("Роли", style = MaterialTheme.typography.titleMedium)
-                Text("Только создатель комнаты назначает роли и права. Полный доступ создателя нельзя передать другому участнику.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Только создатель назначает роли и права. Полный доступ создателя нельзя передать другому участнику.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 roles.forEach { role ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
@@ -162,7 +156,7 @@ fun RoomRolesDialog(
                                         if (editingRoleId == null) client.createSpaceRole(accessToken, roomId, roleName.trim(), selectedPermissions.toList())
                                         else client.updateSpaceRole(accessToken, roomId, editingRoleId!!, roleName.trim(), selectedPermissions.toList())
                                         roleName = ""
-                                        selectedPermissions = setOf("moments.add", "timeline.read", "film.view")
+                                        selectedPermissions = setOf("moments.add")
                                         editingRoleId = null
                                         reload()
                                     } catch (failure: Exception) {
@@ -175,7 +169,7 @@ fun RoomRolesDialog(
                             OutlinedButton(onClick = {
                                 editingRoleId = null
                                 roleName = ""
-                                selectedPermissions = setOf("moments.add", "timeline.read", "film.view")
+                                selectedPermissions = setOf("moments.add")
                             }) { Text("Отмена") }
                         }
                     }
@@ -186,10 +180,9 @@ fun RoomRolesDialog(
                         member = member,
                         roles = roles.filter { it.roleKey != "OWNER" },
                         canManage = canManage && member.roleKey != "OWNER",
-                        canRemove = canRemove && member.roleKey != "OWNER",
+                        canRemove = canRemoveMembers && !member.isSelf && member.roleKey != "OWNER",
                         expanded = expandedMemberId == member.userId,
                         onExpand = { expandedMemberId = if (expandedMemberId == member.userId) null else member.userId },
-                        onRemove = { memberToRemove = member },
                         onAssign = { role ->
                             expandedMemberId = null
                             scope.launch {
@@ -201,22 +194,14 @@ fun RoomRolesDialog(
                                 }
                             }
                         },
-                        onRemove = {
-                            scope.launch {
-                                try {
-                                    client.removeSpaceMember(accessToken,roomId,member.userId)
-                                    reload()
-                                } catch (failure: Exception) {
-                                    error = failure.message ?: "Не удалось удалить участника"
-                                }
-                            }
-                        }
+                        onRemove = { memberToRemove = member }
                     )
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Готово") } }
     )
+
     memberToRemove?.let { member ->
         AlertDialog(
             onDismissRequest = { memberToRemove = null },
@@ -245,7 +230,6 @@ private fun MemberRoleRow(
     canRemove: Boolean,
     expanded: Boolean,
     onExpand: () -> Unit,
-    onRemove: () -> Unit,
     onAssign: (RemoteSpaceRole) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -254,9 +238,7 @@ private fun MemberRoleRow(
             Text(member.displayName, style = MaterialTheme.typography.bodyMedium)
             Text(member.roleName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (canRemove) {
-            TextButton(onClick = onRemove) { Text("Удалить") }
-        }
+        if (canRemove) TextButton(onClick = onRemove) { Text("Удалить") }
         if (canManage) {
             Box {
                 TextButton(onClick = onExpand) { Text("Назначить") }
@@ -267,6 +249,5 @@ private fun MemberRoleRow(
                 }
             }
         }
-        if (canRemove) TextButton(onClick=onRemove) { Text("Удалить") }
     }
 }
