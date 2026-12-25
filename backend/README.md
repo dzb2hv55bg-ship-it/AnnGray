@@ -120,3 +120,14 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - The pinned-moments endpoint checks room visibility and blocks, and omits deleted, hidden, or unavailable media.
 - No separate dependency was adopted: a targeted GitHub repository search did not surface a maintained, license-verified implementation suitable for this room-scoped PostgreSQL relation. The implementation uses MOMENTO's existing schema and deny-by-default permission module.
 - This adds API/database support; the Android timeline UI still needs to expose pin controls and display pinned items.
+
+### Shared room film projects (0.47.2)
+
+- Migration `011_shared_room_films.sql` creates one revisioned film project per room, a clip timeline with trim ranges, up to four track indices, transition metadata, and a revision event log.
+- The room creator and members with `film.edit` can save the shared edit. `film.edit` and `film.export` imply `film.view`; stale revisions are rejected with `FILM_REVISION_CONFLICT`.
+- Every clip must reference a visible, non-deleted moment already shared to that room and a ready media asset. Trim end must not exceed the source moment duration.
+- API:
+  - `GET /v1/spaces/{spaceId}/film` (room members with view access; published public rooms may be viewed publicly)
+  - `PUT /v1/spaces/{spaceId}/film` (requires `film.edit`; send `expectedRevision`, style, music mode, and ordered clips)
+- Supported film styles: `CINEMATIC`, `FILM`, `DYNAMIC`, `CALM`. Music mode is `AUTO`, `NONE`, or `TRACK`; a selected track must exist in the enabled licensed catalog. No music tracks are seeded yet, so licensed music catalog population and export-time selection are pending.
+- The Android room details screen now opens a shared film editor for server-synced rooms. It can reorder uploaded moments, choose a film style, and save with optimistic revision control. Trimming handles, multi-track editing, licensed music selection, and actual Media3 export of the shared project remain future steps.
