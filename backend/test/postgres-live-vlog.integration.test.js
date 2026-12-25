@@ -5,6 +5,7 @@ import {createSpace} from '../src/spaces.js';
 import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
 import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole,listSpaceRoles} from '../src/space-permissions.js';
+import {validateRoomFilmInput,saveRoomFilm,getRoomFilm} from '../src/room-films.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -154,6 +155,21 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const moment=await pool.query(`INSERT INTO moments(owner_id,media_asset_id,captured_at,duration_ms)
     VALUES($1,$2,now(),2000) RETURNING id`,[member,asset]);
   assert.equal((await attachMoment(pool,member,room.id,moment.rows[0].id)).momentId,moment.rows[0].id);
+  const filmInput=validateRoomFilmInput({
+    title:'Фильм комнаты',style:'CINEMATIC',musicMode:'AUTO',expectedRevision:0,
+    clips:[{momentId:moment.rows[0].id,position:0,trackIndex:0,trimStartMs:0,trimEndMs:2000,transitionAfter:'CUT'}]
+  });
+  assert.equal(filmInput.error,undefined);
+  const film=await saveRoomFilm(pool,member,room.id,filmInput.value);
+  assert.equal(film.project.revision,1,JSON.stringify(film));
+  assert.equal(film.clips.length,1);
+  assert.equal((await getRoomFilm(pool,member,room.id)).clips.length,1);
+  const stale=await saveRoomFilm(pool,member,room.id,{...filmInput.value,expectedRevision:0});
+  assert.equal(stale.error,'FILM_REVISION_CONFLICT');
+  assert.equal(stale.currentRevision,1);
+  const updated=await saveRoomFilm(pool,member,room.id,{...filmInput.value,expectedRevision:1,style:'DYNAMIC'});
+  assert.equal(updated.project.revision,2);
+  assert.equal(updated.project.style,'DYNAMIC');
   assert.equal((await publishRoom(pool,member,room.id)).error,'FORBIDDEN');
   assert.deepEqual(await deleteSpaceRole(pool,owner,room.id,role.role.id),{error:'ROLE_IN_USE'});
   const memberRole=await pool.query(`SELECT id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id]);
