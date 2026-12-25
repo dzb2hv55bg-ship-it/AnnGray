@@ -11,6 +11,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -290,19 +292,17 @@ val momentoInterests = listOf("Аниме", "Кино", "Бизнес", "Евр�
 
 @Composable
 fun MomentoInterestChips(selected: String?, onSelect: (String?) -> Unit) {
-    androidx.compose.foundation.horizontalScroll(androidx.compose.foundation.rememberScrollState()).let { scroll ->
-        androidx.compose.foundation.layout.Row(
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-            modifier = androidx.compose.ui.Modifier.then(scroll)
-        ) {
-            momentoInterests.forEach { interest ->
-                val isSelected = interest == selected
-                androidx.compose.material3.FilterChip(
-                    selected = isSelected,
-                    onClick = { onSelect(if (isSelected) null else interest) },
-                    label = { androidx.compose.material3.Text(interest) }
-                )
-            }
+    androidx.compose.foundation.layout.Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        modifier = androidx.compose.ui.Modifier.horizontalScroll(rememberScrollState())
+    ) {
+        momentoInterests.forEach { interest ->
+            val isSelected = interest == selected
+            androidx.compose.material3.FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(if (isSelected) null else interest) },
+                label = { androidx.compose.material3.Text(interest) }
+            )
         }
     }
 }
