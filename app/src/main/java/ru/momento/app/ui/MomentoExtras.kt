@@ -149,15 +149,18 @@ object MomentoFilterExporter {
         }
         val transformer = androidx.media3.transformer.Transformer.Builder(context).build().also { it.addListener(listener) }
         val effects = androidx.media3.effect.Presentation.createForHeight(1280)
-        val rgb = when (filter) {
-            MomentoFilter.WARM -> androidx.media3.effect.RgbFilter.createWarm(0.15f)
-            MomentoFilter.MONO -> androidx.media3.effect.RgbFilter.createGrayscale(1f)
-            MomentoFilter.VINTAGE -> androidx.media3.effect.RgbFilter.createWarm(0.25f)
+        val rgb: androidx.media3.effect.RgbMatrix = when (filter) {
+            MomentoFilter.WARM -> androidx.media3.effect.RgbAdjustment.Builder()
+                .setRedScale(1.12f).setGreenScale(1.05f).build()
+            MomentoFilter.MONO -> androidx.media3.effect.RgbAdjustment.Builder()
+                .setRedScale(0.33f).setGreenScale(0.33f).setBlueScale(0.33f).build()
+            MomentoFilter.VINTAGE -> androidx.media3.effect.HslAdjustment.Builder()
+                .adjustSaturation(-30f).build()
             MomentoFilter.NONE -> throw IllegalStateException("unreachable")
         }
         val edited = androidx.media3.transformer.EditedMediaItem.Builder(
             androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(input)))
-            .setEffects(androidx.media3.effect.Effects(listOf(rgb, effects), emptyList()))
+            .setEffects(androidx.media3.transformer.Effects(listOf(rgb, effects), emptyList()))
             .build()
         val composition = androidx.media3.transformer.Composition.Builder(
             androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(edited)).build()).build()
