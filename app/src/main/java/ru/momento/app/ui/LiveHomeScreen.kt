@@ -74,6 +74,29 @@ fun LiveHomeScreen(
                 OutlinedButton(onClick = onCreate) { Text("+ Создать") }
             }
         }
+        item {
+            var selectedInterest by rememberSaveable { mutableStateOf<String?>(null) }
+            Text("По интересам", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            MomentoInterestChips(selectedInterest) { selectedInterest = it }
+            val filtered = selectedInterest?.let { tag ->
+                rooms.filter { it.topic.equals(tag, true) || it.description.contains(tag, true) || it.name.contains(tag, true) }
+            }
+            if (selectedInterest != null) {
+                if (filtered.isNullOrEmpty()) {
+                    Text("Нет комнат по тегу «$selectedInterest». Создай первую!",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    filtered.forEach { room ->
+                        Card(modifier = Modifier.fillMaxWidth().clickable { onOpen(room.id) }, shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(room.name, style = MaterialTheme.typography.titleMedium)
+                                Text("Тег: ${room.topic}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item { Text("Мои истории", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         if (rooms.isNotEmpty()) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,7 +108,7 @@ fun LiveHomeScreen(
                             Box(Modifier.size(64.dp).clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center) {
-                                Text(room.name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge,
+                                Text(room.iconEmoji.ifBlank { room.name.take(1).uppercase() }, style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }

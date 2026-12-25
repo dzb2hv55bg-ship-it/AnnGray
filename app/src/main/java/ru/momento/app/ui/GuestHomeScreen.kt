@@ -122,6 +122,24 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                 }
                 else -> {
                     MomentoSectionTitle("Гостевой профиль")
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    var guestStats by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+                    LaunchedEffect(Unit) {
+                        val accountId = LocalAccountStore.ensure(context)
+                        val db = LocalMomentDatabase(context, accountId)
+                        guestStats = withContext(Dispatchers.IO) {
+                            val moments = db.getMoments()
+                            val newest = moments.maxOfOrNull { it.createdAt } ?: 0L
+                            moments.size to newest
+                        }
+                    }
+                    guestStats?.let { (count, newest) ->
+                        MomentoInfoCard(
+                            title = "Мой гостевой архив",
+                            message = "Моментов записано: $count" +
+                                (if (newest > 0) "\nПоследняя запись: " + java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(newest)) else "")
+                        )
+                    }
                     Text("Ты пользуешься MOMENTO без регистрации: запись и архив работают на устройстве. Аккаунт нужен для публикации, комнат и подписок.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
