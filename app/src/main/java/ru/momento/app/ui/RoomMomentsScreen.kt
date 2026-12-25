@@ -104,6 +104,8 @@ fun RoomMomentsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onInvite) { Text("Пригласить (QR/ссылка)") }
         }
+        MomentoInviteCard(room.name, onShare = { })
+        MomentoExchangeCard(onAnswer = { _, _ -> })
         if (capsules.isNotEmpty()) {
             Text("Капсулы времени", style = MaterialTheme.typography.titleMedium)
             capsules.forEach { (id, momentId, openAt) ->

@@ -327,6 +327,8 @@ fun CameraScreen(
                 OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
                 OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (holdToRecord) "Удержание" else "Тап") }
             }
+            var selectedFilter by remember { mutableStateOf(MomentoFilter.NONE) }
+            MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
             Button(
                 onClick = {
                     if (isBusy) return@Button

@@ -49,6 +49,8 @@ fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: 
             Button(onClick = onCreate, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) {
                 Text("＋  Создать комнату")
             }
+            Spacer(Modifier.height(8.dp))
+            MomentoJoinByCode(onJoin = onJoinByCode)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
