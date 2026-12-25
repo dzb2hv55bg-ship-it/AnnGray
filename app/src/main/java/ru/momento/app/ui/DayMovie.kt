@@ -31,11 +31,11 @@ import java.io.File
 class DayMovieExporter(private val context: Context) {
     private var isComplete = false
     private var failure: Exception? = null
-    private val listener = object : Transformer.Listener() {
+    private val listener = object : Transformer.Listener {
         override fun onCompleted(composition: Composition, exportResult: ExportResult) { isComplete = true }
         override fun onError(composition: Composition, exportResult: ExportResult, exception: ExportException) { failure = exception }
     }
-    private val transformer = Transformer.Builder(context).addListener(listener).build()
+    private val transformer = Transformer.Builder(context).build().also { it.addListener(listener) }
 
     suspend fun export(moments: List<LocalMoment>, outputFile: File): File = withContext(Dispatchers.IO) {
         outputFile.delete()

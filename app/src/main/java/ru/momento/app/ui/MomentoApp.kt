@@ -96,6 +96,7 @@ fun MomentoApp() {
         if (!granted) archiveError = "Уведомления отключены. Разреши их в настройках Android."
     }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val exactAlarmSettingsLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) {
@@ -267,7 +268,6 @@ fun MomentoApp() {
     }
     val database = remember(context, accountId) { LocalMomentDatabase(context, accountId) }
     val spacesDatabase = remember(context, accountId) { LocalSpaceDatabase(context, accountId) }
-    val scope = rememberCoroutineScope()
     val savedMoments = remember(accountId) { mutableStateListOf<LocalMoment>() }
     val uploadClient = remember { MomentoApiClient() }
     var uploadingMomentId by remember(accountId) { mutableStateOf<String?>(null) }
