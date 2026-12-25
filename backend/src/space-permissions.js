@@ -61,11 +61,11 @@ export async function updateSpaceRole(pool,userId,spaceId,roleId,input) {
     await client.query('BEGIN');
     if(!await isRoomOwner(client,userId,spaceId,true)){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
     const result=await client.query(
-      `UPDATE space_roles SET name=$4,permissions=$5,updated_at=now()
+      `UPDATE space_roles SET name=$3,permissions=$4,updated_at=now()
        WHERE id=$1 AND space_id=$2 AND is_system=FALSE
          AND NOT EXISTS(SELECT 1 FROM space_members WHERE space_id=$2 AND role_id=$1 AND user_id=(SELECT owner_id FROM spaces WHERE id=$2))
        RETURNING id,name,permissions,is_system,updated_at`,
-      [roleId,spaceId,userId,input.name,input.permissions],
+      [roleId,spaceId,input.name,input.permissions],
     );
     if(!result.rowCount){await client.query('ROLLBACK');return {error:'ROLE_NOT_EDITABLE'};}
     await client.query('COMMIT');
@@ -103,11 +103,11 @@ export async function assignSpaceRole(pool,userId,spaceId,targetUserId,roleId) {
     );
     if(!role.rowCount){await client.query('ROLLBACK');return {error:'ROLE_NOT_ASSIGNABLE'};}
     const target=await client.query(
-      `UPDATE space_members SET role_id=$4,role='MEMBER'
+      `UPDATE space_members SET role_id=$3,role='MEMBER'
        WHERE space_id=$1 AND user_id=$2
          AND user_id<>(SELECT owner_id FROM spaces WHERE id=$1)
        RETURNING user_id,role_id`,
-      [spaceId,targetUserId,roleId,roleId],
+      [spaceId,targetUserId,roleId],
     );
     if(!target.rowCount){await client.query('ROLLBACK');return {error:'MEMBER_NOT_FOUND'};}
     await client.query('COMMIT');
