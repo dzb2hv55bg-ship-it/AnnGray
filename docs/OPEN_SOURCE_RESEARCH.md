@@ -66,6 +66,12 @@ This register records repositories inspected before implementation. A repository
 - Compatibility note: the package's Node >=20 requirement is compatible with MOMENTO's declared Node >=22, but this alone is not a reason to add the dependency.
 
 
+## Room member moderation
+
+- Research query: GitHub repositories for Node.js/PostgreSQL room member moderation and role-based removal.
+- Result: no maintained, license-verified repository with a directly reusable fit was selected.
+- Decision: no dependency or third-party source imported. Member removal reuses MOMENTO's existing PostgreSQL-backed `members.remove` permission and protects the room owner; a separate leave-room flow is still required for voluntary departure.
+
 ## Room-scoped pinned moments
 
 - Research query: GitHub repositories for Node.js/PostgreSQL room or chat moderation and message pinning.
