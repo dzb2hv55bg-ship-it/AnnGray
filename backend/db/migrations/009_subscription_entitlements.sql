@@ -10,7 +10,7 @@ CREATE TABLE user_entitlements (
   started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at TIMESTAMPTZ NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (expires_at IS NULL OR expires_at > started_at)
+  CHECK (status IN ('EXPIRED', 'REVOKED') OR expires_at > started_at)
 );
 CREATE INDEX user_entitlements_active_idx
   ON user_entitlements(user_id, expires_at DESC)
