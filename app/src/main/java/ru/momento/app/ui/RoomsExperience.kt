@@ -35,7 +35,7 @@ private val topics = listOf("День", "Путешествие", "Событи�
 
 /** Only locally owned rooms are shown. Never misrepresent them as public server listings. */
 @Composable
-fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: () -> Unit) {
+fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: () -> Unit, onJoinByCode: (String) -> Unit = {}) {
     var filter by rememberSaveable { mutableStateOf("Для вас") }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

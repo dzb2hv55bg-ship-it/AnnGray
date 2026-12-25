@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import ru.momento.app.data.LocalMoment
 import java.io.File
@@ -108,7 +110,7 @@ fun WeekMovieCard(moments: List<LocalMoment>, context: Context) {
     val weekStart = remember {
         LocalDate.now().minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
-    val weekMoments = remember(moments) { moments.filter { it.createdAt >= weekStart } }
+    val weekMoments = remember(moments) { moments.filter { it.capturedAtMillis >= weekStart } }
     if (weekMoments.size < 2) return
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Влог недели", style = MaterialTheme.typography.titleMedium)
