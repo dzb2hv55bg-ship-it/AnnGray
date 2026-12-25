@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {createSpace} from '../src/spaces.js';
 import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
-import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole} from '../src/space-permissions.js';
+import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole,listSpaceRoles} from '../src/space-permissions.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -142,7 +142,7 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
     SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,member]);
   const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add']});
   assert.ok(role.role?.id,JSON.stringify(role));
-  assert.equal(await hasSpacePermission(pool,owner,room.id,'roles.manage'),true);
+  assert.equal((await listSpaceRoles(pool,owner,room.id)).canManage,true);
   assert.equal(await hasSpacePermission(pool,member,room.id,'roles.manage'),false);
   assert.equal(await hasSpacePermission(pool,member,room.id,'film.edit'),false);
   assert.deepEqual(await assignSpaceRole(pool,owner,room.id,member,role.role.id),{member:{user_id:member,role_id:role.role.id}});
