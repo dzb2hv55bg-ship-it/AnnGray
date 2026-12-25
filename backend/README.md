@@ -99,6 +99,7 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - Permissions are selected from a fixed allowlist (room editing/publication, invites, membership review/removal, moment sharing/moderation, timeline, comments, and film operations). Unknown permissions fail closed.
 - API:
   - `GET /v1/spaces/{spaceId}/roles`
+  - `GET /v1/spaces/{spaceId}/members`
   - `POST /v1/spaces/{spaceId}/roles` with `{ "name": "...", "permissions": ["moments.add"] }`
   - `PATCH /v1/spaces/{spaceId}/roles/{roleId}`
   - `DELETE /v1/spaces/{spaceId}/roles/{roleId}` (a role assigned to a member cannot be deleted)
@@ -106,4 +107,5 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - Invite creation/revocation, join-request moderation, room publication, and sharing a member's own moment now check server-side permission records. Sharing still requires that the moment itself belongs to the authenticated user.
 - The room creator remains the sole authority for role management and role assignment; granting a `roles.manage` string to another custom role does not bypass this ownership rule.
 - The old enum column is retained for migration compatibility; new authorization decisions use the assigned `space_roles.permissions` record, not client-supplied role names.
-- This is backend/API groundwork. The Android role editor UI and complete permissions coverage for every future room operation are still pending. Do not treat the feature as complete until each new endpoint is mapped to a permission and covered by integration tests.
+- The Android room details screen exposes a role editor for server-synced rooms. The owner can create/edit/delete unused custom roles and assign them to existing members. Local-only guest rooms intentionally do not show server role management.
+- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, and join-request review. Additional permission keys are reserved for the upcoming moderation, timeline, member removal, and shared-film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
