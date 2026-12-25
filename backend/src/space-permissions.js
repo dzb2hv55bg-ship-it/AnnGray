@@ -26,14 +26,18 @@ async function isRoomOwner(db, userId, spaceId, lock = false) {
 }
 
 export async function listSpaceRoles(pool,userId,spaceId) {
-  const member=await pool.query('SELECT 1 FROM space_members WHERE space_id=$1 AND user_id=$2',[spaceId,userId]);
+  const member=await pool.query(
+    `SELECT s.owner_id FROM spaces s WHERE s.id=$1 AND s.archived_at IS NULL
+      AND EXISTS(SELECT 1 FROM space_members WHERE space_id=$1 AND user_id=$2)`,
+    [spaceId,userId],
+  );
   if(!member.rowCount) return {error:'FORBIDDEN'};
   const result=await pool.query(
     `SELECT id,name,role_key,permissions,is_system,created_at,updated_at
        FROM space_roles WHERE space_id=$1 ORDER BY is_system DESC,created_at ASC,id ASC`,
     [spaceId],
   );
-  return {items:result.rows};
+  return {items:result.rows,canManage:member.rows[0].owner_id===userId};
 }
 
 export async function listSpaceMembers(pool,userId,spaceId) {
