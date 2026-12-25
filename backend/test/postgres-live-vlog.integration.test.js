@@ -47,7 +47,10 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
   const links=await pool.query('SELECT count(*)::int AS n FROM moment_audiences WHERE moment_id=$1',[m2]);
   assert.equal(links.rows[0].n,1);
  } finally {
-  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[ [a,b,outsider] ]).catch(()=>{});
+  const ids=[a,b,outsider];
+  await pool.query('DELETE FROM spaces WHERE owner_id=ANY($1::uuid[])',[ids]).catch(()=>{});
+  await pool.query('DELETE FROM media_assets WHERE owner_id=ANY($1::uuid[])',[ids]).catch(()=>{});
+  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[ids]).catch(()=>{});
   await pool.end();
  }
 });
