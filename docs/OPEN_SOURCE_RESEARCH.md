@@ -1,0 +1,46 @@
+# Open-source research register
+
+Research date: 2026-12-26  
+Target branch: `work/momento-core-foundation-2026-12`
+
+This register records repositories inspected before implementation. A repository listed here is a reference, not an automatic dependency. MOMENTO keeps its own product behavior, UI, visual language, API contracts, and architecture. No third-party source files have been copied into the app as part of this research entry.
+
+## Android camera and short-video capture
+
+### Google Jetpack Camera App
+- Repository: https://github.com/google/jetpack-camera-app
+- Purpose: official CameraX + Kotlin + Jetpack Compose reference app; useful for recording lifecycle, camera session setup, viewfinder, video capture, and device compatibility patterns.
+- Default branch: `main`
+- Latest commit inspected: `705b84dfb6508ca39fb6a0583e106602c552de91` (2026-12-23)
+- Repository metadata inspected: updated 2026-12-24; not archived; 33 open issues at inspection.
+- License: Apache-2.0 (repository metadata and LICENSE file inspected).
+- Decision: **reference only; no code imported yet**. Review the current capture path and test patterns against MOMENTO's existing CameraX implementation before making changes. Do not copy the full camera app or its UI.
+
+### Android Camera Samples
+- Repository: https://github.com/android/camera-samples
+- Purpose: official Compose-first catalog of CameraX/Camera2 samples, including video recording, pause/resume, stabilization, zoom, and effects.
+- Default branch: `main`
+- Latest commit inspected: `154c954abc5c80dddf07d264319cf89a3e1ccda9` (2026-11-03)
+- License: Apache-2.0 (repository's public license metadata to be rechecked before any source-file reuse).
+- Decision: **reference only**. Prefer its official CameraX sample patterns over abandoned community wrappers. The older `TBSten/camerax-compose` repository explicitly says it is obsolete following the official CameraX Compose artifacts and is archived; do not adopt it.
+
+## Offline-first architecture
+
+### Android Architecture Samples
+- Repository: https://github.com/android/architecture-samples
+- Purpose: official Android architecture examples using Compose, Navigation, ViewModels, Flow, repository/data-source separation, Room, and fake remote data sources.
+- Default branch: `main`
+- Latest commit inspected: `ee66e1526b84c026615df032c705842b7d2a521f` (2025-07-17)
+- Repository metadata inspected: updated 2026-12-25; not archived.
+- License: Apache-2.0.
+- Decision: **architecture reference only**. Its sample app is not a drop-in sync engine and does not replace MOMENTO's existing backend or Room schema.
+
+### Android Developers offline-first guidance
+- Documentation: https://developer.android.com/topic/architecture/data-layer/offline-first
+- Decision: use as authoritative design guidance for a local source of truth, repository-mediated data access, queued writes, and background synchronization. No code copied.
+
+## Adoption rules
+1. Before importing code or adding a dependency, inspect the exact file, upstream commit, license and notices, dependency tree, maintenance state, known vulnerabilities, and compatibility with MOMENTO's Kotlin/Compose/AGP versions.
+2. Keep any imported code minimal and attributable. Record exact file paths, commit SHA, license, modifications, and NOTICE/attribution requirements here.
+3. Do not copy proprietary competitor implementations. GPL/AGPL sources require a separate legal review and are not adopted by default.
+4. A passing build is necessary but does not prove camera behavior, synchronization correctness, security, or production readiness; add focused unit/integration/device tests.
