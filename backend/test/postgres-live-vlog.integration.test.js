@@ -40,7 +40,7 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
   assert.deepEqual(await setRoomSubscription(pool,b,room.id,true),{following:true});
   const m2=await addMoment();
   assert.equal((await attachMoment(pool,a,room.id,m2)).momentId,m2);
-  assert.equal((await attachMoment(pool,b,room.id,m2)).error,'FORBIDDEN_OR_MISSING');
+  assert.equal((await attachMoment(pool,b,room.id,m2)).error,'FORBIDDEN');
   const updates=await getSubscriptionUpdates(pool,b);
   assert.ok(updates.items.some(i=>i.moment_id===m2));
   assert.equal((await getPublicRoom(pool,b,room.id)).room.id,room.id);
