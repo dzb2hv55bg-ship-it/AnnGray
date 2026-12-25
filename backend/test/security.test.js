@@ -179,6 +179,7 @@ test('moderator approval rechecks safety and adds membership transactionally', a
   const client = {
     async query(sql) {
       statements.push(sql.trim());
+      if (sql.includes('SELECT id FROM spaces WHERE id=$1')) return { rowCount: 1, rows: [{id:'space-1'}] };
       if (sql.includes('sr.permissions')) return { rowCount: 1, rows: [{}] };
       if (sql.includes('SELECT jr.user_id')) return { rowCount: 1, rows: [{ user_id: 'applicant-1', status: 'PENDING', visibility: 'PUBLIC', join_policy: 'APPROVAL', archived_at: null }] };
       if (sql.includes('FROM user_blocks b')) return { rowCount: 0, rows: [] };
@@ -201,6 +202,7 @@ test('ordinary member cannot review a join request', async () => {
   const client = {
     async query(sql) {
       statements.push(sql.trim());
+      if (sql.includes('SELECT id FROM spaces WHERE id=$1')) return { rowCount: 1, rows: [{id:'space-1'}] };
       if (sql.includes('sr.permissions')) return { rowCount: 0, rows: [] };
       return { rowCount: 0, rows: [] };
     },
