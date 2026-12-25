@@ -66,6 +66,7 @@ fun RoomMomentsScreen(
     }
     var showRoles by remember(room.id) { mutableStateOf(false) }
     var showFilm by remember(room.id) { mutableStateOf(false) }
+    var showPins by remember(room.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(room.name, style = MaterialTheme.typography.headlineSmall)
         Text("${room.topic} · ${links.size} моментов · ${if (room.status == "DRAFT") "Черновик" else room.status}")
@@ -146,9 +147,11 @@ fun RoomMomentsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { showRoles = true }) { Text("Роли и права") }
                 OutlinedButton(onClick = { showFilm = true }) { Text("Общий фильм") }
+                OutlinedButton(onClick = { showPins = true }) { Text("Закрепления") }
             }
             if (showRoles) RoomRolesDialog(accessToken, remoteRoomId, apiClient) { showRoles = false }
             if (showFilm) RoomFilmDialog(accessToken, remoteRoomId, room.name, moments, links, apiClient) { showFilm = false }
+            if (showPins) RoomPinnedMomentsDialog(accessToken,remoteRoomId,moments,apiClient) { showPins = false }
         }
         MomentoInviteCard(room.name, onShare = { })
         MomentoExchangeCard(onAnswer = { _, _ -> })
