@@ -42,6 +42,49 @@ data class RemoteSpaceMember(
     val roleName: String,
     val roleKey: String?
 )
+data class RemoteRoomFilmProject(
+    val id: String,
+    val spaceId: String,
+    val title: String,
+    val style: String,
+    val musicMode: String,
+    val musicTrackId: String?,
+    val revision: Int
+)
+data class RemoteRoomFilmClip(
+    val id: String,
+    val momentId: String,
+    val position: Int,
+    val trackIndex: Int,
+    val trimStartMs: Int,
+    val trimEndMs: Int,
+    val transitionAfter: String,
+    val durationMs: Int,
+    val capturedAt: String,
+    val ownerId: String,
+    val authorDisplayName: String
+)
+data class RemoteRoomFilm(
+    val project: RemoteRoomFilmProject?,
+    val clips: List<RemoteRoomFilmClip>
+)
+data class RoomFilmClipDraft(
+    val momentId: String,
+    val position: Int,
+    val trackIndex: Int = 0,
+    val trimStartMs: Int = 0,
+    val trimEndMs: Int,
+    val transitionAfter: String = "CUT"
+)
+data class RoomFilmDraft(
+    val expectedRevision: Int,
+    val title: String,
+    val style: String,
+    val musicMode: String = "AUTO",
+    val musicTrackId: String? = null,
+    val clips: List<RoomFilmClipDraft>
+)
+
 data class RemoteSpaceRolesResult(
     val items: List<RemoteSpaceRole>,
     val canManage: Boolean
@@ -286,6 +329,31 @@ class MomentoApiClient(
         requestWithRetry("PUT", "/v1/spaces/${spaceId.asUuidPathSegment()}/members/${userId.asUuidPathSegment()}/role", accessToken, body)
     }
 
+    suspend fun getRoomFilm(accessToken: String, spaceId: String): RemoteRoomFilm = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/film", accessToken).toRemoteRoomFilm()
+    }
+
+    suspend fun saveRoomFilm(accessToken: String, spaceId: String, draft: RoomFilmDraft): RemoteRoomFilm = withContext(Dispatchers.IO) {
+        val clips = JSONArray()
+        draft.clips.forEach { clip ->
+            clips.put(JSONObject()
+                .put("momentId",clip.momentId)
+                .put("position",clip.position)
+                .put("trackIndex",clip.trackIndex)
+                .put("trimStartMs",clip.trimStartMs)
+                .put("trimEndMs",clip.trimEndMs)
+                .put("transitionAfter",clip.transitionAfter))
+        }
+        val body = JSONObject()
+            .put("expectedRevision",draft.expectedRevision)
+            .put("title",draft.title)
+            .put("style",draft.style)
+            .put("musicMode",draft.musicMode)
+            .put("musicTrackId",draft.musicTrackId ?: JSONObject.NULL)
+            .put("clips",clips)
+        requestWithRetry("PUT", "/v1/spaces/${spaceId.asUuidPathSegment()}/film", accessToken, body).toRemoteRoomFilm()
+    }
+
     suspend fun joinPublicSpace(accessToken: String, spaceId: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("POST", "/v1/spaces/${spaceId.asUuidPathSegment()}/join", accessToken, JSONObject())
     }
@@ -527,6 +595,41 @@ class MomentoApiClient(
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun JSONObject.toRemoteRoomFilm(): RemoteRoomFilm {
+        val rawProject = optJSONObject("project")
+        val project = rawProject?.let {
+            RemoteRoomFilmProject(
+                id = it.getString("id"),
+                spaceId = it.getString("space_id"),
+                title = it.getString("title"),
+                style = it.getString("style"),
+                musicMode = it.getString("music_mode"),
+                musicTrackId = if (it.isNull("music_track_id")) null else it.optString("music_track_id"),
+                revision = it.getInt("revision")
+            )
+        }
+        val rawClips = optJSONArray("clips") ?: JSONArray()
+        val clips = buildList(rawClips.length()) {
+            for (index in 0 until rawClips.length()) {
+                val clip = rawClips.getJSONObject(index)
+                add(RemoteRoomFilmClip(
+                    id = clip.getString("id"),
+                    momentId = clip.getString("moment_id"),
+                    position = clip.getInt("position"),
+                    trackIndex = clip.optInt("track_index",0),
+                    trimStartMs = clip.getInt("trim_start_ms"),
+                    trimEndMs = clip.getInt("trim_end_ms"),
+                    transitionAfter = clip.optString("transition_after","CUT"),
+                    durationMs = clip.getInt("duration_ms"),
+                    capturedAt = clip.getString("captured_at"),
+                    ownerId = clip.getString("owner_id"),
+                    authorDisplayName = clip.optString("display_name","MOMENTO user")
+                ))
+            }
+        }
+        return RemoteRoomFilm(project,clips)
     }
 
     private fun JSONObject.toRemoteSpaceRole(): RemoteSpaceRole {
