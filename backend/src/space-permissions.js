@@ -57,7 +57,8 @@ export async function listSpaceMembers(pool,userId,spaceId) {
       ORDER BY (sm.user_id=(SELECT owner_id FROM spaces WHERE id=$1)) DESC,sm.joined_at ASC`,
     [spaceId],
   );
-  return {items:result.rows,canManage:room.rows[0].owner_id===userId};
+  const canRemove=await hasSpacePermission(pool,userId,spaceId,'members.remove');
+  return {items:result.rows,canManage:room.rows[0].owner_id===userId,canRemove};
 }
 
 export async function createSpaceRole(pool,userId,spaceId,input) {
