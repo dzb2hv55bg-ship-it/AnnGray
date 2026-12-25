@@ -632,7 +632,8 @@ const server = http.createServer(async (req, res) => {
         ? await pinRoomMoment(pool,userId,pinMoment[1],pinMoment[2])
         : await unpinRoomMoment(pool,userId,pinMoment[1],pinMoment[2]);
       const status = result.error==='FORBIDDEN'?403:
-        result.error==='ROOM_NOT_EDITABLE'||result.error==='PIN_NOT_FOUND'?409:
+        result.error==='PIN_NOT_FOUND'||result.error==='ROOM_NOT_EDITABLE'||result.error==='PIN_LIMIT_REACHED'?409:
+        result.error==='MOMENT_NOT_IN_ROOM'?404:
         result.error?422:200;
       return send(res,status,result);
     }
@@ -788,20 +789,6 @@ const server = http.createServer(async (req, res) => {
       if (result.error === 'INVALID_DECISION') return send(res, 422, { error: result.error });
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
-    }
-    const pinnedListMatch = /^\/v1\/spaces\/([0-9a-f-]{36})\/pinned-moments$/i.exec(url.pathname);
-    if (req.method === 'GET' && pinnedListMatch && isUuid(pinnedListMatch[1])) {
-      const result = await listPinnedRoomMoments(pool,userId,pinnedListMatch[1]);
-      return send(res,result.error?403:200,result);
-    }
-    const pinMatch = /^\/v1\/spaces\/([0-9a-f-]{36})\/moments\/([0-9a-f-]{36})\/pin$/i.exec(url.pathname);
-    if (pinMatch && isUuid(pinMatch[1]) && isUuid(pinMatch[2]) && ['PUT','DELETE'].includes(req.method)) {
-      const result = req.method === 'PUT'
-        ? await pinRoomMoment(pool,userId,pinMatch[1],pinMatch[2])
-        : await unpinRoomMoment(pool,userId,pinMatch[1],pinMatch[2]);
-      const status = result.error === 'FORBIDDEN' ? 403 :
-        result.error === 'MOMENT_NOT_IN_ROOM' || result.error === 'PIN_NOT_FOUND' ? 404 : 200;
-      return send(res,status,result);
     }
     const timelineMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/moments$/i.exec(url.pathname);
     if (req.method === 'GET' && timelineMatch) {
