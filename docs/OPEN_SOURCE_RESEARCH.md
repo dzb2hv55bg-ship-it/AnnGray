@@ -51,6 +51,20 @@ This register records repositories inspected before implementation. A repository
 - License: Apache-2.0 (LICENSE file inspected).
 - Decision: **reference only; no dependency or billing code imported**. MOMENTO still needs to choose and validate its real Android distribution and payment channels. A Play Billing purchase must be verified by a trusted server before a paid entitlement is granted; a client callback alone is not proof of payment.
 
+
+## Room permissions and custom roles
+
+### AccessControl (Node.js RBAC/ABAC reference)
+- Repository: https://github.com/onury/accesscontrol
+- Default branch: `master`
+- Exact commit inspected: `470b8b49a033d8ecc5a489bd0dcbfc4fe04a272a` (2026-12-18)
+- Package version inspected: `3.1.7`; package license: MIT; Node engine: `>=20`.
+- Repository metadata inspected: not archived; 2,331 stars and 1 open issue at inspection.
+- Reviewed: README, package.json, LICENSE, current commit metadata. Package dependencies are `dtrexp@1.3.0` and `notation@3.0.6`.
+- Relevant ideas: deny-by-default permission checks, explicit operation names, ownership-aware checks, permission allowlists, and auditability.
+- Decision: **reference only; no package or source code imported**. MOMENTO's room-specific role definitions are persisted in PostgreSQL and require owner-only role assignment, so a separate in-memory grant engine would create a second authorization source. The implementation uses a narrow server-side permission vocabulary and database-backed role assignments, inspired by these safety principles.
+- Compatibility note: the package's Node >=20 requirement is compatible with MOMENTO's declared Node >=22, but this alone is not a reason to add the dependency.
+
 ## Adoption rules
 1. Before importing code or adding a dependency, inspect the exact file, upstream commit, license and notices, dependency tree, maintenance state, known vulnerabilities, and compatibility with MOMENTO's Kotlin/Compose/AGP versions.
 2. Keep any imported code minimal and attributable. Record exact file paths, commit SHA, license, modifications, and NOTICE/attribution requirements here.
