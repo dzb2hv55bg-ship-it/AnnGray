@@ -94,7 +94,7 @@ fun RoomPinnedMomentsDialog(
                         )
                     }
                 }
-                Text("${pinnedIds.size} из 50 закреплений",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Закреплено: ${pinnedIds.size}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton={TextButton(onClick=onDismiss){Text("Готово")}}
