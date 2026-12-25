@@ -43,6 +43,7 @@ fun RoomMomentsScreen(
     capsules: List<Triple<String, String, Long>> = emptyList(),
     onPin: (String) -> Unit = {},
     onComment: (String, String) -> Unit = { _, _ -> },
+    onComplaint: (String) -> Unit = {},
     onInvite: () -> Unit = {},
     onCapsule: (String) -> Unit = {}
 ) {
@@ -94,6 +95,7 @@ fun RoomMomentsScreen(
                             OutlinedTextField(value = commentInput, onValueChange = { commentInput = it.take(500) },
                                 modifier = Modifier.weight(1f), placeholder = { Text("Комментарий…") }, singleLine = true)
                             TextButton(onClick = { if (commentInput.isNotBlank()) { onComment(link.momentId, commentInput); commentInput = "" } }) { Text("Отправить") }
+                            TextButton(onClick = { onComplaint(link.momentId) }) { Text("⚠︎") }
                         }
                     }
                 }

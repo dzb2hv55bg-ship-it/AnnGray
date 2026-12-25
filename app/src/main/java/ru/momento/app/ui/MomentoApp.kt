@@ -139,6 +139,23 @@ fun MomentoApp() {
             delay(15_000L)
         }
     }
+    // Age gate (14+) and data-processing consent (ст. 10.1): shown once, before anything else.
+    var ageConfirmed by rememberSaveable { mutableStateOf(ComplianceStore.isAgeConfirmed(context)) }
+    var consentGiven by rememberSaveable { mutableStateOf(ComplianceStore.isDataConsentGiven(context)) }
+    if (!ageConfirmed) {
+        AgeGateScreen(
+            onConfirmed = { ComplianceStore.confirmAge(context); ageConfirmed = true },
+            onRefused = {}
+        )
+        return
+    }
+    if (!consentGiven) {
+        ConsentScreen(
+            onAccepted = { ComplianceStore.giveDataConsent(context); consentGiven = true },
+            onDeclined = {}
+        )
+        return
+    }
     var guestMode by rememberSaveable { mutableStateOf(false) }
     var guestRecording by rememberSaveable { mutableStateOf(false) }
     var guestArchive by rememberSaveable { mutableStateOf(false) }
@@ -435,6 +452,10 @@ fun MomentoApp() {
                         withContext(Dispatchers.IO) { spacesDatabase.togglePin(room.id, momentId) }
                         roomPinned = withContext(Dispatchers.IO) { spacesDatabase.pinnedMoments(room.id) }
                     } },
+                    onComplaint = { momentId -> scope.launch {
+                        val ok = withContext(Dispatchers.IO) { spacesDatabase.fileComplaint(momentId, "user_report") }
+                        archiveError = if (ok) "Жалоба отправлена. Момент будет скрыт после 3 жалоб." else "Не удалось отправить жалобу."
+                    } },
                     onComment = { momentId, text -> scope.launch {
                         withContext(Dispatchers.IO) { spacesDatabase.addComment(momentId, text) }
                         roomComments = withContext(Dispatchers.IO) {
@@ -528,6 +549,21 @@ fun MomentoApp() {
                         Text("Локальный аккаунт", style = MaterialTheme.typography.titleMedium)
                         Text("Приложение работает без сервера: запись, комнаты и архив сохраняются на устройстве. Публикация и подписки появятся после подключения сервера.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = { localMode = false }, modifier = Modifier.fillMaxWidth()) { Text("Выйти из локального аккаунта") }
+                        var confirmDelete by remember { mutableStateOf(false) }
+                        if (confirmDelete) {
+                            Text("Удалить аккаунт и все данные без возможности восстановления?", color = MaterialTheme.colorScheme.error)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    val ok = AccountDeletion.deleteEverything(context, accountId)
+                                    if (ok) { localMode = false; guestMode = false; ageConfirmed = false; consentGiven = false }
+                                }) { Text("Да, удалить всё") }
+                                TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
+                            }
+                        } else {
+                            TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Удалить аккаунт и данные", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 } else ProfileAuthSection(
                     accessToken = authSession?.accessToken.orEmpty(),

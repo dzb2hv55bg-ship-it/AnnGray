@@ -455,4 +455,20 @@ class MomentoApiClient(
         }
         return this
     }
+
+    /** Reports a moment or room: POST /complaints. Moderation hides content after a threshold. */
+    suspend fun fileComplaint(accessToken: String, targetType: String, targetId: String, reason: String): Boolean =
+        runCatching {
+            val body = buildString {
+                append("{\"targetType\":\"").append(targetType).append("\",\"targetId\":\"").append(targetId)
+                append("\",\"reason\":\"").append(reason.replace("\"", "'")).append("\"}")
+            }
+            val request = java.net.URL(baseUrl.trimEnd('/') + "/complaints").openConnection() as java.net.HttpURLConnection
+            request.requestMethod = "POST"
+            request.doOutput = true
+            request.setRequestProperty("Authorization", "Bearer $accessToken")
+            request.setRequestProperty("Content-Type", "application/json")
+            request.outputStream.use { it.write(body.toByteArray()) }
+            request.responseCode in 200..299
+        }.getOrDefault(false)
 }

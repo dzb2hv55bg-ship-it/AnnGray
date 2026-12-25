@@ -361,4 +361,35 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         // Legacy unscoped rooms remain quarantined until ownership can be verified.
         private const val DATABASE_VERSION = 8
     }
+
+    /** Local moderation: counts complaints per moment and hides it after 3 reports. */
+    fun fileComplaint(momentId: String, reason: String): Boolean = runCatching {
+        writableDatabase.execSQL(
+            "CREATE TABLE IF NOT EXISTS moment_complaints (moment_id TEXT NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL)"
+        )
+        writableDatabase.execSQL(
+            "INSERT INTO moment_complaints (moment_id, reason, created_at) VALUES (?, ?, ?)",
+            arrayOf(momentId, reason, System.currentTimeMillis().toString())
+        )
+        val count = readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM moment_complaints WHERE moment_id = ?", arrayOf(momentId)
+        ).use { c -> c.moveToFirst(); c.getInt(0) }
+        if (count >= 3) hideMoment(momentId)
+        true
+    }.getOrDefault(false)
+
+    /** Hides a moment from room views (moderation by complaint threshold). */
+    fun hideMoment(momentId: String) {
+        writableDatabase.execSQL(
+            "CREATE TABLE IF NOT EXISTS hidden_moments (moment_id TEXT PRIMARY KEY, hidden_at INTEGER NOT NULL)"
+        )
+        writableDatabase.execSQL(
+            "INSERT OR REPLACE INTO hidden_moments (moment_id, hidden_at) VALUES (?, ?)",
+            arrayOf(momentId, System.currentTimeMillis().toString())
+        )
+    }
+
+    fun isHidden(momentId: String): Boolean = runCatching {
+        readableDatabase.rawQuery("SELECT 1 FROM hidden_moments WHERE moment_id = ?", arrayOf(momentId)).use { it.moveToFirst() }
+    }.getOrDefault(false)
 }
