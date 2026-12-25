@@ -90,7 +90,8 @@ test('room members can view member roles but outsiders cannot',async()=>{
   const memberDb={query:async(sql)=>sql.includes('SELECT s.owner_id')?rows([{owner_id:USER}]):rows([{user_id:USER,display_name:'Owner',role_id:ROLE,role_name:'Создатель',role_key:'OWNER'}])};
   assert.deepEqual(await listSpaceMembers(memberDb,USER,ROOM),{
     items:[{user_id:USER,display_name:'Owner',role_id:ROLE,role_name:'Создатель',role_key:'OWNER'}],
-    canManage:true
+    canManage:true,
+    canRemove:true
   });
   const outsiderDb={query:async()=>rows()};
   assert.deepEqual(await listSpaceMembers(outsiderDb,OTHER,ROOM),{error:'FORBIDDEN'});
