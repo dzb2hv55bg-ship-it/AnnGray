@@ -21,9 +21,11 @@ This is an initial server implementation, not a deployed service or production-r
 
 1. Install Node.js 22+ and Docker Compose.
 2. Start PostgreSQL: `docker compose up -d postgres` from this directory.
-3. Apply the migration from repository root:
+3. Apply migrations `001` through `009` from repository root in numeric order. For example:
 
-   `psql "postgresql://momento:momento_local_only@localhost:5432/momento" -f db/migrations/001_initial_schema.sql`
+   `for f in db/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done`
+
+   Use a disposable local database first; do not run migrations against production without a reviewed backup and migration plan.
 
 4. Copy `.env.example` to `.env`. Configure `PUBLIC_APP_URL`. Generate independent random values for `MOMENTO_JWT_SECRET` and `REFRESH_TOKEN_PEPPER`; never reuse the same secret or put either in the Android app. `JWT_ISSUER`, `JWT_AUDIENCE` and `JWT_JWKS_URL` are optional and only enable the legacy upstream OIDC bridge.
 5. Apply `db/migrations/001_initial_schema.sql`, `db/migrations/002_auth_channels.sql`, `db/migrations/003_auth_session_hardening.sql` and `db/migrations/004_auth_provider_nonce.sql` in order (the first migration is shown above). Export the variables from `.env` in your shell (the API intentionally does not load `.env` implicitly), then run `npm install`, `npm test`, `npm run check`, `npm start`.
@@ -66,8 +68,8 @@ The Android sign-in screen is wired to the Google, Yandex and VK SDKs and to the
 - Rate limiting, abuse detection, invite brute-force controls, audit events, moderation workflows, request tracing and production secrets management remain to be added before public exposure.
 - `PUBLIC_APP_URL` must point to an app-controlled invite landing page. The API does not host a web invite page.
 - The Android room transport remains HTTPS-only and is not yet wired into the room Compose screens. The authentication transport is wired into the sign-in screen.
-- No media upload/storage route is implemented in this increment. No public video URLs are generated.
-- The API does not yet implement idempotency-key persistence despite the broader API contract. Clients must not blindly retry non-idempotent create operations until that layer is added.
+- `POST /v1/me/moments/upload` accepts authenticated MP4 uploads with an idempotency request ID, validates the media stream with `ffprobe`, and stores the media under `MOMENTO_MEDIA_DIR`. This is a local filesystem storage adapter, not proof of configured Russian production object storage or backup.
+- Moment uploads persist per-user idempotency keys and replay the previously committed moment for an identical retry. Other create operations must be reviewed individually before clients retry them.
 - Configure TLS at the ingress/reverse proxy, restrict database network access, and use managed secrets in deployment.
 
 The SQL migration is the source of truth for the current schema. Apply it to a disposable local database first; do not run it against production data without a reviewed migration plan.
@@ -79,3 +81,13 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - Provider upstream throttling and transient HTTP statuses (408, 425, 429 and 5xx) are reported as temporary provider unavailability rather than invalid credentials.
 - The Android app schedules MOMENTO refresh before the access token expires while the app process is alive. Transient network/server errors are retried; a definitive 401 clears the invalid session.
 - This release still requires PostgreSQL integration tests, a real Android Gradle build, provider app credentials and live provider/delivery checks.
+
+
+### Video duration entitlements (0.47.1)
+
+- `GET /v1/me/entitlement` returns the effective server-side tier and maximum video duration.
+- `POST /v1/me/moments/upload` resolves the authenticated user's entitlement from PostgreSQL before accepting the media and enforces the corresponding maximum: Free 2,000 ms; Plus 5,000 ms; Pro 7,000 ms; Pro Max 10,000 ms.
+- Migration `009_subscription_entitlements.sql` creates the server-managed entitlement table and raises the database media ceiling to 10,000 ms. Per-user authorization remains in the authenticated API; do not expose writes to this table to Android clients.
+- An account without an active, unexpired paid entitlement is treated as Free. Unknown tiers fail closed to Free.
+- **Payment activation is not implemented yet.** The Play Billing repository is recorded as a reference only. Before enabling upgrades, implement and test server-side purchase verification, purchase-token replay protection, provider notifications, refunds/revocations, renewal/grace-period handling, and the actual distribution/payment provider. Until then, paid entitlement rows must not be granted from client claims.
+- The current Android camera UI still needs to fetch this entitlement and use it to configure its recording duration. Server-side upload enforcement is already the authority, so changing a local UI limit cannot bypass the backend check.
