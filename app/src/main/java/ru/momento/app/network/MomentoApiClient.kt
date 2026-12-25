@@ -529,6 +529,19 @@ class MomentoApiClient(
         }
     }
 
+    private fun JSONObject.toRemoteSpaceRole(): RemoteSpaceRole {
+        val rawPermissions = optJSONArray("permissions") ?: JSONArray()
+        return RemoteSpaceRole(
+            id = getString("id"),
+            name = getString("name"),
+            roleKey = if (isNull("role_key")) null else optString("role_key"),
+            permissions = buildList(rawPermissions.length()) {
+                for (index in 0 until rawPermissions.length()) add(rawPermissions.getString(index))
+            },
+            isSystem = optBoolean("is_system", false)
+        )
+    }
+
     private fun JSONObject.toRemoteSpace() = RemoteSpace(
         id = getString("id"),
         name = getString("name"),
