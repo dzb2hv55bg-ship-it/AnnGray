@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import android.os.StatFs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -52,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +81,7 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+    val cameraWorkScope = rememberCoroutineScope()
     var hasCameraPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -158,11 +161,11 @@ fun CameraScreen(
                     is VideoRecordEvent.Finalize -> {
                         isRecording = false
                         recording = null
-                        isBusy = false
                         activeOutput = null
                         if (cancelledPaths.remove(output.absolutePath)) {
                             output.delete()
                             errorMessage = "Запись отменена"
+                            isBusy = false
                         } else if (!event.hasError() && output.exists() && output.length() > 0L) {
                             val retriever = MediaMetadataRetriever()
                             val duration = try {
@@ -171,20 +174,29 @@ fun CameraScreen(
                             } catch (_: Exception) { null }
                             finally { try { retriever.release() } catch (_: Exception) { } }
                             if (duration != null && duration in 2_000L..5_000L) {
-                                try {
-                                    val finalFile = if (selectedFilter != MomentoFilter.NONE) {
-                                        kotlinx.coroutines.runBlocking { ru.momento.app.ui.MomentoFilterExporter.apply(context, output, selectedFilter) }
-                                    } else output
-                                    onSaved(finalFile, duration)
+                                // Filtering is suspend work. Keep the UI responsive and prevent a
+                                // second capture until the finalized file has been handed off.
+                                cameraWorkScope.launch {
+                                    try {
+                                        val finalFile = if (selectedFilter != MomentoFilter.NONE) {
+                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, output, selectedFilter)
+                                        } else output
+                                        onSaved(finalFile, duration)
+                                    } catch (e: Exception) {
+                                        errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}"
+                                    } finally {
+                                        isBusy = false
+                                    }
                                 }
-                                catch (e: Exception) { errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}" }
                             } else {
                                 output.delete()
                                 errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                isBusy = false
                             }
                         } else {
                             output.delete()
                             errorMessage = "Не удалось сохранить видео. Попробуй ещё раз."
+                            isBusy = false
                         }
                     }
                 }
