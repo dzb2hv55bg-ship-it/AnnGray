@@ -18,6 +18,7 @@ import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, 
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
+import { validateSpaceRoleInput, listSpaceRoles, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -625,6 +626,37 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/v1/me/subscription-updates') {
       return send(res,200,await getSubscriptionUpdates(pool,userId));
+    }
+    const roomRoles = /^\/v1\/spaces\/([0-9a-f-]{36})\/roles$/i.exec(url.pathname);
+    if (roomRoles && isUuid(roomRoles[1]) && req.method === 'GET') {
+      const result = await listSpaceRoles(pool,userId,roomRoles[1]);
+      return send(res,result.error?403:200,result);
+    }
+    if (roomRoles && isUuid(roomRoles[1]) && req.method === 'POST') {
+      const body = await readJson(req);
+      const validation = validateSpaceRoleInput(body);
+      if (validation.error) return send(res,422,{error:validation.error});
+      const result = await createSpaceRole(pool,userId,roomRoles[1],validation.value);
+      return send(res,result.error? (result.error==='ROLE_NAME_EXISTS'?409:403):201,result);
+    }
+    const roomRole = /^\/v1\/spaces\/([0-9a-f-]{36})\/roles\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (roomRole && isUuid(roomRole[1]) && isUuid(roomRole[2]) && req.method === 'PATCH') {
+      const body = await readJson(req);
+      const validation = validateSpaceRoleInput(body);
+      if (validation.error) return send(res,422,{error:validation.error});
+      const result = await updateSpaceRole(pool,userId,roomRole[1],roomRole[2],validation.value);
+      return send(res,result.error? (result.error==='ROLE_NAME_EXISTS'?409:403):200,result);
+    }
+    if (roomRole && isUuid(roomRole[1]) && isUuid(roomRole[2]) && req.method === 'DELETE') {
+      const result = await deleteSpaceRole(pool,userId,roomRole[1],roomRole[2]);
+      return send(res,result.error? (result.error==='ROLE_IN_USE'?409:403):200,result);
+    }
+    const memberRole = /^\/v1\/spaces\/([0-9a-f-]{36})\/members\/([0-9a-f-]{36})\/role$/i.exec(url.pathname);
+    if (memberRole && isUuid(memberRole[1]) && isUuid(memberRole[2]) && req.method === 'PUT') {
+      const body = await readJson(req);
+      if (!isUuid(body.roleId)) return send(res,422,{error:'INVALID_ROLE_ID'});
+      const result = await assignSpaceRole(pool,userId,memberRole[1],memberRole[2],body.roleId);
+      return send(res,result.error?403:200,result);
     }
     const roomDetails = /^\/v1\/spaces\/([0-9a-f-]{36})$/i.exec(url.pathname);
     if (req.method === 'GET' && roomDetails && isUuid(roomDetails[1])) {
