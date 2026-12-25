@@ -19,6 +19,8 @@ export async function pinRoomMoment(pool,userId,spaceId,momentId) {
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
+    const room=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL AND completed_at IS NULL FOR UPDATE',[spaceId]);
+    if(!room.rowCount){await client.query('ROLLBACK');return {error:'ROOM_NOT_EDITABLE'};}
     if(!await hasSpacePermission(client,userId,spaceId,'timeline.pin')) {
       await client.query('ROLLBACK');
       return {error:'FORBIDDEN'};
@@ -48,6 +50,8 @@ export async function unpinRoomMoment(pool,userId,spaceId,momentId) {
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
+    const room=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!room.rowCount){await client.query('ROLLBACK');return {error:'ROOM_NOT_FOUND'};}
     if(!await hasSpacePermission(client,userId,spaceId,'timeline.pin')) {
       await client.query('ROLLBACK');
       return {error:'FORBIDDEN'};
@@ -80,5 +84,6 @@ export async function listPinnedRoomMoments(pool,userId,spaceId) {
         (b.blocker_id=$2 AND b.blocked_id=m.owner_id) OR
         (b.blocker_id=m.owner_id AND b.blocked_id=$2))
     ORDER BY p.pinned_at DESC,p.moment_id DESC LIMIT 100`,[spaceId,userId]);
-  return {items:result.rows};
+  const canPin=await hasSpacePermission(pool,userId,spaceId,'timeline.pin');
+  return {items:result.rows,canPin};
 }
