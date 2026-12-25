@@ -53,6 +53,7 @@ fun RoomMomentsScreen(
     apiClient: MomentoApiClient? = null
 ) {
     var pinnedMomentIds by remember(room.id) { mutableStateOf(pinned.toSet()) }
+    var canPinRemote by remember(room.id) { mutableStateOf(false) }
     var pinError by remember(room.id) { mutableStateOf<String?>(null) }
     var canPinMoments by remember(room.id) { mutableStateOf(false) }
     val pinScope = rememberCoroutineScope()
@@ -64,6 +65,7 @@ fun RoomMomentsScreen(
             runCatching { apiClient.listPinnedRoomMomentIds(accessToken, remoteRoomId) }
                 .onSuccess { result ->
                     val remoteIds = result.ids
+                    canPinRemote = result.canPin
                     pinnedMomentIds = moments.filter { it.remoteMomentId in remoteIds }.map { it.id }.toSet()
                     canPinMoments = result.canPin
                     pinError = null
