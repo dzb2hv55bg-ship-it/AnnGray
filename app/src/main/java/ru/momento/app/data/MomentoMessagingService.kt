@@ -56,13 +56,14 @@ object PushTokenStore {
     fun initFirebase(context: Context) {
         if (!BuildConfig.FCM_CONFIGURED) return
         runCatching {
-            val app = com.google.firebase.FirebaseApp.getApps(context).firstOrNull()
-                ?: com.google.firebase.FirebaseApp.initializeApp(context, com.google.firebase.FirebaseOptions.Builder()
+            if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+                com.google.firebase.FirebaseApp.initializeApp(context, com.google.firebase.FirebaseOptions.Builder()
                     .setProjectId(BuildConfig.FCM_PROJECT_ID)
                     .setApplicationId(BuildConfig.FCM_APP_ID)
                     .setApiKey(BuildConfig.FCM_API_KEY)
-                    .setGcmSenderId("default").build(), "momento")
-            FirebaseMessaging.getInstance(app).token.addOnSuccessListener { token -> scheduleUpload(context, token) }
+                    .setGcmSenderId("default").build())
+            }
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token -> scheduleUpload(context, token) }
         }
     }
 

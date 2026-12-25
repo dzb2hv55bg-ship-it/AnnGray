@@ -236,11 +236,12 @@ fun MomentoApp() {
     }
     // Fail closed until /auth/me verifies which account owns the local archive.
     var verifiedAccountId by remember(authSession?.accessToken) { mutableStateOf(sessionVault.readVerifiedAccountId()) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(authSession?.accessToken) {
         val token = authSession?.accessToken ?: return@LaunchedEffect
         // Hand the push token store a fresh access token so FCM registration can retry.
         ru.momento.app.data.PushTokenStore.accessToken = token
-        ru.momento.app.data.PushTokenStore.tryUpload(LocalContext.current)
+        ru.momento.app.data.PushTokenStore.tryUpload(appContext)
         // A cached, server-verified identity permits offline use of this account's archive.
         // Never replace it with an unverified JWT claim or a different server identity.
         val verified = withContext(Dispatchers.IO) {
