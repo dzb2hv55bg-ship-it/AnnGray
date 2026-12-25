@@ -37,7 +37,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
                 byte_size INTEGER NOT NULL CHECK(byte_size > 0),
                 upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
-                upload_request_id TEXT UNIQUE,
+                upload_request_id TEXT,
                 remote_moment_id TEXT,
                 created_at_ms INTEGER NOT NULL
             )""".trimIndent()
