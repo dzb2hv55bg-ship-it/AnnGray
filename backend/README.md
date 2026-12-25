@@ -140,3 +140,11 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - The room owner cannot be removed, and the caller cannot remove their own membership through this moderation endpoint. A separate voluntary leave flow remains to be implemented.
 - Removing a member does not delete their account or their personal moments; it only removes membership from this room.
 - Android member-management UI is not yet wired to this endpoint.
+
+### Room pins and member removal (0.47.2)
+
+- Migration `012_room_pins.sql` stores pins per room and references only moments already shared to that room.
+- `GET /v1/spaces/{spaceId}/pinned-moments` returns pinned moments visible to the requesting member/public viewer and respects user blocks. The response includes `canPin`.
+- `PUT /v1/spaces/{spaceId}/moments/{momentId}/pin` and `DELETE` on the same path require `timeline.pin`; the moment must be visible and have a ready media asset.
+- `DELETE /v1/spaces/{spaceId}/members/{userId}` requires `members.remove`. The creator cannot be removed, and users cannot remove themselves through this moderation endpoint; a separate leave-room flow is required.
+- The Android room details screen supports per-moment pin/unpin and a pinned-moments list. The role editor exposes pin and member-removal rights only to roles whose server permissions grant them.
