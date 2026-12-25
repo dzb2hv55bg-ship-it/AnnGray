@@ -64,7 +64,7 @@ fun RoomMomentsScreen(
             runCatching { apiClient.listPinnedRoomMomentIds(accessToken, remoteRoomId) }
                 .onSuccess { result ->
                     val remoteIds = result.ids
-                    pinnedMomentIds = moments.filter { it.remoteMomentId in remoteIds }.map { it.id }.toSet()
+                    pinnedMomentIds = moments.filter { it.remoteMomentId?.let(remoteIds::contains) == true }.map { it.id }.toSet()
                     canPinMoments = result.canPin
                     pinError = null
                 }
