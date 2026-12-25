@@ -25,7 +25,7 @@ import java.io.File
 
 /**
  * "Фильм дня": stitches today's moments into one clip with media3 Transformer
- * (approach borrowed from the open-source Video Diary app, no FFmpeg needed).
+ * AndroidX Media3 Transformer API; no FFmpeg or third-party editor code is used.
  */
 @OptIn(UnstableApi::class)
 class DayMovieExporter(private val context: Context) {
