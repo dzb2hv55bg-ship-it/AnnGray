@@ -23,7 +23,7 @@ This is an initial server implementation, not a deployed service or production-r
 2. Start PostgreSQL: `docker compose up -d postgres` from this directory.
 3. Apply migrations `001` through `009` from repository root in numeric order. For example:
 
-   `for f in db/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done`
+   `for f in backend/db/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done`
 
    Use a disposable local database first; do not run migrations against production without a reviewed backup and migration plan.
 
