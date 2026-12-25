@@ -66,6 +66,13 @@ This register records repositories inspected before implementation. A repository
 - Compatibility note: the package's Node >=20 requirement is compatible with MOMENTO's declared Node >=22, but this alone is not a reason to add the dependency.
 
 
+## Room-scoped pinned moments
+
+- Research query: GitHub repositories for Node.js/PostgreSQL room or chat moderation and message pinning.
+- Result: the search did not identify a sufficiently maintained, license-verified project with a directly reusable room-scoped pin model.
+- Existing authorization reference: AccessControl (MIT), recorded above; its deny-by-default and explicit-permission concepts are applied through MOMENTO's existing database-backed timeline.pin permission.
+- Decision: no dependency or third-party source imported. MOMENTO uses a relational room_pins table with a composite foreign key to moment_audiences, ensuring a moment can only be pinned to a room where it is already shared. Visibility and user-block checks remain in the API.
+
 ## Shared film assembly and video editing
 
 ### AndroidX Media3 Transformer demo (official)
