@@ -40,7 +40,7 @@ class DayMovieExporter(private val context: Context) {
     suspend fun export(moments: List<LocalMoment>, outputFile: File): File = withContext(Dispatchers.IO) {
         outputFile.delete()
         isComplete = false; failure = null
-        val items = moments.map { EditedMediaItem.Builder(MediaItem.fromUri(File(it.localPath).toURI())).build() }
+        val items = moments.map { EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(File(it.localPath)))).build() }
         val composition = Composition.Builder(EditedMediaItemSequence.Builder(*items.toTypedArray()).build()).build()
         transformer.start(composition, outputFile.absolutePath)
         while (!isComplete && failure == null) Thread.sleep(200)
