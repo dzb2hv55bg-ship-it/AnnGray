@@ -19,7 +19,7 @@ CREATE TABLE space_roles (
     'timeline.read','timeline.pin','comments.create','comments.moderate',
     'film.view','film.edit','film.export'
   ]::TEXT[]),
-  CHECK ((is_system AND role_key IN ('OWNER','ADMIN','MODERATOR','MEMBER'))
+  CHECK ((is_system AND role_key IS NOT NULL AND role_key IN ('OWNER','ADMIN','MODERATOR','MEMBER'))
       OR (NOT is_system AND role_key IS NULL))
 );
 CREATE UNIQUE INDEX space_roles_name_unique_idx ON space_roles(space_id, lower(name));
@@ -71,6 +71,13 @@ UPDATE space_members sm
 SET role_id = sr.id
 FROM space_roles sr
 WHERE sr.space_id=sm.space_id AND sr.role_key=sm.role::TEXT;
+
+-- Ensure every existing room owner is represented by the protected creator role.
+INSERT INTO space_members(space_id,user_id,role,role_id)
+SELECT s.id,s.owner_id,'OWNER',sr.id
+FROM spaces s JOIN space_roles sr ON sr.space_id=s.id AND sr.role_key='OWNER'
+ON CONFLICT(space_id,user_id) DO UPDATE
+  SET role='OWNER',role_id=EXCLUDED.role_id;
 
 ALTER TABLE space_members
   ADD CONSTRAINT space_members_role_fk
