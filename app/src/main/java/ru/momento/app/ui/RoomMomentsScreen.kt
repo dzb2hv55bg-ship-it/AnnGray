@@ -159,7 +159,7 @@ fun RoomMomentsScreen(
             }
             if (showRoles) RoomRolesDialog(accessToken, remoteRoomId, apiClient) { showRoles = false }
             if (showFilm) RoomFilmDialog(accessToken, remoteRoomId, room.name, moments, links, apiClient) { showFilm = false }
-            if (showPins) RoomPinnedMomentsDialog(accessToken,remoteRoomId,moments,apiClient) { showPins = false }
+            if (showPins) RoomPinnedMomentsDialog(accessToken,remoteRoomId,moments,links,apiClient) { showPins = false }
         }
         MomentoInviteCard(room.name, onShare = { })
         MomentoExchangeCard(onAnswer = { _, _ -> })
