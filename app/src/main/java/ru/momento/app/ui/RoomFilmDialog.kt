@@ -33,6 +33,8 @@ import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteRoomFilm
 import ru.momento.app.network.RoomFilmClipDraft
 import ru.momento.app.network.RoomFilmDraft
+import ru.momento.app.network.RemoteMoment
+import ru.momento.app.network.TimelineCursor
 
 private val roomFilmStyles = listOf(
     "CINEMATIC" to "Кино",
@@ -78,10 +80,15 @@ fun RoomFilmDialog(
                     RoomFilmClipDraft(clip.momentId,clip.position,clip.trackIndex,clip.trimStartMs,clip.trimEndMs,clip.transitionAfter)
                 }.sortedWith(compareBy<RoomFilmClipDraft> { it.trackIndex }.thenBy { it.position })
             } else {
-                links.mapNotNull { link ->
-                    moments.firstOrNull { it.id == link.momentId && !it.remoteMomentId.isNullOrBlank() }?.let { moment ->
-                        RoomFilmClipDraft(moment.remoteMomentId!!,link.position,0,0,moment.durationMillis.toInt(),"CUT")
-                    }
+                val remoteMoments = mutableListOf<RemoteMoment>()
+                var cursor: TimelineCursor? = null
+                do {
+                    val page = client.getSpaceTimeline(accessToken,roomId,cursor,50)
+                    remoteMoments.addAll(page.items)
+                    cursor = page.nextCursor
+                } while (cursor != null && remoteMoments.size < 300)
+                remoteMoments.sortedBy { it.capturedAt }.take(300).mapIndexed { index,moment ->
+                    RoomFilmClipDraft(moment.id,index,0,0,moment.durationMs,"CUT")
                 }
             }
             error = null
