@@ -67,3 +67,25 @@ test('unknown permission always denies and known permission is loaded from the a
   assert.match(sql,/sr\.permissions @> ARRAY\[\$3\]::TEXT\[\]/);
   assert.match(sql,/s\.owner_id<>\$2/);
 });
+
+test('room owner can update a custom role but not a system role',async()=>{
+  let updateCount=0;
+  const client={query:async(sql)=>{if(sql==='BEGIN'||sql==='COMMIT'||sql==='ROLLBACK')return rows();if(sql.includes('SELECT 1 FROM spaces'))return rows([{ok:1}]);if(sql.includes('UPDATE space_roles')){updateCount++;return rows([{id:ROLE,name:'Editor',permissions:['film.edit'],is_system:false}]);}return rows();},release(){}};
+  const pool={connect:async()=>client};
+  assert.deepEqual(await updateSpaceRole(pool,USER,ROOM,ROLE,{name:'Editor',permissions:['film.edit']}),{
+    role:{id:ROLE,name:'Editor',permissions:['film.edit'],is_system:false}
+  });
+  assert.equal(updateCount,1);
+  const systemClient={query:async(sql)=>sql==='BEGIN'||sql==='ROLLBACK'?rows():sql.includes('SELECT 1 FROM spaces')?rows([{ok:1}]):rows(),release(){}};
+  assert.deepEqual(await updateSpaceRole({connect:async()=>systemClient},USER,ROOM,ROLE,{name:'Owner',permissions:[]}),{error:'ROLE_NOT_EDITABLE'});
+});
+
+test('room members can view member roles but outsiders cannot',async()=>{
+  const memberDb={query:async(sql)=>sql.includes('SELECT s.owner_id')?rows([{owner_id:USER}]):rows([{user_id:USER,display_name:'Owner',role_id:ROLE,role_name:'Создатель',role_key:'OWNER'}])};
+  assert.deepEqual(await listSpaceMembers(memberDb,USER,ROOM),{
+    items:[{user_id:USER,display_name:'Owner',role_id:ROLE,role_name:'Создатель',role_key:'OWNER'}],
+    canManage:true
+  });
+  const outsiderDb={query:async()=>rows()};
+  assert.deepEqual(await listSpaceMembers(outsiderDb,OTHER,ROOM),{error:'FORBIDDEN'});
+});
