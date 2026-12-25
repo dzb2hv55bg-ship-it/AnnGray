@@ -49,7 +49,7 @@ export async function listSpaceMembers(pool,userId,spaceId) {
   );
   if(!room.rowCount) return {error:'FORBIDDEN'};
   const result=await pool.query(
-    `SELECT sm.user_id,u.display_name,sm.role_id,sr.name AS role_name,sr.role_key
+    `SELECT sm.user_id,u.display_name,sm.role_id,sr.name AS role_name,sr.role_key,(sm.user_id=$2) AS is_self
        FROM space_members sm
        JOIN users u ON u.id=sm.user_id
        JOIN space_roles sr ON sr.id=sm.role_id AND sr.space_id=sm.space_id
