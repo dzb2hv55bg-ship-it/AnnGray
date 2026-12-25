@@ -74,6 +74,7 @@ fun CameraScreen(
     roomNames: List<Pair<String, String>> = emptyList(),
     verifiedOwnerId: String,
     selectedRoomId: String? = null,
+    maxDurationMs: Long = 2000L,
     onRoomSelected: (String) -> Unit = {},
     onSaved: (File, Long) -> Unit,
     onClose: () -> Unit
@@ -82,6 +83,8 @@ fun CameraScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val cameraWorkScope = rememberCoroutineScope()
+    val maxDurationSeconds = (maxDurationMs / 1000L).toInt().coerceIn(2, 10)
+    val effectiveMaxDurationMs = maxDurationSeconds * 1000L
     var hasCameraPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -103,7 +106,7 @@ fun CameraScreen(
     var startedAt by remember { mutableStateOf(0L) }
     var activeOutput by remember { mutableStateOf<File?>(null) }
     val cancelledPaths = remember { mutableSetOf<String>() }
-    var secondsLeft by remember { mutableIntStateOf(5) }
+    var secondsLeft by remember { mutableIntStateOf(2) }
     var secondsElapsed by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf(MomentoFilter.NONE) }
@@ -149,7 +152,7 @@ fun CameraScreen(
         val options = FileOutputOptions.Builder(output).build()
         errorMessage = null
         secondsElapsed = 0
-        secondsLeft = 5
+        secondsLeft = maxDurationSeconds
         isBusy = true
         activeOutput = output
         try {
@@ -173,7 +176,7 @@ fun CameraScreen(
                                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                             } catch (_: Exception) { null }
                             finally { try { retriever.release() } catch (_: Exception) { } }
-                            if (duration != null && duration in 2_000L..5_000L) {
+                            if (duration != null && duration in 2_000L..effectiveMaxDurationMs) {
                                 // Filtering is suspend work. Keep the UI responsive and prevent a
                                 // second capture until the finalized file has been handed off.
                                 cameraWorkScope.launch {
@@ -226,9 +229,9 @@ fun CameraScreen(
         if (isRecording) {
             while (isRecording) {
                 val elapsed = SystemClock.elapsedRealtime() - startedAt
-                secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(5)
-                secondsLeft = (5 - secondsElapsed).coerceAtLeast(0)
-                if (elapsed >= 4_800L) {
+                secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(maxDurationSeconds)
+                secondsLeft = (maxDurationSeconds - secondsElapsed).coerceAtLeast(0)
+                if (elapsed >= effectiveMaxDurationMs - 200L) {
                     recording?.stop()
                     break
                 }
@@ -248,7 +251,7 @@ fun CameraScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Закрыть") }
-            Text(if (isRecording) "Запись: ${secondsLeft}с" else "Момент 2–5 секунд", color = Color.White)
+            Text(if (isRecording) "Запись: ${secondsLeft}с" else "Момент 2–$maxDurationSeconds секунд", color = Color.White)
         }
 
         if (!isBusy && roomNames.isNotEmpty()) {
@@ -336,7 +339,7 @@ fun CameraScreen(
         MomentoRecordingStatus(isRecording, secondsElapsed)
         if (isRecording) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MomentoRecordProgressRing(progress = secondsElapsed / 5f)
+                MomentoRecordProgressRing(progress = secondsElapsed.toFloat() / maxDurationSeconds.toFloat())
             }
         }
         Text(if (isRecording) "Не закрывай камеру до сохранения" else "Только камера · без загрузки готовых видео",
