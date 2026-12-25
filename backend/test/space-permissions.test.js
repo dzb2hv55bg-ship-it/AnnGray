@@ -18,6 +18,7 @@ test('permission vocabulary is explicit and bounded',()=>{
   for(const body of [
     {name:'x',permissions:[]},
     {name:'Valid',permissions:['owner.transfer']},
+    {name:'Valid',permissions:['roles.manage']},
     {name:'Valid',permissions:['moments.add','moments.add']},
     {name:'Valid',permissions:'moments.add'},
     {name:'Valid',permissions:Array(20).fill('moments.add')},
