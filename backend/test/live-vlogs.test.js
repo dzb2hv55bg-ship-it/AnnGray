@@ -13,17 +13,17 @@ test('UUID path and ownership checks reject malformed and private public access'
  assert.equal(isVisibleRoom({owner_id:A,viewer_id:B,visibility:'PUBLIC',published_at:new Date()}),true);
 });
 test('publishing requires owned public room containing ready video',async()=>{
- let sql='';const db={query:async(q,params)=>{sql=q;if(q.includes('UPDATE spaces')) {assert.deepEqual(params,[ROOM,A]);return result([{id:ROOM,published_at:'now'}]);}assert.deepEqual(params,[ROOM]);return result();}};
+ let sql='';const db={query:async(q,params)=>{sql=q;if(q.includes('sr.permissions'))return result([{allowed:true}]);if(q.includes('UPDATE spaces')) {assert.deepEqual(params,[ROOM]);return result([{id:ROOM,published_at:'now'}]);}assert.deepEqual(params,[ROOM]);return result();}};
  assert.deepEqual(await publishRoom(db,A,ROOM),{room:{id:ROOM,published_at:'now'}});
  assert.match(sql,/room_updates/);
  assert.deepEqual(await publishRoom({query:async()=>result()},A,ROOM),{error:'ROOM_NOT_PUBLISHABLE'});
 });
 test('attach is transactional, owner-bound, idempotent and emits public update',async()=>{
- const queries=[];const client={query:async(q)=>{queries.push(q);return q.includes('SELECT s.id')?result([{visibility:'PUBLIC',published_at:'now'}]):result();},release(){}};
+ const queries=[];const client={query:async(q)=>{queries.push(q);return q.includes('sr.permissions')?result([{allowed:true}]):q.includes('SELECT s.id')?result([{visibility:'PUBLIC',published_at:'now'}]):result();},release(){}};
  const db={connect:async()=>client};
  assert.deepEqual(await attachMoment(db,A,ROOM,MOMENT),{spaceId:ROOM,momentId:MOMENT});
  assert.ok(queries.some(q=>q.includes('ON CONFLICT DO NOTHING')));
- assert.ok(queries.some(q=>q.includes('room_updates')));
+ assert.ok(queries.some(q=>q.includes('room_updates')));\n assert.doesNotMatch(queries.find(q=>q.includes('SELECT s.id')),/s.owner_id=\\$2/);
  assert.equal(queries.at(-1),'COMMIT');
 });
 test('private room moment cannot be attached by another account',async()=>{
