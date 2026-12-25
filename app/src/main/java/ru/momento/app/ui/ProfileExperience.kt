@@ -36,6 +36,8 @@ internal fun ProfileExperience(
     onOpenArchive: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenCapsules: () -> Unit,
+    onOpenTips: () -> Unit = {},
+    onOpenChangelog: () -> Unit = {},
     onRecord: () -> Unit
 ) {
     val stats = remember(moments) { computeProfileStats(moments) }
@@ -48,6 +50,7 @@ internal fun ProfileExperience(
         item { MomentoProfileIdentityCard(accountId) }
         item { avatarSection() }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
+        item { DayMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoYearInMoments(moments = moments) }
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
         item { authSection() }
@@ -57,6 +60,9 @@ internal fun ProfileExperience(
         item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
         item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
         item { Button(onClick = onOpenCapsules, modifier = Modifier.fillMaxWidth()) { Text("Капсулы времени") } }
+        item { OutlinedButton(onClick = onOpenTips, modifier = Modifier.fillMaxWidth()) { Text("Советы по съёмке") } }
+        item { OutlinedButton(onClick = onOpenChangelog, modifier = Modifier.fillMaxWidth()) { Text("Что изменилось") } }
+        item { MomentoReferralCard() }
         item { MomentoSectionTitle("Приватность и данные") }
         item { MomentoProfilePrivacyCard(publicRoomCount) }
         item { MomentoLegalSection() }
@@ -70,11 +76,14 @@ internal data class ProfileStats(
     val streakDays: Int,
     val bestStreakDays: Int,
     val thisWeekMoments: Int,
-    val firstMomentEpochDay: Int?
+    val firstMomentEpochDay: Int?,
+    val monthMoments: Int = 0,
+    val monthActiveDays: Int = 0,
+    val monthSeconds: Long = 0L
 )
 
 private fun computeProfileStats(moments: List<LocalMoment>): ProfileStats {
-    if (moments.isEmpty()) return ProfileStats(0, 0, 0, 0, null)
+    if (moments.isEmpty()) return ProfileStats(0, 0, 0, 0, null, 0, 0, 0)
     val epochDays = moments.map { TimeUnit.MILLISECONDS.toDays(it.capturedAtMillis).toInt() }.sorted()
     val today = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis()).toInt()
     // Streak: consecutive days ending today or yesterday with at least one moment.
@@ -93,7 +102,13 @@ private fun computeProfileStats(moments: List<LocalMoment>): ProfileStats {
     }
     val weekAgo = today - 6
     val thisWeek = epochDays.count { it >= weekAgo }
-    return ProfileStats(epochDays.size, streak, best, thisWeek, epochDays.first())
+    // Month stats: clips, active days and total seconds over the last 30 days.
+    val monthAgoMillis = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+    val monthMomentsList = moments.filter { it.capturedAtMillis >= monthAgoMillis }
+    val monthActiveDays = monthMomentsList.map { TimeUnit.MILLISECONDS.toDays(it.capturedAtMillis) }.toSet().size
+    val monthSeconds = monthMomentsList.sumOf { it.durationMillis } / 1000
+    return ProfileStats(epochDays.size, streak, best, thisWeek, epochDays.first(),
+        monthMomentsList.size, monthActiveDays, monthSeconds)
 }
 
 @Composable
@@ -111,6 +126,11 @@ private fun MomentoProfileStatsCard(stats: ProfileStats, roomCount: Int, publicR
                 StatCell("Комнат", roomCount.toString(), Modifier.weight(1f))
                 StatCell("Публичных", publicRoomCount.toString(), Modifier.weight(1f))
                 StatCell("Рекорд стрика", stats.bestStreakDays.toString(), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCell("За месяц", stats.monthMoments.toString(), Modifier.weight(1f))
+                StatCell("Дней в месяце", stats.monthActiveDays.toString(), Modifier.weight(1f))
+                StatCell("Секунд", stats.monthSeconds.toString(), Modifier.weight(1f))
             }
             if (stats.streakDays > 0) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

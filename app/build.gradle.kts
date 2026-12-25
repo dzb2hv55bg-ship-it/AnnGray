@@ -118,6 +118,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.video)
     implementation(libs.androidx.media3.exoplayer)
+    implementation("androidx.media3:media3-transformer:1.8.0")
+    implementation("androidx.media3:media3-effect:1.8.0")
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.camera.view)
 

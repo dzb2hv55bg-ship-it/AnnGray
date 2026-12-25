@@ -23,10 +23,12 @@ import kotlinx.coroutines.withContext
 import ru.momento.app.BuildConfig
 import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteSpace
+import ru.momento.app.data.LocalAccountStore
+import ru.momento.app.data.LocalMomentDatabase
 
 /** Guest is a UI state, never an implicit account or a substitute for an access token. */
 @Composable
-fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> Unit) {
+fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> Unit, onRecord: () -> Unit = {}) {
     var rooms by remember { mutableStateOf<List<RemoteSpace>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(false) } // demo catalog fills in when API is absent
@@ -86,9 +88,15 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
             when (selectedTab) {
                 0 -> {
                     MomentoSectionTitle("Жизнь в моментах", "Твои настоящие 2–5 секунд")
-                    Text("Снимай короткие видео здесь и сейчас — 2–5 секунд.",
+                    Text("Снимай короткие видео здесь и сейчас — 2–5 секунд. Без регистрации: моменты сохраняются на этом устройстве.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MomentoPrimaryAction("Войти, чтобы записать момент", onPublish)
+                    MomentoPrimaryAction("Записать момент", onRecord)
+                    MomentoInfoCard(
+                        title = "Хочешь делиться моментами?",
+                        message = "Локальные моменты видны только тебе. Войди в аккаунт, чтобы публиковать их в комнаты, собирать реакции и не потерять архив при смене телефона.",
+                        action = "Войти в аккаунт",
+                        onAction = onSignIn
+                    )
                 }
                 1 -> {
                     MomentoSectionTitle("Комнаты", "Публичные комнаты и поиск по интересам")
@@ -114,7 +122,7 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                 }
                 else -> {
                     MomentoSectionTitle("Гостевой профиль")
-                    Text("Ты смотришь MOMENTO без регистрации. Аккаунт понадобится для публикации и подписок.",
+                    Text("Ты пользуешься MOMENTO без регистрации: запись и архив работают на устройстве. Аккаунт нужен для публикации, комнат и подписок.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
                     OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text("Вернуться ко входу") }
