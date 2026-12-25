@@ -5,13 +5,13 @@ export const SPACE_PERMISSIONS = Object.freeze([
   'timeline.pin','comments.create','comments.moderate',
   'film.view','film.edit','film.export',
 ]);
-const permissionSet = new Set(SPACE_PERMISSIONS);
+const permissionSet = new Set(SPACE_PERMISSIONS.filter(permission => permission !== 'roles.manage'));
 
 export function validateSpaceRoleInput(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const permissions = body?.permissions;
   if (name.length < 2 || name.length > 40) return { error: 'INVALID_ROLE_NAME' };
-  if (!Array.isArray(permissions) || permissions.length > SPACE_PERMISSIONS.length ||
+  if (!Array.isArray(permissions) || permissions.length > permissionSet.size ||
       permissions.some(p => typeof p !== 'string' || !permissionSet.has(p)) ||
       new Set(permissions).size !== permissions.length) return { error: 'INVALID_ROLE_PERMISSIONS' };
   return { value: { name, permissions: [...permissions].sort() } };
