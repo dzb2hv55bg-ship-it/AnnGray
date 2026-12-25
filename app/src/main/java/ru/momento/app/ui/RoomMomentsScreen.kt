@@ -52,6 +52,13 @@ fun RoomMomentsScreen(
     accessToken: String? = null,
     apiClient: MomentoApiClient? = null
 ) {
+    val reminderContext = LocalContext.current
+    var reminderTarget by remember(room.id) {
+        mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.recordingTarget(reminderContext)?.first == room.id)
+    }
+    LaunchedEffect(room.id) {
+        reminderTarget = ru.momento.app.data.RoomAlarmScheduler.recordingTarget(reminderContext)?.first == room.id
+    }
     var pinnedMomentIds by remember(room.id) { mutableStateOf(pinned.toSet()) }
     var pinError by remember(room.id) { mutableStateOf<String?>(null) }
     var canPinMoments by remember(room.id) { mutableStateOf(false) }
@@ -87,7 +94,20 @@ fun RoomMomentsScreen(
                 Text(if (room.status == "PUBLISHED") "Опубликовать новые моменты" else if (room.publicationRequested) "Ожидает публикации" else "Опубликовать открытый влог")
             }
         }
-        Text("Напоминания настраиваются в профиле: пять случайных сигналов на аккаунт, а не на комнату.",
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val next = !reminderTarget
+                ru.momento.app.data.RoomAlarmScheduler.selectRecordingTarget(
+                    reminderContext,
+                    if (next) room.id else null,
+                    if (next) room.name else null
+                )
+                reminderTarget = next
+            }) {
+                Text(if (reminderTarget) "🔔 Напоминания для этой комнаты включены" else "🔔 Напоминать записать момент здесь")
+            }
+        }
+        Text("Частоту и время напоминаний можно изменить в профиле. Одновременно выбирается одна комната для записи.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         pinError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (pinnedMomentIds.isNotEmpty()) Text("📌 Закреплено важных моментов: ${pinnedMomentIds.size}", style = MaterialTheme.typography.labelLarge)
