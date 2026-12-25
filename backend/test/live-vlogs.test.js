@@ -13,10 +13,19 @@ test('UUID path and ownership checks reject malformed and private public access'
  assert.equal(isVisibleRoom({owner_id:A,viewer_id:B,visibility:'PUBLIC',published_at:new Date()}),true);
 });
 test('publishing requires owned public room containing ready video',async()=>{
- let sql='';const db={query:async(q,params)=>{sql=q;if(q.includes('sr.permissions'))return result([{allowed:true}]);if(q.includes('UPDATE spaces')) {assert.deepEqual(params,[ROOM]);return result([{id:ROOM,published_at:'now'}]);}assert.deepEqual(params,[ROOM]);return result();}};
- assert.deepEqual(await publishRoom(db,A,ROOM),{room:{id:ROOM,published_at:'now'}});
- assert.match(sql,/room_updates/);
- assert.deepEqual(await publishRoom({query:async()=>result()},A,ROOM),{error:'FORBIDDEN'});
+ const queries=[];
+ const client={query:async(q,params)=>{
+  queries.push(q);
+  if(q==='BEGIN'||q==='COMMIT'||q==='ROLLBACK')return result();
+  if(q.includes('SELECT id FROM spaces'))return result([{id:ROOM}]);
+  if(q.includes('sr.permissions'))return result([{allowed:true}]);
+  if(q.includes('UPDATE spaces')){assert.deepEqual(params,[ROOM]);return result([{id:ROOM,published_at:'now'}]);}
+  return result();
+ },release(){}};
+ assert.deepEqual(await publishRoom({connect:async()=>client},A,ROOM),{room:{id:ROOM,published_at:'now'}});
+ assert.ok(queries.some(q=>q.includes('room_updates')));
+ const denied={query:async(q)=>q.includes('SELECT id FROM spaces')?result([{id:ROOM}]):result(),release(){}};
+ assert.deepEqual(await publishRoom({connect:async()=>denied},A,ROOM),{error:'FORBIDDEN'});
 });
 test('attach is transactional, owner-bound, idempotent and emits public update',async()=>{
  const queries=[];const client={query:async(q)=>{queries.push(q);return q.includes('sr.permissions')?result([{allowed:true}]):q.includes('SELECT s.id')?result([{visibility:'PUBLIC',published_at:'now'}]):result();},release(){}};
@@ -29,7 +38,7 @@ test('attach is transactional, owner-bound, idempotent and emits public update',
 });
 test('private room moment cannot be attached by another account',async()=>{
  const queries=[];const client={query:async(q)=>{queries.push(q);return result();},release(){}};
- assert.deepEqual(await attachMoment({connect:async()=>client},B,ROOM,MOMENT),{error:'FORBIDDEN'});
+ assert.deepEqual(await attachMoment({connect:async()=>client},B,ROOM,MOMENT),{error:'FORBIDDEN_OR_MISSING'});
  assert.equal(queries.at(-1),'ROLLBACK');
 });
 test('follow and unfollow room/author are idempotent and access-scoped',async()=>{
