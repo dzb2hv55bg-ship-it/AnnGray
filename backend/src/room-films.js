@@ -85,15 +85,15 @@ export async function saveRoomFilm(pool,userId,spaceId,input) {
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
-    if(!await hasSpacePermission(client,userId,spaceId,'film.edit')) {
-      await client.query('ROLLBACK');
-      return {error:'FORBIDDEN'};
-    }
     const room=await client.query(
       'SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL AND completed_at IS NULL FOR UPDATE',
       [spaceId],
     );
     if(!room.rowCount){await client.query('ROLLBACK');return {error:'ROOM_NOT_EDITABLE'};}
+    if(!await hasSpacePermission(client,userId,spaceId,'film.edit')) {
+      await client.query('ROLLBACK');
+      return {error:'FORBIDDEN'};
+    }
     let project=await client.query('SELECT id,revision FROM room_film_projects WHERE space_id=$1 FOR UPDATE',[spaceId]);
     if(project.rowCount && project.rows[0].revision!==input.expectedRevision) {
       await client.query('ROLLBACK');
