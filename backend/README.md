@@ -15,7 +15,7 @@ This is an initial server implementation, not a deployed service or production-r
 - `POST /v1/spaces/{spaceId}/invites` — issue a cryptographically random invite; only its SHA-256 hash is stored; raw token is returned once. Owners, admins and moderators may create invites.
 - `DELETE /v1/spaces/{spaceId}/invites/{inviteId}` — revoke an invite. Only owners and admins may revoke it.
 - `POST /v1/invites/{token}/accept` — transactionally validate expiry/revocation/use limit, check block relations and age profiles, and add membership.
-- `GET /v1/spaces/{spaceId}/moments` — room timeline, restricted to visible moments and ready media.
+- `GET /v1/spaces/{spaceId}/moments` — room timeline, restricted to visible moments and ready media; room members also need `timeline.read` (published public rooms remain readable to non-members).
 - `GET /v1/spaces/{spaceId}/pinned-moments` — list important moments pinned in the room, respecting room visibility and user blocks.
 - `PUT /v1/spaces/{spaceId}/moments/{momentId}/pin` and `DELETE` on the same path — pin/unpin a moment; requires the server-side `timeline.pin` permission and the moment must already be attached to the room.
 
@@ -111,7 +111,7 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - The room creator remains the sole authority for role management and role assignment; granting a `roles.manage` string to another custom role does not bypass this ownership rule.
 - The old enum column is retained for migration compatibility; new authorization decisions use the assigned `space_roles.permissions` record, not client-supplied role names.
 - The Android room details screen exposes a role editor for server-synced rooms. The owner can create/edit/delete unused custom roles and assign them to existing members. Local-only guest rooms intentionally do not show server role management.
-- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, join-request review, member removal, and pinning/unpinning important room moments. Other permission keys remain reserved for room editing, comment moderation, and additional film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
+- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, join-request review, member removal, `timeline.read` for room members, and pinning/unpinning important room moments. Other permission keys remain reserved for room editing, comment moderation, and additional film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
 
 
 ### Important room moments (0.47.3)
