@@ -22,6 +22,7 @@ import ru.momento.app.data.LocalMoment
 import ru.momento.app.data.LocalSpace
 import ru.momento.app.data.RoomMomentLink
 import ru.momento.app.network.MomentoApiClient
+import kotlinx.coroutines.launch
 
 /** Room editor. Server role management is available only for authenticated, server-synced rooms. */
 @Composable
@@ -51,6 +52,18 @@ fun RoomMomentsScreen(
     accessToken: String? = null,
     apiClient: MomentoApiClient? = null
 ) {
+    var pinnedMomentIds by remember(room.id) { mutableStateOf(pinned.toSet()) }
+    var pinError by remember(room.id) { mutableStateOf<String?>(null) }
+    val pinScope = rememberCoroutineScope()
+    LaunchedEffect(pinned, remoteRoomId, accessToken, apiClient) {
+        if (remoteRoomId.isNullOrBlank() || accessToken.isNullOrBlank() || apiClient == null) {
+            pinnedMomentIds = pinned.toSet()
+        } else {
+            runCatching { apiClient.listPinnedRoomMomentIds(accessToken, remoteRoomId) }
+                .onSuccess { pinnedMomentIds = it; pinError = null }
+                .onFailure { pinError = it.message ?: "Не удалось загрузить закреплённые моменты" }
+        }
+    }
     var showRoles by remember(room.id) { mutableStateOf(false) }
     var showFilm by remember(room.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -68,6 +81,8 @@ fun RoomMomentsScreen(
         }
         Text("Напоминания настраиваются в профиле: пять случайных сигналов на аккаунт, а не на комнату.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        pinError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (pinnedMomentIds.isNotEmpty()) Text("📌 Закреплено важных моментов: ${pinnedMomentIds.size}", style = MaterialTheme.typography.labelLarge)
         if (links.isEmpty()) MomentoEmptyState(emoji = "🎥", title = "В комнате пока нет моментов",
             message = "Запиши первый живой момент — он появится здесь.", actionLabel = "Записать", onAction = onRecord)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -88,8 +103,25 @@ fun RoomMomentsScreen(
                                     Text(if (active) "$emoji ✓" else emoji)
                                 }
                             }
-                            TextButton(onClick = { onPin(link.momentId) }) {
-                                Text(if (pinned.contains(link.momentId)) "📌 ✓" else "📌")
+                            val isPinned = pinnedMomentIds.contains(link.momentId)
+                            TextButton(onClick = {
+                                val nextPinned = !isPinned
+                                if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+                                    pinScope.launch {
+                                        runCatching { apiClient.setRoomMomentPinned(accessToken, remoteRoomId, link.momentId, nextPinned) }
+                                            .onSuccess {
+                                                pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
+                                                onPin(link.momentId)
+                                                pinError = null
+                                            }
+                                            .onFailure { pinError = it.message ?: "Не удалось изменить закрепление" }
+                                    }
+                                } else {
+                                    pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
+                                    onPin(link.momentId)
+                                }
+                            }) {
+                                Text(if (isPinned) "📌 ✓" else "📌")
                             }
                             TextButton(onClick = { onCapsule(link.momentId) }) { Text("⏳") }
                         }
