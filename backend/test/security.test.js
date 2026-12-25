@@ -73,7 +73,7 @@ test('invite revocation requires owner/admin permission and commits the revoke',
   const client = {
     async query(sql) {
       statements.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
-      if (sql.includes('SELECT sm.role')) return { rowCount: 1, rows: [{ role: 'ADMIN' }] };
+      if (sql.includes('sr.permissions')) return { rowCount: 1, rows: [{}] };
       if (sql.includes('UPDATE space_invites')) return { rowCount: 1, rows: [{ id: 'invite-1', revoked_at: '2026-11-20T10:00:00Z' }] };
       return { rowCount: 0, rows: [] };
     },
@@ -90,7 +90,7 @@ test('invite revocation is denied to ordinary members', async () => {
   const client = {
     async query(sql) {
       statements.push(sql.trim());
-      if (sql.includes('SELECT sm.role')) return { rowCount: 1, rows: [{ role: 'MEMBER' }] };
+      if (sql.includes('sr.permissions')) return { rowCount: 0, rows: [] };
       return { rowCount: 0, rows: [] };
     },
     release() {},
@@ -177,7 +177,7 @@ test('moderator approval rechecks safety and adds membership transactionally', a
   const client = {
     async query(sql) {
       statements.push(sql.trim());
-      if (sql.includes('SELECT role FROM space_members')) return { rowCount: 1, rows: [{ role: 'MODERATOR' }] };
+      if (sql.includes('sr.permissions')) return { rowCount: 1, rows: [{}] };
       if (sql.includes('SELECT jr.user_id')) return { rowCount: 1, rows: [{ user_id: 'applicant-1', status: 'PENDING', visibility: 'PUBLIC', join_policy: 'APPROVAL', archived_at: null }] };
       if (sql.includes('FROM user_blocks b')) return { rowCount: 0, rows: [] };
       if (sql.includes('LEFT JOIN user_age_profiles')) return { rowCount: 2, rows: [{ user_id: 'applicant-1', age_band: 'ADULT' }, { user_id: 'owner-1', age_band: 'ADULT' }] };
@@ -199,7 +199,7 @@ test('ordinary member cannot review a join request', async () => {
   const client = {
     async query(sql) {
       statements.push(sql.trim());
-      if (sql.includes('SELECT role FROM space_members')) return { rowCount: 0, rows: [] };
+      if (sql.includes('sr.permissions')) return { rowCount: 0, rows: [] };
       return { rowCount: 0, rows: [] };
     },
     release() {},
