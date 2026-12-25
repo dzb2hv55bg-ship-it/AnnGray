@@ -41,7 +41,7 @@ class DayMovieExporter(private val context: Context) {
         outputFile.delete()
         isComplete = false; failure = null
         val items = moments.map { EditedMediaItem.Builder(MediaItem.fromUri(File(it.localPath).toURI())).build() }
-        val composition = Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items)).build()
+        val composition = Composition.Builder(EditedMediaItemSequence.Builder(items, false).build()).build()
         transformer.start(composition, outputFile.absolutePath)
         while (!isComplete && failure == null) Thread.sleep(200)
         failure?.let { throw it }
