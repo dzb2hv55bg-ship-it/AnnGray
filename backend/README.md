@@ -102,6 +102,7 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - API:
   - `GET /v1/spaces/{spaceId}/roles`
   - `GET /v1/spaces/{spaceId}/members`
+  - `DELETE /v1/spaces/{spaceId}/members/{userId}` (requires `members.remove`; creator and self-removal are protected)
   - `POST /v1/spaces/{spaceId}/roles` with `{ "name": "...", "permissions": ["moments.add"] }`
   - `PATCH /v1/spaces/{spaceId}/roles/{roleId}`
   - `DELETE /v1/spaces/{spaceId}/roles/{roleId}` (a role assigned to a member cannot be deleted)
@@ -110,7 +111,7 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - The room creator remains the sole authority for role management and role assignment; granting a `roles.manage` string to another custom role does not bypass this ownership rule.
 - The old enum column is retained for migration compatibility; new authorization decisions use the assigned `space_roles.permissions` record, not client-supplied role names.
 - The Android room details screen exposes a role editor for server-synced rooms. The owner can create/edit/delete unused custom roles and assign them to existing members. Local-only guest rooms intentionally do not show server role management.
-- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, join-request review, member removal, and pinning/unpinning important room moments. Other permission keys remain reserved for room editing, member removal, comment moderation, and additional film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
+- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, join-request review, member removal, and pinning/unpinning important room moments. Other permission keys remain reserved for room editing, comment moderation, and additional film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
 
 
 ### Important room moments (0.47.3)
