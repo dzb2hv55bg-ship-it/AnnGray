@@ -19,6 +19,7 @@ import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscr
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
 import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
+import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -626,6 +627,21 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/v1/me/subscription-updates') {
       return send(res,200,await getSubscriptionUpdates(pool,userId));
+    }
+    const roomFilm = /^\/v1\/spaces\/([0-9a-f-]{36})\/film$/i.exec(url.pathname);
+    if (roomFilm && isUuid(roomFilm[1]) && req.method === 'GET') {
+      const result = await getRoomFilm(pool,userId,roomFilm[1]);
+      return send(res,result.error?403:200,result);
+    }
+    if (roomFilm && isUuid(roomFilm[1]) && req.method === 'PUT') {
+      const body = await readJson(req);
+      const validation = validateRoomFilmInput(body);
+      if (validation.error) return send(res,422,{error:validation.error});
+      const result = await saveRoomFilm(pool,userId,roomFilm[1],validation.value);
+      const status = result.error === 'FORBIDDEN' ? 403 :
+        result.error === 'FILM_REVISION_CONFLICT' || result.error === 'ROOM_NOT_EDITABLE' ? 409 :
+        result.error ? 422 : 200;
+      return send(res,status,result);
     }
     const roomMembers = /^\/v1\/spaces\/([0-9a-f-]{36})\/members$/i.exec(url.pathname);
     if (roomMembers && isUuid(roomMembers[1]) && req.method === 'GET') {
