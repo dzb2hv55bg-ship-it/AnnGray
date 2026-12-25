@@ -23,7 +23,7 @@ This is an initial server implementation, not a deployed service or production-r
 
 1. Install Node.js 22+ and Docker Compose.
 2. Start PostgreSQL: `docker compose up -d postgres` from this directory.
-3. Apply all migrations in `backend/db/migrations/` from repository root in numeric order (currently `001` through `011`). For example:
+3. Apply all migrations in `backend/db/migrations/` from repository root in numeric order (currently `001` through `012`). For example:
 
    `for f in backend/db/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done`
 
@@ -116,7 +116,7 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 
 ### Important room moments (0.47.3)
 
-- Migration `011_room_pins.sql` stores pins per room using a composite foreign key to `moment_audiences`; a moment cannot be pinned into a room unless it is already attached there.
+- Migration `012_room_pins.sql` stores pins per room using a composite foreign key to `moment_audiences`; a moment cannot be pinned into a room unless it is already attached there.
 - `timeline.pin` is enforced by the server for both pin and unpin. Only visible moments with ready media can be pinned.
 - The pinned-moments endpoint checks room visibility and blocks, and omits deleted, hidden, or unavailable media.
 - No separate dependency was adopted: a targeted GitHub repository search did not surface a maintained, license-verified implementation suitable for this room-scoped PostgreSQL relation. The implementation uses MOMENTO's existing schema and deny-by-default permission module.
