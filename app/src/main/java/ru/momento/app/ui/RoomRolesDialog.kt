@@ -69,6 +69,8 @@ fun RoomRolesDialog(
     var roles by remember(roomId) { mutableStateOf<List<RemoteSpaceRole>>(emptyList()) }
     var members by remember(roomId) { mutableStateOf<List<RemoteSpaceMember>>(emptyList()) }
     var canManage by remember(roomId) { mutableStateOf(false) }
+    var canRemove by remember(roomId) { mutableStateOf(false) }
+    var memberToRemove by remember(roomId) { mutableStateOf<RemoteSpaceMember?>(null) }
     var loading by remember(roomId) { mutableStateOf(true) }
     var error by remember(roomId) { mutableStateOf<String?>(null) }
     var roleName by remember(roomId) { mutableStateOf("") }
@@ -84,6 +86,7 @@ fun RoomRolesDialog(
             roles = roleResult.items
             members = memberResult.items
             canManage = roleResult.canManage && memberResult.canManage
+            canRemove = memberResult.canRemove
             error = null
         } catch (failure: Exception) {
             error = failure.message ?: "Не удалось загрузить роли комнаты"
@@ -182,8 +185,10 @@ fun RoomRolesDialog(
                         member = member,
                         roles = roles.filter { it.roleKey != "OWNER" },
                         canManage = canManage && member.roleKey != "OWNER",
+                        canRemove = canRemove && member.roleKey != "OWNER",
                         expanded = expandedMemberId == member.userId,
                         onExpand = { expandedMemberId = if (expandedMemberId == member.userId) null else member.userId },
+                        onRemove = { memberToRemove = member },
                         onAssign = { role ->
                             expandedMemberId = null
                             scope.launch {
@@ -201,6 +206,24 @@ fun RoomRolesDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Готово") } }
     )
+    memberToRemove?.let { member ->
+        AlertDialog(
+            onDismissRequest = { memberToRemove = null },
+            title = { Text("Удалить участника?") },
+            text = { Text("Участник потеряет доступ к этой комнате. Его аккаунт и личные моменты останутся.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    memberToRemove = null
+                    scope.launch {
+                        runCatching { client.removeSpaceMember(accessToken, roomId, member.userId) }
+                            .onSuccess { reload() }
+                            .onFailure { error = it.message ?: "Не удалось удалить участника" }
+                    }
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { memberToRemove = null }) { Text("Отмена") } }
+        )
+    }
 }
 
 @Composable
@@ -208,14 +231,19 @@ private fun MemberRoleRow(
     member: RemoteSpaceMember,
     roles: List<RemoteSpaceRole>,
     canManage: Boolean,
+    canRemove: Boolean,
     expanded: Boolean,
     onExpand: () -> Unit,
+    onRemove: () -> Unit,
     onAssign: (RemoteSpaceRole) -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
             Text(member.displayName, style = MaterialTheme.typography.bodyMedium)
             Text(member.roleName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (canRemove) {
+            TextButton(onClick = onRemove) { Text("Удалить") }
         }
         if (canManage) {
             Box {
