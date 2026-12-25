@@ -123,5 +123,5 @@ test('member removal requires members.remove and protects owner and self',async(
 test('member removal cannot remove room creator',async()=>{
   const client={query:async(sql)=>sql==='BEGIN'||sql==='ROLLBACK'?rows():sql.includes('SELECT owner_id FROM spaces')?rows([{owner_id:USER}]):rows([{allowed:true}]),release(){}};
   const {removeSpaceMember}=await import('../src/space-permissions.js');
-  assert.deepEqual(await removeSpaceMember({connect:async()=>client},OTHER,ROOM,USER),{error:'FORBIDDEN'});
+  assert.deepEqual(await removeSpaceMember({connect:async()=>client},OTHER,ROOM,USER),{error:'OWNER_PROTECTED'});
 });
