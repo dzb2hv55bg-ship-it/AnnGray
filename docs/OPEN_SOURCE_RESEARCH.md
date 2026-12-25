@@ -110,6 +110,15 @@ This register records repositories inspected before implementation. A repository
 - Transformer guide: https://developer.android.com/media/media3/transformer
 - Decision: use as primary API documentation for the shared-film export engine; no source code copied.
 
+
+### Matrix room pinned-events specification (reference only)
+- Repository: https://github.com/matrix-org/matrix-spec
+- Default branch: `main`; exact commit inspected: `a54c00c461d4d116d1e09355b7d37e7fef2d03c2` (2026-12-19).
+- Repository metadata inspected: not archived; Apache-2.0; 1,096 open issues at inspection.
+- Reviewed the `m.room.pinned_events` event schema and example.
+- Relevant design principle: pins are scoped to a room and reference existing room events rather than globally changing the underlying event.
+- Decision: **protocol reference only; no Matrix code or dependency imported**. MOMENTO uses its own room/moment IDs, permissions, and PostgreSQL model.
+
 ## Adoption rules
 1. Before importing code or adding a dependency, inspect the exact file, upstream commit, license and notices, dependency tree, maintenance state, known vulnerabilities, and compatibility with MOMENTO's Kotlin/Compose/AGP versions.
 2. Keep any imported code minimal and attributable. Record exact file paths, commit SHA, license, modifications, and NOTICE/attribution requirements here.
