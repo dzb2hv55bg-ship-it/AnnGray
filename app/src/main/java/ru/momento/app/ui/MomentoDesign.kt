@@ -290,14 +290,19 @@ val momentoInterests = listOf("Аниме", "Кино", "Бизнес", "Евр�
 
 @Composable
 fun MomentoInterestChips(selected: String?, onSelect: (String?) -> Unit) {
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        androidx.compose.foundation.lazy.items(momentoInterests) { interest ->
-            val isSelected = interest == selected
-            androidx.compose.material3.FilterChip(
-                selected = isSelected,
-                onClick = { onSelect(if (isSelected) null else interest) },
-                label = { androidx.compose.material3.Text(interest) }
-            )
+    androidx.compose.foundation.horizontalScroll(androidx.compose.foundation.rememberScrollState()).let { scroll ->
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            modifier = androidx.compose.ui.Modifier.then(scroll)
+        ) {
+            momentoInterests.forEach { interest ->
+                val isSelected = interest == selected
+                androidx.compose.material3.FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelect(if (isSelected) null else interest) },
+                    label = { androidx.compose.material3.Text(interest) }
+                )
+            }
         }
     }
 }
