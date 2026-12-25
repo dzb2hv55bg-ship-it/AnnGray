@@ -304,7 +304,8 @@ class MomentoApiClient(
                     displayName = item.optString("display_name", "Участник"),
                     roleId = item.getString("role_id"),
                     roleName = item.optString("role_name", "Участник"),
-                    roleKey = if (item.isNull("role_key")) null else item.optString("role_key")
+                    roleKey = if (item.isNull("role_key")) null else item.optString("role_key"),
+                    isSelf = item.optBoolean("is_self",false)
                 ))
             }
         }
