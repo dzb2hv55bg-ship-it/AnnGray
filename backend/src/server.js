@@ -20,6 +20,7 @@ import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberToke
 import { getEffectiveEntitlement } from './entitlements.js';
 import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole, removeSpaceMember } from './space-permissions.js';
 import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
+import { listPinnedRoomMoments, setRoomMomentPinned, removeSpaceMember } from './space-management.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
@@ -619,6 +620,27 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/v1/me/subscription-updates') {
       return send(res,200,await getSubscriptionUpdates(pool,userId));
+    }
+    const pinnedMoments = /^\/v1\/spaces\/([0-9a-f-]{36})\/pinned-moments$/i.exec(url.pathname);
+    if (pinnedMoments && isUuid(pinnedMoments[1]) && req.method === 'GET') {
+      const result = await listPinnedRoomMoments(pool,userId,pinnedMoments[1]);
+      return send(res,result.error?403:200,result);
+    }
+    const pinMoment = /^\/v1\/spaces\/([0-9a-f-]{36})\/moments\/([0-9a-f-]{36})\/pin$/i.exec(url.pathname);
+    if (pinMoment && isUuid(pinMoment[1]) && isUuid(pinMoment[2]) && ['PUT','DELETE'].includes(req.method)) {
+      const result = await setRoomMomentPinned(pool,userId,pinMoment[1],pinMoment[2],req.method==='PUT');
+      const status = result.error==='FORBIDDEN'?403:
+        result.error==='PIN_LIMIT_REACHED'||result.error==='ROOM_NOT_EDITABLE'?409:
+        result.error?422:200;
+      return send(res,status,result);
+    }
+    const removeMember = /^\/v1\/spaces\/([0-9a-f-]{36})\/members\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (removeMember && isUuid(removeMember[1]) && isUuid(removeMember[2]) && req.method === 'DELETE') {
+      const result = await removeSpaceMember(pool,userId,removeMember[1],removeMember[2]);
+      const status = result.error==='FORBIDDEN'?403:
+        result.error==='MEMBER_NOT_FOUND'||result.error==='ROOM_NOT_FOUND'?404:
+        result.error?409:200;
+      return send(res,status,result);
     }
     const roomFilm = /^\/v1\/spaces\/([0-9a-f-]{36})\/film$/i.exec(url.pathname);
     if (roomFilm && isUuid(roomFilm[1]) && req.method === 'GET') {
