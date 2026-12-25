@@ -36,6 +36,26 @@ export async function listSpaceRoles(pool,userId,spaceId) {
   return {items:result.rows};
 }
 
+export async function listSpaceMembers(pool,userId,spaceId) {
+  const room=await pool.query(
+    `SELECT s.owner_id FROM spaces s
+      WHERE s.id=$1 AND s.archived_at IS NULL
+        AND EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2)`,
+    [spaceId,userId],
+  );
+  if(!room.rowCount) return {error:'FORBIDDEN'};
+  const result=await pool.query(
+    `SELECT sm.user_id,u.display_name,sm.role_id,sr.name AS role_name,sr.role_key
+       FROM space_members sm
+       JOIN users u ON u.id=sm.user_id
+       JOIN space_roles sr ON sr.id=sm.role_id AND sr.space_id=sm.space_id
+      WHERE sm.space_id=$1
+      ORDER BY (sm.user_id=(SELECT owner_id FROM spaces WHERE id=$1)) DESC,sm.joined_at ASC`,
+    [spaceId],
+  );
+  return {items:result.rows,canManage:room.rows[0].owner_id===userId};
+}
+
 export async function createSpaceRole(pool,userId,spaceId,input) {
   const client=await pool.connect();
   try {
