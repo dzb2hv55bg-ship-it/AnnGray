@@ -124,3 +124,12 @@ This register records repositories inspected before implementation. A repository
 2. Keep any imported code minimal and attributable. Record exact file paths, commit SHA, license, modifications, and NOTICE/attribution requirements here.
 3. Do not copy proprietary competitor implementations. GPL/AGPL sources require a separate legal review and are not adopted by default.
 4. A passing build is necessary but does not prove camera behavior, synchronization correctness, security, or production readiness; add focused unit/integration/device tests.
+
+
+## Room recording reminders and scheduling
+
+- Research query: GitHub repositories for maintained Android/Kotlin WorkManager or room-specific recording reminder implementations.
+- Candidate inspected: https://github.com/android/architecture-components-samples — archived; not suitable as a maintained implementation source.
+- Candidate inspected: https://github.com/zawadz88/android-workmanager-sync-sample — community sync sample; not selected as a reminder implementation because MOMENTO already has a user-visible local alarm scheduler and the sample addresses background data sync rather than exact-time user reminders. No source was imported.
+- Search result: no maintained, license-verified repository with a directly reusable fit for MOMENTO's room-targeted recording reminder UX was selected.
+- Decision: keep the existing Android platform AlarmManager-based scheduler. It already persists one account-scoped reminder stream, supports exact-alarm permission fallback, avoids duplicate deliveries, and can launch directly into a selected room. The feature change only exposes the existing room target selector in the room UI; no dependency was added.
