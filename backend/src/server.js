@@ -197,8 +197,7 @@ async function issueGoogleNonce() {
      VALUES ($1, 'google', now() + interval '5 minutes')`,
     [digest],
   );
-  return nonce;
-}
+  return nonce;}
 async function consumeGoogleNonce(nonce) {
   if (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{40,64}$/.test(nonce)) return false;
   const digest = createHash('sha256').update(nonce, 'utf8').digest();
@@ -397,8 +396,7 @@ const server = http.createServer(async (req, res) => {
         });
       } catch (error) {
         const message = String(error.message || '');
-        const notConfigured = message.endsWith('_NOT_CONFIGURED');        const upstreamUnavailable = /HTTP_(408|425|429|5\d\d)/.test(message) || message.includes('fetch failed') || message.includes('timeout');
-        return send(res, notConfigured || upstreamUnavailable ? 503 : 401, {
+        const notConfigured = message.endsWith('_NOT_CONFIGURED');        const upstreamUnavailable = /HTTP_(408|425|429|5\d\d)/.test(message) || message.includes('fetch failed') || message.includes('timeout');        return send(res, notConfigured || upstreamUnavailable ? 503 : 401, {
           error: notConfigured ? 'PROVIDER_NOT_CONFIGURED' : upstreamUnavailable ? 'PROVIDER_TEMPORARILY_UNAVAILABLE' : 'PROVIDER_TOKEN_INVALID',
         });
       }
@@ -597,8 +595,7 @@ const server = http.createServer(async (req, res) => {
       const status = result.error === 'INVALID_CAPSULE_ID' ? 422 : result.error ? 404 : 200;
       return send(res, status, result);
     }    if (req.method === 'GET' && url.pathname === '/v1/me/capsules') {
-      return send(res, 200, await listCapsules(pool, userId));
-    }
+      return send(res, 200, await listCapsules(pool, userId));    }
     if (req.method === 'GET' && url.pathname === '/v1/me/calendar') {
       const options = parseCalendarOptions(url.searchParams);
       if (options.error) return send(res, 422, { error: options.error });
@@ -771,12 +768,12 @@ const server = http.createServer(async (req, res) => {
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
     }
-    const pinnedListMatch = /^\\/v1\\/spaces\\/([0-9a-f-]{36})\\/pinned-moments$/i.exec(url.pathname);
+    const pinnedListMatch = /^\/v1\/spaces\/([0-9a-f-]{36})\/pinned-moments$/i.exec(url.pathname);
     if (req.method === 'GET' && pinnedListMatch && isUuid(pinnedListMatch[1])) {
       const result = await listPinnedRoomMoments(pool,userId,pinnedListMatch[1]);
       return send(res,result.error?403:200,result);
     }
-    const pinMatch = /^\\/v1\\/spaces\\/([0-9a-f-]{36})\\/moments\\/([0-9a-f-]{36})\\/pin$/i.exec(url.pathname);
+    const pinMatch = /^\/v1\/spaces\/([0-9a-f-]{36})\/moments\/([0-9a-f-]{36})\/pin$/i.exec(url.pathname);
     if (pinMatch && isUuid(pinMatch[1]) && isUuid(pinMatch[2]) && ['PUT','DELETE'].includes(req.method)) {
       const result = req.method === 'PUT'
         ? await pinRoomMoment(pool,userId,pinMatch[1],pinMatch[2])
