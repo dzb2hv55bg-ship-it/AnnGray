@@ -110,7 +110,7 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - The room creator remains the sole authority for role management and role assignment; granting a `roles.manage` string to another custom role does not bypass this ownership rule.
 - The old enum column is retained for migration compatibility; new authorization decisions use the assigned `space_roles.permissions` record, not client-supplied role names.
 - The Android room details screen exposes a role editor for server-synced rooms. The owner can create/edit/delete unused custom roles and assign them to existing members. Local-only guest rooms intentionally do not show server role management.
-- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, join-request review, and pinning/unpinning important room moments. Other permission keys remain reserved for room editing, member removal, comment moderation, and additional film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
+- The active permission checks currently cover room publication, moment sharing, invite creation/revocation, join-request review, member removal, and pinning/unpinning important room moments. Other permission keys remain reserved for room editing, member removal, comment moderation, and additional film operations; those actions are not yet wired to endpoints and must not be presented as production-ready.
 
 
 ### Important room moments (0.47.3)
@@ -131,3 +131,11 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
   - `PUT /v1/spaces/{spaceId}/film` (requires `film.edit`; send `expectedRevision`, style, music mode, and ordered clips)
 - Supported film styles: `CINEMATIC`, `FILM`, `DYNAMIC`, `CALM`. Music mode is `AUTO`, `NONE`, or `TRACK`; a selected track must exist in the enabled licensed catalog. No music tracks are seeded yet, so licensed music catalog population and export-time selection are pending.
 - The Android room details screen now opens a shared film editor for server-synced rooms. It can reorder uploaded moments, choose a film style, and save with optimistic revision control. Trimming handles, multi-track editing, licensed music selection, and actual Media3 export of the shared project remain future steps.
+
+
+### Room member removal (0.47.3)
+
+- `DELETE /v1/spaces/{spaceId}/members/{userId}` enforces the assigned role's `members.remove` permission inside a transaction.
+- The room owner cannot be removed, and the caller cannot remove their own membership through this moderation endpoint. A separate voluntary leave flow remains to be implemented.
+- Removing a member does not delete their account or their personal moments; it only removes membership from this room.
+- Android member-management UI is not yet wired to this endpoint.
