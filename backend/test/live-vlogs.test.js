@@ -23,7 +23,8 @@ test('attach is transactional, owner-bound, idempotent and emits public update',
  const db={connect:async()=>client};
  assert.deepEqual(await attachMoment(db,A,ROOM,MOMENT),{spaceId:ROOM,momentId:MOMENT});
  assert.ok(queries.some(q=>q.includes('ON CONFLICT DO NOTHING')));
- assert.ok(queries.some(q=>q.includes('room_updates')));\n assert.doesNotMatch(queries.find(q=>q.includes('SELECT s.id')),/s.owner_id=\\$2/);
+ assert.ok(queries.some(q=>q.includes('room_updates')));
+ assert.doesNotMatch(queries.find(q=>q.includes('SELECT s.id')),/s.owner_id=\\$2/);
  assert.equal(queries.at(-1),'COMMIT');
 });
 test('private room moment cannot be attached by another account',async()=>{
