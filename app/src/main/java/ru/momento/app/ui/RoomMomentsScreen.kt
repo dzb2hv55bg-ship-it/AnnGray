@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import ru.momento.app.data.LocalMoment
 import ru.momento.app.data.LocalSpace
 import ru.momento.app.data.RoomMomentLink
+import ru.momento.app.network.MomentoApiClient
 
 /** Offline-only room editor. Never publishes local videos without server consent. */
 @Composable
@@ -45,8 +46,12 @@ fun RoomMomentsScreen(
     onComment: (String, String) -> Unit = { _, _ -> },
     onComplaint: (String) -> Unit = {},
     onInvite: () -> Unit = {},
-    onCapsule: (String) -> Unit = {}
+    onCapsule: (String) -> Unit = {},
+    remoteRoomId: String? = null,
+    accessToken: String? = null,
+    apiClient: MomentoApiClient? = null
 ) {
+    var showRoles by remember(room.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(room.name, style = MaterialTheme.typography.headlineSmall)
         Text("${room.topic} · ${links.size} моментов · ${if (room.status == "DRAFT") "Черновик" else room.status}")
@@ -103,6 +108,10 @@ fun RoomMomentsScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onInvite) { Text("Пригласить (QR/ссылка)") }
+        }
+        if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+            OutlinedButton(onClick = { showRoles = true }) { Text("Роли и права") }
+            if (showRoles) RoomRolesDialog(accessToken, remoteRoomId, apiClient) { showRoles = false }
         }
         MomentoInviteCard(room.name, onShare = { })
         MomentoExchangeCard(onAnswer = { _, _ -> })
