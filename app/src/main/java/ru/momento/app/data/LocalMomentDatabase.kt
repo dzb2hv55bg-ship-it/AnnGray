@@ -34,7 +34,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 id TEXT NOT NULL PRIMARY KEY,
                 local_path TEXT NOT NULL UNIQUE,
                 captured_at_ms INTEGER NOT NULL,
-                duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 5000),
+                duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
                 byte_size INTEGER NOT NULL CHECK(byte_size > 0),
                 upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
                 upload_request_id TEXT UNIQUE,
@@ -57,6 +57,43 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
             db.execSQL("UPDATE moments SET upload_state = 'FAILED' WHERE upload_state = 'UPLOADING'")
         }
         if (oldVersion < 3) addSyncColumns(db)
+        if (oldVersion < 4) expandDurationConstraint(db)
+    }
+
+    private fun expandDurationConstraint(db: SQLiteDatabase) {
+        // SQLite cannot alter a CHECK constraint in place. Rebuild the table while
+        // preserving every indexed moment and all pending upload/sync metadata.
+        db.execSQL(
+            \"\"\"CREATE TABLE moments_new (
+                id TEXT NOT NULL PRIMARY KEY,
+                local_path TEXT NOT NULL UNIQUE,
+                captured_at_ms INTEGER NOT NULL,
+                duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
+                byte_size INTEGER NOT NULL CHECK(byte_size > 0),
+                upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
+                upload_request_id TEXT UNIQUE,
+                remote_moment_id TEXT,
+                created_at_ms INTEGER NOT NULL,
+                sync_room_id TEXT,
+                sync_phase TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
+            )\"\"\".trimIndent()
+        )
+        db.execSQL(
+            \"\"\"INSERT INTO moments_new (
+                id, local_path, captured_at_ms, duration_ms, byte_size,
+                upload_state, upload_request_id, remote_moment_id, created_at_ms,
+                sync_room_id, sync_phase
+            )
+            SELECT id, local_path, captured_at_ms, duration_ms, byte_size,
+                upload_state, upload_request_id, remote_moment_id, created_at_ms,
+                sync_room_id, sync_phase
+            FROM moments\"\"\".trimIndent()
+        )
+        db.execSQL("DROP TABLE moments")
+        db.execSQL("ALTER TABLE moments_new RENAME TO moments")
+        db.execSQL("CREATE INDEX index_moments_captured_at ON moments(captured_at_ms DESC)")
+        db.execSQL("CREATE INDEX index_moments_upload_state ON moments(upload_state)")
+        db.execSQL("CREATE UNIQUE INDEX index_moments_request_id ON moments(upload_request_id)")
     }
 
     private fun addSyncColumns(db: SQLiteDatabase) {
@@ -90,7 +127,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
     @Synchronized
     fun insertMoment(file: File, durationMillis: Long, capturedAtMillis: Long = System.currentTimeMillis()): LocalMoment {
         require(file.exists() && file.isFile && file.length() > 0L) { "Video file is missing or empty" }
-        require(durationMillis in MIN_DURATION_MS..MAX_DURATION_MS) { "Moment duration must not exceed 5 seconds" }
+        require(durationMillis in MIN_DURATION_MS..MAX_DURATION_MS) { "Moment duration must be between 2 and 10 seconds" }
         val values = ContentValues().apply {
             put("id", UUID.randomUUID().toString())
             put("local_path", file.absolutePath)
@@ -247,7 +284,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
 
     companion object {
         const val MIN_DURATION_MS = 2_000L
-        const val MAX_DURATION_MS = 5_000L
+        const val MAX_DURATION_MS = 10_000L
         const val UPLOAD_LOCAL_ONLY = "LOCAL_ONLY"
         const val UPLOAD_QUEUED = "QUEUED"
         const val UPLOAD_UPLOADING = "UPLOADING"
@@ -264,6 +301,6 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 .joinToString("") { "%02x".format(it) }
             return "momento_local_${digest}.db"
         }
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
     }
 }
