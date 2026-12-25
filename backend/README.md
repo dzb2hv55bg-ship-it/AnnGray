@@ -91,3 +91,19 @@ The SQL migration is the source of truth for the current schema. Apply it to a d
 - An account without an active, unexpired paid entitlement is treated as Free. Unknown tiers fail closed to Free.
 - **Payment activation is not implemented yet.** The Play Billing repository is recorded as a reference only. Before enabling upgrades, implement and test server-side purchase verification, purchase-token replay protection, provider notifications, refunds/revocations, renewal/grace-period handling, and the actual distribution/payment provider. Until then, paid entitlement rows must not be granted from client claims.
 - The Android API client fetches the entitlement and the authenticated camera UI uses the returned maximum as its recording limit. Guest/offline local recording defaults to Free. Server-side upload enforcement remains authoritative; changing a local UI limit cannot bypass the backend check.
+
+### Custom room roles and permissions (0.47.2)
+
+- Migration `010_space_custom_roles.sql` creates four initial system roles per room and migrates existing members to role IDs.
+- The room creator can create, rename, edit permissions, delete unused custom roles, and assign roles to existing members. The creator role cannot be assigned to another account, and the room owner cannot be demoted.
+- Permissions are selected from a fixed allowlist (room editing/publication, invites, membership review/removal, moment sharing/moderation, timeline, comments, and film operations). Unknown permissions fail closed.
+- API:
+  - `GET /v1/spaces/{spaceId}/roles`
+  - `POST /v1/spaces/{spaceId}/roles` with `{ "name": "...", "permissions": ["moments.add"] }`
+  - `PATCH /v1/spaces/{spaceId}/roles/{roleId}`
+  - `DELETE /v1/spaces/{spaceId}/roles/{roleId}` (a role assigned to a member cannot be deleted)
+  - `PUT /v1/spaces/{spaceId}/members/{userId}/role` with `{ "roleId": "..." }`
+- Invite creation/revocation, join-request moderation, room publication, and sharing a member's own moment now check server-side permission records. Sharing still requires that the moment itself belongs to the authenticated user.
+- The room creator remains the sole authority for role management and role assignment; granting a `roles.manage` string to another custom role does not bypass this ownership rule.
+- The old enum column is retained for migration compatibility; new authorization decisions use the assigned `space_roles.permissions` record, not client-supplied role names.
+- This is backend/API groundwork. The Android role editor UI and complete permissions coverage for every future room operation are still pending. Do not treat the feature as complete until each new endpoint is mapped to a permission and covered by integration tests.
