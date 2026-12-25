@@ -142,37 +142,6 @@ export async function assignSpaceRole(pool,userId,spaceId,targetUserId,roleId) {
 }
 
 
-export async function removeSpaceMember(pool,userId,spaceId,targetUserId) {
-  if(userId===targetUserId) return {error:'CANNOT_REMOVE_SELF'};
-  const client=await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const room=await client.query(
-      'SELECT owner_id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',
-      [spaceId],
-    );
-    if(!room.rowCount){await client.query('ROLLBACK');return {error:'ROOM_NOT_FOUND'};}
-    if(!await hasSpacePermission(client,userId,spaceId,'members.remove')) {
-      await client.query('ROLLBACK');
-      return {error:'FORBIDDEN'};
-    }
-    if(room.rows[0].owner_id===targetUserId) {
-      await client.query('ROLLBACK');
-      return {error:'OWNER_PROTECTED'};
-    }
-    const removed=await client.query(
-      'DELETE FROM space_members WHERE space_id=$1 AND user_id=$2 RETURNING user_id',
-      [spaceId,targetUserId],
-    );
-    if(!removed.rowCount){await client.query('ROLLBACK');return {error:'MEMBER_NOT_FOUND'};}
-    await client.query('COMMIT');
-    return {removed:true,userId:targetUserId};
-  } catch(error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {client.release();}
-}
-
 export async function hasSpacePermission(db,userId,spaceId,permission) {
   if(!permissionSet.has(permission)) return false;
   const result=await db.query(
