@@ -374,7 +374,9 @@ export function validateTimelineCursor(before, beforeId) {
 
 export async function getRoomTimeline(pool, userId, spaceId, before, beforeId, limit) {
   const member = await pool.query(
-    `SELECT 1 FROM spaces s WHERE s.id=$1 AND s.archived_at IS NULL AND
+    `SELECT s.owner_id,
+       EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2) AS is_member
+       FROM spaces s WHERE s.id=$1 AND s.archived_at IS NULL AND
        (EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2)
         OR (s.visibility='PUBLIC' AND s.published_at IS NOT NULL))
        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
@@ -382,6 +384,8 @@ export async function getRoomTimeline(pool, userId, spaceId, before, beforeId, l
          (b.blocker_id=s.owner_id AND b.blocked_id=$2))`, [spaceId, userId],
   );
   if (!member.rowCount) return { error: 'FORBIDDEN' };
+  if (member.rows[0].is_member && member.rows[0].owner_id !== userId &&
+      !await hasSpacePermission(pool,userId,spaceId,'timeline.read')) return { error: 'FORBIDDEN' };
   const result = await pool.query(
     `SELECT mo.id, mo.owner_id, mo.captured_at::text AS captured_at, mo.duration_ms, mo.caption,
             u.display_name
