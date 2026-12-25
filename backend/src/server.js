@@ -17,6 +17,7 @@ import { createCapsule, listCapsules, cancelCapsule } from './capsules.js';
 import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, reserveOtpChallenge, assertOtpChallengePurpose } from './auth-otp.js';
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
+import { getEffectiveEntitlement } from './entitlements.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -550,12 +551,21 @@ const server = http.createServer(async (req, res) => {
       createReadStream(path).on('error',()=>res.destroy()).pipe(res);
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/v1/me/entitlement') {
+      const entitlement = await getEffectiveEntitlement(pool, userId);
+      return send(res, 200, { entitlement });
+    }
     if (req.method === 'POST' && url.pathname === '/v1/me/moments/upload') {
       const checked = validateUploadHeaders(req.headers);
       if (checked.error) return send(res, checked.status, { error: checked.error });
+      const entitlement = await getEffectiveEntitlement(pool, userId);
       const capturedAt = req.headers['x-momento-captured-at'];
       const bytes = await readVideoBytes(req, checked.length);
-      const result = await storeMomentUpload(pool, userId, bytes, { capturedAt, clientRequestId: req.headers['x-momento-request-id'] });
+      const result = await storeMomentUpload(pool, userId, bytes, {
+        capturedAt,
+        clientRequestId: req.headers['x-momento-request-id'],
+        maxDurationMs: entitlement.maxDurationMs,
+      });
       return result.error ? send(res, result.status || 422, { error: result.error }) : send(res, result.replayed ? 200 : 201, result);
     }
     if (req.method === 'PUT' && url.pathname === '/v1/auth/me/avatar') {
