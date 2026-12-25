@@ -39,25 +39,11 @@ import ru.momento.app.network.RemoteSpaceRole
 
 private val roomPermissionOptions = listOf(
     "moments.add" to "Добавлять свои моменты",
-    "moments.delete_own" to "Удалять свои моменты",
-    "moments.delete_any" to "Удалять моменты участников",
-    "timeline.read" to "Просматривать шкалу времени",
-    "timeline.pin" to "Закреплять важные моменты",
-    "comments.create" to "Оставлять комментарии",
-    "comments.moderate" to "Модерировать комментарии",
     "members.invite" to "Приглашать участников",
-    "members.review" to "Рассматривать заявки",
-    "members.remove" to "Удалять участников",
-    "invites.manage" to "Управлять приглашениями",
-    "room.edit" to "Изменять комнату",
-    "room.publish" to "Публиковать комнату",
-    "room.archive" to "Архивировать комнату",
-    "room.delete" to "Удалять комнату",
-    "film.view" to "Просматривать фильм комнаты",
-    "film.edit" to "Монтировать фильм комнаты",
-    "film.export" to "Экспортировать фильм"
+    "members.review" to "Рассматривать заявки на вступление",
+    "invites.manage" to "Отзывать приглашения",
+    "room.publish" to "Публиковать комнату"
 )
-
 @Composable
 fun RoomRolesDialog(
     accessToken: String,
@@ -72,7 +58,7 @@ fun RoomRolesDialog(
     var loading by remember(roomId) { mutableStateOf(true) }
     var error by remember(roomId) { mutableStateOf<String?>(null) }
     var roleName by remember(roomId) { mutableStateOf("") }
-    var selectedPermissions by remember(roomId) { mutableStateOf(setOf("moments.add", "timeline.read", "film.view")) }
+    var selectedPermissions by remember(roomId) { mutableStateOf(setOf("moments.add")) }
     var editingRoleId by remember(roomId) { mutableStateOf<String?>(null) }
     var expandedMemberId by remember(roomId) { mutableStateOf<String?>(null) }
 
