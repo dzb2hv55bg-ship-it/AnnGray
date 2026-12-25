@@ -31,6 +31,10 @@ val apiConfigured = apiUri != null && apiUri.scheme == "https" && apiHost != nul
 require(apiConfigured || (allowOfflinePreview && !requireLiveAuth && momentoApiBaseUrl.isEmpty())) {
     "MOMENTO APK requires a configured public HTTPS API URL (-PmomentoApiBaseUrl=...). For an explicitly nonfunctional local UI preview only: -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false."
 }
+val fcmProjectId: String = (project.findProperty("fcmProjectId") as? String).orEmpty()
+val fcmAppId: String = (project.findProperty("fcmAppId") as? String).orEmpty()
+val fcmApiKey: String = (project.findProperty("fcmApiKey") as? String).orEmpty()
+val fcmConfigured = fcmProjectId.isNotBlank() && fcmAppId.isNotBlank() && fcmApiKey.isNotBlank()
 val escapedMomentoApiBaseUrl = momentoApiBaseUrl
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
@@ -52,6 +56,10 @@ android {
         buildConfigField("String", "YANDEX_CLIENT_ID", "\"$yandexClientId\"")
         buildConfigField("String", "VK_CLIENT_ID", "\"$vkClientId\"")
         buildConfigField("boolean", "VK_CLIENT_CONFIGURED", (vkClientId.isNotBlank() && vkClientSecret.isNotBlank()).toString())
+        buildConfigField("String", "FCM_PROJECT_ID", "\"$fcmProjectId\"")
+        buildConfigField("String", "FCM_APP_ID", "\"$fcmAppId\"")
+        buildConfigField("String", "FCM_API_KEY", "\"$fcmApiKey\"")
+        buildConfigField("boolean", "FCM_CONFIGURED", fcmConfigured.toString())
         manifestPlaceholders["YANDEX_CLIENT_ID"] = yandexClientId.ifBlank { "not-configured" }
         manifestPlaceholders["YANDEX_OAUTH_HOST"] = "oauth.yandex.ru"
         manifestPlaceholders["VKIDClientID"] = vkClientId
@@ -119,6 +127,8 @@ dependencies {
     implementation(libs.androidx.camera.video)
     implementation(libs.androidx.media3.exoplayer)
     implementation("androidx.media3:media3-transformer:1.8.0")
+    // FCM push notifications; initialized manually from BuildConfig, no google-services.json needed at build time.
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("androidx.media3:media3-effect:1.8.0")
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.camera.view)

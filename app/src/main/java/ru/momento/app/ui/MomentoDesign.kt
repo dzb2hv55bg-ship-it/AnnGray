@@ -281,3 +281,21 @@ internal fun MomentoSimpleEmptyState(emoji: String, title: String, message: Stri
         if (actionLabel != null && onAction != null) OutlinedButton(onClick = onAction) { Text(actionLabel) }
     }
 }
+
+
+/** Curated interest tags for room discovery, shared by guest and authorized flows. */
+val momentoInterests = listOf("Аниме", "Кино", "Бизнес", "Европа", "Мир", "Спорт", "Музыка", "Путешествия", "Еда", "Крипта", "Игры", "Искусство", "Мода", "Технологии", "Наука", "Авто", "Природа", "Книги", "Танцы", "Животные")
+
+@Composable
+fun MomentoInterestChips(selected: String?, onSelect: (String?) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.lazy.items(momentoInterests) { interest ->
+            val isSelected = interest == selected
+            androidx.compose.material3.FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(if (isSelected) null else interest) },
+                label = { androidx.compose.material3.Text(interest) }
+            )
+        }
+    }
+}

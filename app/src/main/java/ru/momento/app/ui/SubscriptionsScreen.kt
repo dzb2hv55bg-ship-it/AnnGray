@@ -39,6 +39,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     var updates by remember { mutableStateOf<List<FollowedUpdate>>(emptyList()) }
     var discovered by remember { mutableStateOf<List<RemoteSpace>>(emptyList()) }
     var search by remember { mutableStateOf("") }
+    var selectedInterest by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var pendingRoom by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(accessToken, refreshKey) {
@@ -65,6 +66,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         MomentoScreenHeading("Подписки", "Обновления комнат и авторов")
         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Найти открытые комнаты") }, singleLine = true)
+        MomentoInterestChips(selectedInterest, { selectedInterest = it; if (it != null) search = it else if (search in momentoInterests) search = "" })
         TextButton(onClick = { refreshKey++ }) { Text("Найти / обновить") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { message ->

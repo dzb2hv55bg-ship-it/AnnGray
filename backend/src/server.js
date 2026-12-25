@@ -16,6 +16,7 @@ import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
 import { createCapsule, listCapsules, cancelCapsule } from './capsules.js';
 import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, reserveOtpChallenge, assertOtpChallengePurpose } from './auth-otp.js';
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom } from './live-vlogs.js';
+import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -625,11 +626,28 @@ const server = http.createServer(async (req, res) => {
       const result=await publishRoom(pool,userId,publish[1]);
       return send(res,result.error?403:200,result);
     }
+    if (req.method === 'PUT' && url.pathname === '/v1/me/push-token') {
+      const body=await readJson(req);
+      const valid=validatePushToken(body);
+      if (valid.error) return send(res,422,{error:valid.error});
+      await upsertPushToken(pool,userId,valid.deviceId,valid.fcmToken);
+      return send(res,200,{ok:true});
+    }
+    const pushDel = /^\/v1\/me\/push-token\/([A-Za-z0-9._-]{1,128})$/.exec(url.pathname);
+    if (req.method === 'DELETE' && pushDel) {
+      await deletePushToken(pool,userId,pushDel[1]);
+      return send(res,200,{ok:true});
+    }
     const attach = /^\/v1\/spaces\/([0-9a-f-]{36})\/moments$/i.exec(url.pathname);
     if (req.method === 'POST' && attach && isUuid(attach[1])) {
       const body=await readJson(req);
       if(!isUuid(body.momentId)) return send(res,422,{error:'INVALID_MOMENT_ID'});
       const result=await attachMoment(pool,userId,attach[1],body.momentId);
+      if (!result.error && process.env.FCM_PROJECT_ID && process.env.FCM_ACCESS_TOKEN) {
+        // Best-effort push: never blocks the publish response.
+        const tokens = await roomSubscriberTokens(pool, attach[1]);
+        sendFcmPush(process.env.FCM_ACCESS_TOKEN, tokens, 'MOMENTO', 'Новый момент в комнате, на которую ты подписан', 'momento://room/' + attach[1]).catch(() => {});
+      }
       return send(res,result.error?403:201,result);
     }
     const roomFollow = /^\/v1\/spaces\/([0-9a-f-]{36})\/subscription$/i.exec(url.pathname);
