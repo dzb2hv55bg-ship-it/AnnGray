@@ -201,7 +201,8 @@ fun MomentoApp() {
                                 MomentoRoomTile(
                                     title = java.text.SimpleDateFormat("d MMMM, HH:mm", java.util.Locale("ru")).format(java.util.Date(moment.capturedAtMillis)),
                                     description = "Локальный момент · ${moment.durationMillis / 1000} с",
-                                    metadata = "Сохранено на устройстве", onClick = {}
+                                    metadata = "Сохранено на устройстве",
+                                    onClick = { guestRecording = true }
                                 )
                             }
                         }
