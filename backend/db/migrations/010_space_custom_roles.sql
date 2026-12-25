@@ -11,7 +11,7 @@ CREATE TABLE space_roles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (space_id, id),
   CHECK (char_length(btrim(name)) BETWEEN 2 AND 40),
-  CHECK (cardinality(permissions) <= 16),
+  CHECK (cardinality(permissions) <= 19),
   CHECK (permissions <@ ARRAY[
     'room.edit','room.publish','room.archive','room.delete',
     'roles.manage','members.invite','members.review','members.remove',
