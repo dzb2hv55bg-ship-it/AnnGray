@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createSpace} from '../src/spaces.js';
 import {storeMomentUpload} from '../src/media-upload.js';
+import {getEffectiveEntitlement} from '../src/entitlements.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -60,7 +61,7 @@ test('PostgreSQL: lost upload response retries to the same moment and rejects ch
  const user=randomUUID(), request=randomUUID();
  const storageDir=await mkdtemp(join(tmpdir(),'momento-upload-ci-'));
  const opts={storageDir,capturedAt:new Date().toISOString(),clientRequestId:request,
-  probeFn:async()=>({format:{duration:'3.0'},streams:[{codec_type:'video',codec_name:'h264',width:640,height:480}]})};
+  probeFn:async()=>({format:{duration:'3.0'},streams:[{codec_type:'video',codec_name:'h264',width:640,height:480}]}),maxDurationMs:5000};
  try {
   await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[user,'Upload CI']);
   const first=await storeMomentUpload(pool,user,Buffer.from('synthetic-video-a'),opts);
@@ -72,6 +73,47 @@ test('PostgreSQL: lost upload response retries to the same moment and rejects ch
   assert.equal(conflict.error,'IDEMPOTENCY_CONFLICT');
   const rows=await pool.query('SELECT COUNT(*)::int AS n FROM moments WHERE owner_id=$1',[user]);
   assert.equal(rows.rows[0].n,1);
+ } finally {
+  await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
+  await pool.end();
+  await rm(storageDir,{recursive:true,force:true});
+ }
+});
+
+
+// The database is the source of paid entitlements; a client cannot submit a tier.
+test('PostgreSQL: paid tier controls upload duration and expiry falls back to Free',
+ {skip:!process.env.MOMENTO_TEST_DATABASE_URL}, async()=>{
+ const {Pool}=await import('pg');
+ const pool=new Pool({connectionString:process.env.MOMENTO_TEST_DATABASE_URL});
+ const user=randomUUID();
+ const storageDir=await mkdtemp(join(tmpdir(),'momento-entitlement-ci-'));
+ const makeOpts=(duration, maxDurationMs)=>({
+  storageDir,capturedAt:new Date().toISOString(),clientRequestId:randomUUID(),maxDurationMs,
+  probeFn:async()=>({format:{duration:String(duration)},streams:[{codec_type:'video',codec_name:'h264',width:640,height:480}]})
+ });
+ try {
+  await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[user,'Entitlement CI']);
+  const free=await getEffectiveEntitlement(pool,user);
+  assert.deepEqual(free,{tier:'FREE',maxDurationMs:2000});
+  const blocked=await storeMomentUpload(pool,user,Buffer.from('free-six-seconds'),makeOpts(6.5,free.maxDurationMs));
+  assert.equal(blocked.error,'INVALID_VIDEO_DURATION');
+
+  await pool.query(`INSERT INTO user_entitlements(user_id,tier,source,status,started_at,expires_at)
+    VALUES($1,'PRO','ADMIN','ACTIVE',now(),now()+interval '30 days')`,[user]);
+  const pro=await getEffectiveEntitlement(pool,user);
+  assert.deepEqual(pro,{tier:'PRO',maxDurationMs:7000});
+  const accepted=await storeMomentUpload(pool,user,Buffer.from('pro-six-seconds'),makeOpts(6.5,pro.maxDurationMs));
+  assert.equal(accepted.moment?.duration_ms,6500,JSON.stringify(accepted));
+
+  await pool.query(`UPDATE user_entitlements SET tier='PRO_MAX' WHERE user_id=$1`,[user]);
+  const proMax=await getEffectiveEntitlement(pool,user);
+  assert.deepEqual(proMax,{tier:'PRO_MAX',maxDurationMs:10000});
+  const maxAccepted=await storeMomentUpload(pool,user,Buffer.from('max-ten-seconds'),makeOpts(10,proMax.maxDurationMs));
+  assert.equal(maxAccepted.moment?.duration_ms,10000,JSON.stringify(maxAccepted));
+
+  await pool.query(`UPDATE user_entitlements SET expires_at=now()-interval '1 second' WHERE user_id=$1`,[user]);
+  assert.deepEqual(await getEffectiveEntitlement(pool,user),{tier:'FREE',maxDurationMs:2000});
  } finally {
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
   await pool.end();
