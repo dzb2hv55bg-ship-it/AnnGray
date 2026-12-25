@@ -55,6 +55,7 @@ async function canViewFilm(db,userId,spaceId) {
 
 export async function getRoomFilm(pool,userId,spaceId) {
   if(!await canViewFilm(pool,userId,spaceId)) return {error:'FORBIDDEN'};
+  const canEdit=await hasSpacePermission(pool,userId,spaceId,'film.edit');
   const projectResult=await pool.query(
     `SELECT p.id,p.space_id,p.title,p.style,p.music_mode,p.music_track_id,p.revision,
             p.created_by,p.updated_by,p.created_at,p.updated_at,
@@ -64,7 +65,7 @@ export async function getRoomFilm(pool,userId,spaceId) {
       WHERE p.space_id=$1`,
     [spaceId],
   );
-  if(!projectResult.rowCount) return {project:null,clips:[]};
+  if(!projectResult.rowCount) return {project:null,clips:[],canEdit};
   const project=projectResult.rows[0];
   const clips=await pool.query(
     `SELECT c.id,c.moment_id,c.position,c.track_index,c.trim_start_ms,c.trim_end_ms,c.transition_after,
@@ -77,7 +78,7 @@ export async function getRoomFilm(pool,userId,spaceId) {
       ORDER BY c.track_index,c.position`,
     [project.id,spaceId],
   );
-  return {project,clips:clips.rows};
+  return {project,clips:clips.rows,canEdit};
 }
 
 export async function saveRoomFilm(pool,userId,spaceId,input) {
