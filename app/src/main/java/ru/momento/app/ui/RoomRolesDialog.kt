@@ -69,6 +69,7 @@ fun RoomRolesDialog(
     var roles by remember(roomId) { mutableStateOf<List<RemoteSpaceRole>>(emptyList()) }
     var members by remember(roomId) { mutableStateOf<List<RemoteSpaceMember>>(emptyList()) }
     var canManage by remember(roomId) { mutableStateOf(false) }
+    var canRemoveMembers by remember(roomId) { mutableStateOf(false) }
     var canRemove by remember(roomId) { mutableStateOf(false) }
     var memberToRemove by remember(roomId) { mutableStateOf<RemoteSpaceMember?>(null) }
     var loading by remember(roomId) { mutableStateOf(true) }
@@ -199,6 +200,16 @@ fun RoomRolesDialog(
                                     error = failure.message ?: "Не удалось назначить роль"
                                 }
                             }
+                        },
+                        onRemove = {
+                            scope.launch {
+                                try {
+                                    client.removeSpaceMember(accessToken,roomId,member.userId)
+                                    reload()
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Не удалось удалить участника"
+                                }
+                            }
                         }
                     )
                 }
@@ -235,7 +246,8 @@ private fun MemberRoleRow(
     expanded: Boolean,
     onExpand: () -> Unit,
     onRemove: () -> Unit,
-    onAssign: (RemoteSpaceRole) -> Unit
+    onAssign: (RemoteSpaceRole) -> Unit,
+    onRemove: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
@@ -255,5 +267,6 @@ private fun MemberRoleRow(
                 }
             }
         }
+        if (canRemove) TextButton(onClick=onRemove) { Text("Удалить") }
     }
 }
