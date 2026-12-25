@@ -77,7 +77,7 @@ export async function listPinnedRoomMoments(pool,userId,spaceId) {
     FROM room_pins p
     JOIN moment_audiences ma ON ma.space_id=p.space_id AND ma.moment_id=p.moment_id
     JOIN moments m ON m.id=p.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
-    JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY'
+    JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY' AND a.deleted_at IS NULL
     JOIN users u ON u.id=m.owner_id AND u.deleted_at IS NULL
     WHERE p.space_id=$1
       AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
