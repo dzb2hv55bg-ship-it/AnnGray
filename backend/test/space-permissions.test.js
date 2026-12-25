@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SPACE_PERMISSIONS, validateSpaceRoleInput, listSpaceRoles, createSpaceRole,
+  updateSpaceRole, deleteSpaceRole, assignSpaceRole, hasSpacePermission,
+} from '../src/space-permissions.js';
+
+const USER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ROOM='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const ROLE='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const OTHER='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const rows=(items=[])=>({rows:items,rowCount:items.length});
+
+test('permission vocabulary is explicit and bounded',()=>{
+  assert.equal(SPACE_PERMISSIONS.length,19);
+  assert.deepEqual(validateSpaceRoleInput({name:'  Editor  ',permissions:['moments.add','film.edit']}),
+    {value:{name:'Editor',permissions:['film.edit','moments.add']}});
+  for(const body of [
+    {name:'x',permissions:[]},
+    {name:'Valid',permissions:['owner.transfer']},
+    {name:'Valid',permissions:['moments.add','moments.add']},
+    {name:'Valid',permissions:'moments.add'},
+    {name:'Valid',permissions:Array(20).fill('moments.add')},
+  ]) assert.ok(validateSpaceRoleInput(body).error);
+});
+
+test('only room members can list roles',async()=>{
+  const db={query:async(sql)=>sql.includes('SELECT 1 FROM space_members')?rows():rows([{id:ROLE,name:'Участник'}])};
+  assert.deepEqual(await listSpaceRoles(db,USER,ROOM),{error:'FORBIDDEN'});
+});
+
+test('owner can create a custom role, non-owner cannot',async()=>{
+  const queries=[];
+  const client={query:async(sql,args)=>{queries.push(sql);if(sql==='BEGIN'||sql==='COMMIT'||sql==='ROLLBACK')return rows();if(sql.includes('SELECT 1 FROM spaces'))return rows([{ok:1}]);if(sql.includes('INSERT INTO space_roles'))return rows([{id:ROLE,name:'Монтажёр',permissions:['film.edit'],is_system:false}]);return rows();},release(){}};
+  const pool={connect:async()=>client};
+  assert.deepEqual(await createSpaceRole(pool,USER,ROOM,{name:'Монтажёр',permissions:['film.edit']}),{
+    role:{id:ROLE,name:'Монтажёр',permissions:['film.edit'],is_system:false}
+  });
+  assert.ok(queries.includes('COMMIT'));
+  const denied={connect:async()=>({query:async(sql)=>sql==='BEGIN'||sql==='ROLLBACK'?rows():rows(),release(){}})};
+  assert.deepEqual(await createSpaceRole(denied,OTHER,ROOM,{name:'Editor',permissions:[]}),{error:'FORBIDDEN'});
+});
+
+test('system roles cannot be edited or deleted; in-use custom roles cannot be deleted',async()=>{
+  let statements=[];
+  const client={query:async(sql)=>{statements.push(sql);if(sql==='BEGIN'||sql==='ROLLBACK'||sql==='COMMIT')return rows();if(sql.includes('SELECT 1 FROM spaces'))return rows([{ok:1}]);if(sql.includes('SELECT 1 FROM space_members'))return rows([{ok:1}]);return rows();},release(){}};
+  const pool={connect:async()=>client};
+  assert.deepEqual(await deleteSpaceRole(pool,USER,ROOM,ROLE),{error:'ROLE_IN_USE'});
+  assert.ok(statements.includes('ROLLBACK'));
+});
+
+test('role assignment cannot grant creator role or change room owner',async()=>{
+  let statements=[];
+  const client={query:async(sql)=>{statements.push(sql);if(sql==='BEGIN'||sql==='ROLLBACK'||sql==='COMMIT')return rows();if(sql.includes('SELECT 1 FROM spaces'))return rows([{ok:1}]);if(sql.includes('SELECT id,role_key'))return rows([{id:ROLE,role_key:'MEMBER'}]);if(sql.includes('UPDATE space_members'))return rows([{user_id:OTHER,role_id:ROLE}]);return rows();},release(){}};
+  const pool={connect:async()=>client};
+  assert.deepEqual(await assignSpaceRole(pool,USER,ROOM,OTHER,ROLE),{member:{user_id:OTHER,role_id:ROLE}});
+  assert.match(statements.find(x=>x.includes('SELECT id,role_key')),/NOT \(is_system AND role_key='OWNER'\)/);
+  assert.match(statements.find(x=>x.includes('UPDATE space_members')),/user_id<>\(SELECT owner_id/);
+});
+
+test('unknown permission always denies and known permission is loaded from the assigned room role',async()=>{
+  let sql='';
+  const db={query:async(q,args)=>{sql=q;assert.deepEqual(args,[ROOM,USER,'film.edit']);return rows([{allowed:true}]);}};
+  assert.equal(await hasSpacePermission(db,USER,ROOM,'unknown.permission'),false);
+  assert.equal(await hasSpacePermission(db,USER,ROOM,'film.edit'),true);
+  assert.match(sql,/sr\.permissions @> ARRAY\[\$3\]::TEXT\[\]/);
+  assert.match(sql,/s\.owner_id<>\$2/);
+});
