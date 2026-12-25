@@ -231,7 +231,7 @@ fun CameraScreen(
                 val elapsed = SystemClock.elapsedRealtime() - startedAt
                 secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(maxDurationSeconds)
                 secondsLeft = (maxDurationSeconds - secondsElapsed).coerceAtLeast(0)
-                if (elapsed >= effectiveMaxDurationMs - 200L) {
+                if (elapsed >= effectiveMaxDurationMs) {
                     recording?.stop()
                     break
                 }
