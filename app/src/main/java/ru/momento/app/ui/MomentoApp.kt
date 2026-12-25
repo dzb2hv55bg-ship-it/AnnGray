@@ -274,6 +274,13 @@ fun MomentoApp() {
     val spacesDatabase = remember(context, accountId) { LocalSpaceDatabase(context, accountId) }
     val savedMoments = remember(accountId) { mutableStateListOf<LocalMoment>() }
     val uploadClient = remember { MomentoApiClient() }
+    var maxMomentDurationMs by remember(accountId) { mutableIntStateOf(2000) }
+    LaunchedEffect(authSession?.accessToken, localMode, accountId) {
+        maxMomentDurationMs = 2000
+        val token = authSession?.accessToken ?: return@LaunchedEffect
+        if (localMode) return@LaunchedEffect
+        maxMomentDurationMs = runCatching { uploadClient.getMaxMomentDurationMs(token) }.getOrDefault(2000)
+    }
     var uploadingMomentId by remember(accountId) { mutableStateOf<String?>(null) }
     val localSpaces = remember(accountId) { mutableStateListOf<LocalSpace>() }
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
@@ -507,6 +514,7 @@ fun MomentoApp() {
             Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), remember { ru.momento.app.network.MomentoApiClient() })
             Tab.RECORD -> CameraScreen(
                 verifiedOwnerId = accountId,
+                maxDurationMs = maxMomentDurationMs.toLong(),
                 roomNames = localSpaces.map { it.id to it.name },
                 selectedRoomId = activeRoomId,
                 onRoomSelected = { activeRoomId = it },
