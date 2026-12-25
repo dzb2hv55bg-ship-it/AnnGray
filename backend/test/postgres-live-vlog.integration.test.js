@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {createSpace} from '../src/spaces.js';
 import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
+import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole} from '../src/space-permissions.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -125,5 +126,37 @@ test('PostgreSQL: paid tier controls upload duration and expiry falls back to Fr
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
   await pool.end();
   await rm(storageDir,{recursive:true,force:true});
+ }
+});
+
+
+test('PostgreSQL: room creator manages custom roles and assigned permissions are enforced', 
+ {skip:!process.env.MOMENTO_TEST_DATABASE_URL}, async()=>{
+ const {Pool}=await import('pg');
+ const pool=new Pool({connectionString:process.env.MOMENTO_TEST_DATABASE_URL});
+ const owner=randomUUID(),member=randomUUID(),roomKey=randomUUID();
+ try {
+  await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2),($3,$4)',[owner,'Room owner',member,'Room member']);
+  const room=await createSpace(pool,owner,{name:'Roles test',description:'',kind:'CIRCLE',visibility:'PRIVATE',joinPolicy:'INVITE_ONLY'},roomKey);
+  await pool.query(`INSERT INTO space_members(space_id,user_id,role,role_id)
+    SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,member]);
+  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add']});
+  assert.ok(role.role?.id,JSON.stringify(role));
+  assert.equal(await hasSpacePermission(pool,owner,room.id,'roles.manage'),true);
+  assert.equal(await hasSpacePermission(pool,member,room.id,'roles.manage'),false);
+  assert.equal(await hasSpacePermission(pool,member,room.id,'film.edit'),false);
+  assert.deepEqual(await assignSpaceRole(pool,owner,room.id,member,role.role.id),{member:{user_id:member,role_id:role.role.id}});
+  assert.equal(await hasSpacePermission(pool,member,room.id,'film.edit'),true);
+  assert.equal(await hasSpacePermission(pool,member,room.id,'room.delete'),false);
+  assert.deepEqual(await deleteSpaceRole(pool,owner,room.id,role.role.id),{error:'ROLE_IN_USE'});
+  const memberRole=await pool.query(`SELECT id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id]);
+  assert.ok((await assignSpaceRole(pool,owner,room.id,member,memberRole.rows[0].id)).member);
+  assert.deepEqual(await deleteSpaceRole(pool,owner,room.id,role.role.id),{deleted:true,roleId:role.role.id});
+  const ownerRole=await pool.query(`SELECT id FROM space_roles WHERE space_id=$1 AND role_key='OWNER'`,[room.id]);
+  assert.deepEqual(await assignSpaceRole(pool,owner,room.id,member,ownerRole.rows[0].id),{error:'ROLE_NOT_ASSIGNABLE'});
+ } finally {
+  await pool.query('DELETE FROM spaces WHERE owner_id=$1',[owner]).catch(()=>{});
+  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[owner,member]]).catch(()=>{});
+  await pool.end();
  }
 });
