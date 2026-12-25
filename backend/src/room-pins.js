@@ -27,7 +27,7 @@ export async function pinRoomMoment(pool,userId,spaceId,momentId) {
     }
     const attached=await client.query(`SELECT ma.moment_id FROM moment_audiences ma
       JOIN moments m ON m.id=ma.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
-      JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY'
+      JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY' AND a.deleted_at IS NULL
       JOIN spaces s ON s.id=ma.space_id AND s.archived_at IS NULL
       WHERE ma.space_id=$1 AND ma.moment_id=$2 FOR UPDATE OF ma`,[spaceId,momentId]);
     if(!attached.rowCount) {
@@ -78,7 +78,7 @@ export async function listPinnedRoomMoments(pool,userId,spaceId) {
     JOIN moment_audiences ma ON ma.space_id=p.space_id AND ma.moment_id=p.moment_id
     JOIN moments m ON m.id=p.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
     JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY'
-    JOIN users u ON u.id=m.owner_id
+    JOIN users u ON u.id=m.owner_id AND u.deleted_at IS NULL
     WHERE p.space_id=$1
       AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
         (b.blocker_id=$2 AND b.blocked_id=m.owner_id) OR
