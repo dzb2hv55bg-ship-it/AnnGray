@@ -8,7 +8,16 @@ test('rejects missing content length',()=>assert.equal(validateUploadHeaders({'c
 test('rejects oversized uploads',()=>assert.equal(validateUploadHeaders({'content-type':'video/mp4','content-length':String(MAX_VIDEO_BYTES+1),'x-momento-request-id':'123e4567-e89b-42d3-a456-426614174000'}).status,413));
 test('rejects other media types',()=>assert.equal(validateUploadHeaders({'content-type':'image/jpeg','content-length':'100','x-momento-request-id':'123e4567-e89b-42d3-a456-426614174000'}).status,415));
 test('accepts 3.5s video',()=>assert.equal(validateVideoProbe(probe).durationMs,3500));
-test('rejects long videos',()=>assert.equal(validateVideoProbe({...probe,format:{duration:'5.01'}}).error,'INVALID_VIDEO_DURATION'));
+test('rejects videos over the Free and Plus limits',()=>{
+  assert.equal(validateVideoProbe({...probe,format:{duration:'2.01'}},2000).error,'INVALID_VIDEO_DURATION');
+  assert.equal(validateVideoProbe({...probe,format:{duration:'5.01'}},5000).error,'INVALID_VIDEO_DURATION');
+});
+test('accepts Pro and Pro Max durations only at their server-authorized limits',()=>{
+  assert.equal(validateVideoProbe({...probe,format:{duration:'7'}},7000).durationMs,7000);
+  assert.equal(validateVideoProbe({...probe,format:{duration:'10'}},10000).durationMs,10000);
+  assert.equal(validateVideoProbe({...probe,format:{duration:'7.01'}},7000).error,'INVALID_VIDEO_DURATION');
+  assert.equal(validateVideoProbe({...probe,format:{duration:'10.01'}},10000).error,'INVALID_VIDEO_DURATION');
+});
 test('rejects audio-only',()=>assert.equal(validateVideoProbe({format:{duration:'3'},streams:[{codec_type:'audio'}]}).error,'INVALID_VIDEO_STREAMS'));
 test('rejects malformed video dimensions',()=>assert.equal(validateVideoProbe({...probe,streams:[{...probe.streams[0],width:0}]}).error,'INVALID_VIDEO_DIMENSIONS'));
 test('rejects unconfigured storage without writing',async()=>assert.equal((await storeMomentUpload({},'123e4567-e89b-42d3-a456-426614174000',Buffer.from('x'),{capturedAt:new Date().toISOString(),storageDir:'',clientRequestId:'123e4567-e89b-42d3-a456-426614174000'})).error,'MEDIA_STORAGE_NOT_CONFIGURED'));
@@ -43,7 +52,7 @@ test('upload retry after lost acknowledgement reuses the committed moment', asyn
     release() {}
   };
   const pool = { async connect() { return client; } };
-  const args = { storageDir: dir, capturedAt: new Date().toISOString(), clientRequestId: request, probeFn: async () => probe };
+  const args = { storageDir: dir, capturedAt: new Date().toISOString(), clientRequestId: request, probeFn: async () => probe, maxDurationMs: 5000 };
   try {
     const bytes = Buffer.from('sample-mp4-fixture');
     const first = await storeMomentUpload(pool, owner, bytes, args);
@@ -88,7 +97,7 @@ test('same upload request ID for two accounts never reuses the other account mom
     }, release() {}
   };
   const pool = {async connect() {return client;}};
-  const args = {storageDir: dir, capturedAt: new Date().toISOString(), clientRequestId: request, probeFn: async () => probe};
+  const args = {storageDir: dir, capturedAt: new Date().toISOString(), clientRequestId: request, probeFn: async () => probe, maxDurationMs: 5000};
   try {
     const bytes = Buffer.from('test-camera-video');
     const a = await storeMomentUpload(pool, ownerA, bytes, args);
