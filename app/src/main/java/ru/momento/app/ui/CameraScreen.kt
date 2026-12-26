@@ -1,7 +1,10 @@
 package ru.momento.app.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import android.os.StatFs
@@ -63,6 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.text.SimpleDateFormat
@@ -91,7 +96,7 @@ fun CameraScreen(
     var hasAudioPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
-    var permissionDenied by remember { mutableStateOf(false) }
+    var cameraRequestCompleted by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var activeCamera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
     val cameraState = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
@@ -113,7 +118,7 @@ fun CameraScreen(
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCameraPermission = granted
-        permissionDenied = !granted
+        cameraRequestCompleted = true
     }
     val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasAudioPermission = granted
@@ -121,7 +126,19 @@ fun CameraScreen(
 
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
-        if (!hasAudioPermission) audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    DisposableEffect(context, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasCameraPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                hasAudioPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val latestOutput = rememberUpdatedState(activeOutput)
@@ -283,7 +300,7 @@ fun CameraScreen(
                 detectTransformGestures { _, _, gesture, _ ->
                     val cam = activeCamera ?: return@detectTransformGestures
                     val current = cameraState.floatValue
-                    val newZoom = (current * (1f + gesture)).coerceIn(minZoom, maxZoom)
+                    val newZoom = (current * gesture).coerceIn(minZoom, maxZoom)
                     cameraState.floatValue = newZoom
                     cam.cameraControl.setZoomRatio(newZoom)
                 }
@@ -318,8 +335,23 @@ fun CameraScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (permissionDenied) "Для записи MOMENTO нужен доступ к камере." else "Запрашиваем доступ к камере…", color = Color.White)
+                else -> Column(
+                    Modifier.align(Alignment.Center).padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (cameraRequestCompleted) {
+                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                            Text("Разрешить камеру")
+                        }
+                        OutlinedButton(onClick = {
+                            context.startActivity(Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            ))
+                        }) { Text("Открыть настройки") }
+                    } else {
+                        Text("Запрашиваем доступ к камере…", color = Color.White)
+                    }
                 }
             }
             if (isRecording) {
@@ -359,10 +391,16 @@ fun CameraScreen(
                 OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
                 OutlinedButton(onClick = { countdownEnabled = !countdownEnabled }) { Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера") }
             }
+            if (hasCameraPermission && !hasAudioPermission) {
+                OutlinedButton(
+                    onClick = { audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    enabled = !isBusy && countdown == 0
+                ) { Text("Разрешить микрофон") }
+            }
             MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
             Button(
                 onClick = {
-                    if (isBusy) return@Button
+                    if (isBusy || countdown > 0) return@Button
                     if (videoCapture == null) return@Button
                     if (countdownEnabled && countdown == 0 && !isRecording) {
                         pendingAutoStart = true
@@ -371,7 +409,7 @@ fun CameraScreen(
                     }
                     startRecording()
                 },
-                enabled = hasCameraPermission && videoCapture != null && !isBusy,
+                enabled = hasCameraPermission && videoCapture != null && !isBusy && countdown == 0,
                 modifier = Modifier.padding(bottom = 20.dp).size(86.dp),
                 shape = CircleShape,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)

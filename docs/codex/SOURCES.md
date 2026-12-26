@@ -5,7 +5,7 @@
 ## Доступные источники, проверенные при переносе
 | Источник | Наблюдение / допустимый инженерный ориентир |
 |---|---|
-| Setlog APK | Загруженный setlog.apk прочитан как ZIP; 24,321,950 bytes, 1,268 entries, 4 DEX, 21 assets, 20 lib entries, AndroidManifest присутствует, CRC test без ошибки. Не запускался/не декомпилирован полностью. UX коротких клипов/комнат — референс, не доказательство конкретной реализации. |
+| Файл `setlog.apk` | ZIP прошёл проверку CRC (24 321 950 байт), но `aapt dump badging` определил пакет `cm.aptoide.pt` 10.0.6 (13014) и стартовый экран `com.aptoide.android.aptoidegames.MainActivity`. Это Aptoide. Для исследования Setlog нужен APK самого приложения. |
 | Logus XAPK 2.1.5 | Загруженный logus XAPK прочитан: 122,679,433 bytes, package em.logus, versionCode 24, base APK + arm64/en/mdpi splits; manifest перечисляет camera/audio/notifications/billing. Base 1,204 entries, 7 DEX, 27 assets. Архивная статическая инспекция не подтверждает работоспособность функций. |
 | MOMENTO.html | Прочитан предоставленный HTML лендинга; 1,201,182 bytes, содержит теплые #F7F0E7/#27211B, переключатель темы и старый title «Твоя жизнь по 3 секунды в день». Это отдельный артефакт, не новый источник Android требований; гармонизировать длительности/CTA перед публикацией. |
 | [chain-code/SoloLog](https://github.com/chain-code/SoloLog) | README: десктопный Markdown/Hugo редактор и база знаний, не Android-видеодневник. Полезные идеи: автосохранение, внешние изменения, конфликтный диалог, работа с Git/файлами. В прежнем отчете MOMENTO задокументирована адаптация atomic/locking/recovery patterns; не утверждать копирование исходников без атрибуции. |
