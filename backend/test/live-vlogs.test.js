@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
 import {isUuid,isVisibleRoom,publishRoom,attachMoment,setRoomSubscription,setAuthorSubscription,getSubscriptions,getSubscriptionUpdates,getPublicRoom,discoverAuthors} from '../src/live-vlogs.js';
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -68,7 +69,7 @@ test('subscriber feeds and room details scope reads to viewer and publication',a
  assert.ok(sql.some(q=>q.includes('published_at IS NOT NULL')));
 });
 
-import { roomSubscriberTokens, validatePushToken, sendFcmPush } from '../src/push-notifications.js';
+import { roomSubscriberTokens, validatePushToken, sendFcmPush, getFcmAccessToken } from '../src/push-notifications.js';
 import { setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from '../src/live-vlogs.js';
 
 test('push recipients include opted-in room and author followers, excluding publisher and blocked users', async () => {
@@ -115,4 +116,41 @@ test('notification preference changes update only an existing room or author sub
   assert.deepEqual(await setAuthorSubscriptionNotifications(db, B, A, true), { notify: true });
   assert.deepEqual(calls.map(x => x.params), [[B, ROOM, false], [B, A, true]]);
   assert.equal((await setRoomSubscriptionNotifications(db, B, ROOM, 'false')).error, 'INVALID_NOTIFY_PREFERENCE');
+});
+
+test('FCM service-account OAuth exchanges and caches short-lived access tokens', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' }
+  });
+  const previous = {
+    email: process.env.FCM_CLIENT_EMAIL,
+    key: process.env.FCM_PRIVATE_KEY,
+    token: process.env.FCM_ACCESS_TOKEN,
+    fetch: globalThis.fetch
+  };
+  let requests = 0;
+  process.env.FCM_CLIENT_EMAIL = 'momento-push@example.iam.gserviceaccount.com';
+  process.env.FCM_PRIVATE_KEY = privateKey;
+  delete process.env.FCM_ACCESS_TOKEN;
+  globalThis.fetch = async (url, options) => {
+    requests += 1;
+    assert.equal(url, 'https://oauth2.googleapis.com/token');
+    assert.equal(options.method, 'POST');
+    const form = new URLSearchParams(options.body);
+    assert.equal(form.get('grant_type'), 'urn:ietf:params:oauth:grant-type:jwt-bearer');
+    assert.equal(form.get('assertion').split('.').length, 3);
+    return { ok: true, json: async () => ({ access_token: 'fresh-fcm-token', expires_in: 3600 }) };
+  };
+  try {
+    assert.equal(await getFcmAccessToken(), 'fresh-fcm-token');
+    assert.equal(await getFcmAccessToken(), 'fresh-fcm-token');
+    assert.equal(requests, 1);
+  } finally {
+    globalThis.fetch = previous.fetch;
+    if (previous.email === undefined) delete process.env.FCM_CLIENT_EMAIL; else process.env.FCM_CLIENT_EMAIL = previous.email;
+    if (previous.key === undefined) delete process.env.FCM_PRIVATE_KEY; else process.env.FCM_PRIVATE_KEY = previous.key;
+    if (previous.token === undefined) delete process.env.FCM_ACCESS_TOKEN; else process.env.FCM_ACCESS_TOKEN = previous.token;
+  }
 });
