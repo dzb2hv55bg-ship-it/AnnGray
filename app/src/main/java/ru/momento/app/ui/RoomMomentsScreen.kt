@@ -96,6 +96,32 @@ fun RoomMomentsScreen(
     var downloadingRemoteId by remember(room.id, remoteRoomId) { mutableStateOf<String?>(null) }
     var selectedRemotePlayback by remember(room.id, remoteRoomId) { mutableStateOf<Pair<RemoteMoment, java.io.File>?>(null) }
     val remoteScope = rememberCoroutineScope()
+    var inviteShareError by remember(room.id) { mutableStateOf<String?>(null) }
+    val inviteShareScope = rememberCoroutineScope()
+    fun shareRoomInvite(message: String) {
+        val token = accessToken
+        val roomId = remoteRoomId
+        val client = apiClient
+        if (token.isNullOrBlank() || roomId.isNullOrBlank() || client == null) {
+            onInvite()
+            return
+        }
+        inviteShareScope.launch {
+            inviteShareError = null
+            runCatching { client.createInvite(token, roomId) }
+                .onSuccess { invite ->
+                    val shareText = "$message\\n\\nСсылка для вступления: ${invite.inviteUrl}"
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    }
+                    runCatching {
+                        reminderContext.startActivity(android.content.Intent.createChooser(sendIntent, "Пригласить в MOMENTO"))
+                    }.onFailure { error -> inviteShareError = error.message ?: "Не удалось открыть меню отправки" }
+                }
+                .onFailure { error -> inviteShareError = error.message ?: "Не удалось создать приглашение" }
+        }
+    }
     fun loadRemoteTimeline(reset: Boolean) {
         val token = accessToken
         val roomId = remoteRoomId
@@ -399,7 +425,10 @@ fun RoomMomentsScreen(
             if (showFilm) RoomFilmDialog(accessToken, remoteRoomId, room.name, moments, links, apiClient) { showFilm = false }
             if (showPins) RoomPinnedMomentsDialog(accessToken,remoteRoomId,moments,links,apiClient) { showPins = false }
         }
-        MomentoInviteCard(room.name, onShare = { })
+        MomentoInviteCard(room.name, onShare = ::shareRoomInvite)
+        inviteShareError?.let { error ->
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         MomentoExchangeCard(onAnswer = { _, _ -> })
         if (capsules.isNotEmpty()) {
             Text("Капсулы времени", style = MaterialTheme.typography.titleMedium)
