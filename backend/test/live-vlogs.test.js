@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isUuid,isVisibleRoom,publishRoom,attachMoment,setRoomSubscription,setAuthorSubscription,getSubscriptions,getSubscriptionUpdates,getPublicRoom} from '../src/live-vlogs.js';
+import {isUuid,isVisibleRoom,publishRoom,attachMoment,setRoomSubscription,setAuthorSubscription,getSubscriptions,getSubscriptionUpdates,getPublicRoom,discoverAuthors} from '../src/live-vlogs.js';
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ROOM='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -50,6 +50,16 @@ test('follow and unfollow room/author are idempotent and access-scoped',async()=
  assert.deepEqual(await setAuthorSubscription(db,A,A,true),{error:'SELF_SUBSCRIPTION'});
  assert.ok(sql.some(q=>q.includes('user_blocks')));
 });
+test('author discovery returns only public authors and excludes blocked accounts',async()=>{
+  let captured;
+  const db={query:async(q,params)=>{captured={q,params};return result([{id:A,display_name:'Public creator',public_room_count:2}]);}};
+  assert.deepEqual(await discoverAuthors(db,B,'creator'),{items:[{id:A,display_name:'Public creator',public_room_count:2}]});
+  assert.deepEqual(captured.params,[B,'creator',30]);
+  assert.ok(captured.q.includes(\"s.visibility='PUBLIC'\"));
+  assert.ok(captured.q.includes('s.published_at IS NOT NULL'));
+  assert.ok(captured.q.includes('user_blocks'));
+  assert.deepEqual(await discoverAuthors(db,B,'x'.repeat(121)),{error:'INVALID_QUERY'});
+ });
 test('subscriber feeds and room details scope reads to viewer and publication',async()=>{
  const sql=[];const db={query:async(q,params)=>{sql.push(q);assert.equal(params[0],B);return result();}};
  assert.deepEqual(await getSubscriptions(db,B),{rooms:[],authors:[]});
