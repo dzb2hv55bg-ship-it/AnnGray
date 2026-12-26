@@ -23,8 +23,8 @@ This document distinguishes code present in the repository from external launch 
 - Production API Docker image build is included in quality gates.
 - Android CI runs unit tests/lint, debug APK compilation, and APK/DEX archive checks.
 - A complete Android debug APK build succeeded for commit `82fba2994f4bddf49eb2563990efffce0813d9e2`; artifact `MOMENTO-debug-apk` was uploaded by workflow run 51962354614.
-- A newer complete Android debug APK build succeeded for commit `96855f0be7f8c2562f2f20730904c3caa23e6ff5`; artifact `MOMENTO-debug-apk` was uploaded by workflow run [51963499910](https://github.com/dzb2hv55bg-ship-it/AnnGray/actions/runs/51963499910). This build includes global push preferences and room/moment report actions.
-- The later branch adds backend profile-statistics hardening and Android encryption tests; those exact latest commits are being re-verified in their own CI runs.
+- A newer complete Android debug APK build succeeded for commit `37874913fc7dba412a84ffbb97437e484d40e41b`; artifact `MOMENTO-debug-apk` was uploaded by workflow run [51964975968](https://github.com/dzb2hv55bg-ship-it/AnnGray/actions/runs/51964975968). SHA-256: `539591f48c1824be5004c39018a5c50ad2b75fb070eb7c6834808934d74be898`. It includes the corrected RuStore metadata resource and server-validated purchase acknowledgement.
+- The same commit is fully green across backend dependency reproducibility, MOMENTO quality gates and Android APK build. This is the current verified debug APK baseline.
 
 ## Still requires external setup or real-world validation
 
