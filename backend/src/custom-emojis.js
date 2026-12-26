@@ -17,7 +17,7 @@ function crc32(bytes) {
 function inspectPng(bytes) {
   const signature=Buffer.from([137,80,78,71,13,10,26,10]);
   if(bytes.length<45||!bytes.subarray(0,8).equals(signature)) return null;
-  let offset=8,header=null,seenData=false,endedData=false,ended=false;
+  let offset=8,header=null,seenData=false,endedData=false,ended=false,seenPalette=false;
   const data=[];
   while(offset+12<=bytes.length) {
     const length=bytes.readUInt32BE(offset);
@@ -34,16 +34,22 @@ function inspectPng(bytes) {
       if(!width||!height||width>128||height>128||!allowedDepths[color]?.includes(depth)||
         body[10]!==0||body[11]!==0||body[12]!==0) return null;
       header={width,height,depth,color};
+    } else if(type==='PLTE') {
+      if(seenPalette||seenData||length<3||length>768||length%3!==0||
+        header.color===0||header.color===4||
+        (header.color===3&&length/3>(1<<header.depth))) return null;
+      seenPalette=true;
     } else if(type==='IDAT') {
       if(endedData) return null;
       seenData=true;data.push(body);
     } else {
       if(type==='IEND') {
-        if(length!==0||!seenData) return null;
+        if(length!==0||!seenData||(header.color===3&&!seenPalette)) return null;
         ended=true;offset+=12+length;break;
       }
       if(seenData) endedData=true;
-      if(type==='IHDR'||type==='PLTE'&&seenData) return null;
+      // Reject duplicate headers and unknown critical chunks; APNG chunks are critical here.
+      if(type==='IHDR'||(type.charCodeAt(0)>=65&&type.charCodeAt(0)<=90)) return null;
     }
     offset+=12+length;
   }
