@@ -59,7 +59,7 @@ function inspectPng(bytes) {
 }
 export function inspectCustomEmojiImage(input) {
   if(typeof input!=='string'||input.length>Math.ceil(MAX_BYTES*4/3)+40) return {error:'INVALID_EMOJI_IMAGE'};
-  const match=/^data:(image\/(?:png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
+  const match=/^data:(image\/png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
   if(!match) return {error:'UNSUPPORTED_EMOJI_FORMAT'};
   const bytes=Buffer.from(match[2],'base64');
   if(!bytes.length||bytes.length>MAX_BYTES||bytes.toString('base64')!==match[2]) return {error:'INVALID_EMOJI_IMAGE'};
