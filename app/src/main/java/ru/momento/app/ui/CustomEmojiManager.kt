@@ -103,7 +103,7 @@ internal fun CustomEmojiManager(accessToken: String, apiClient: MomentoApiClient
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(":\${emoji.shortcode}:")
+                        Text(":${emoji.shortcode}:")
                         Text(if (emoji.moderation == "VISIBLE") "Опубликован" else if (emoji.moderation == "PENDING") "На модерации" else "Недоступен",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
