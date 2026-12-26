@@ -23,10 +23,10 @@ export async function listCustomEmojis(pool,userId) {
   const [result,owned,entitlement]=await Promise.all([
     pool.query(`SELECT id,owner_id,shortcode,mime_type,byte_size,moderation,created_at
       FROM custom_emojis WHERE space_id IS NULL AND deleted_at IS NULL
-        AND (owner_id=$1 OR moderation='VISIBLE')
+        AND moderation IN ('PENDING','VISIBLE') AND (owner_id=$1 OR moderation='VISIBLE')
       ORDER BY (owner_id=$1) DESC,created_at DESC,id`,[userId]),
     pool.query(`SELECT count(*)::int AS used FROM custom_emojis
-      WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL`,[userId]),
+      WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL AND moderation IN ('PENDING','VISIBLE')`,[userId]),
     getEffectiveEntitlement(pool,userId),
   ]);
   return {items:result.rows.map(item=>({...item,isMine:item.owner_id===userId,
@@ -52,7 +52,7 @@ export async function createCustomEmoji(pool,userId,input,{storageDir=process.en
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[userId+':custom-emoji']);
       const count=await client.query(`SELECT count(*)::int AS used FROM custom_emojis
-        WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL`,[userId]);
+        WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL AND moderation IN ('PENDING','VISIBLE')`,[userId]);
       if(count.rows[0].used>=entitlement.customEmojiLimit){await client.query('ROLLBACK');return {error:'EMOJI_LIMIT_REACHED',limit:entitlement.customEmojiLimit};}
       const inserted=await client.query(`INSERT INTO custom_emojis(owner_id,shortcode,storage_key,mime_type,byte_size,checksum_sha256,moderation)
         VALUES($1,$2,$3,$4,$5,$6,'PENDING') RETURNING id,shortcode,mime_type,byte_size,moderation,created_at`,
