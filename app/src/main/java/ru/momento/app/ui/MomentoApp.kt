@@ -605,7 +605,8 @@ fun MomentoApp() {
                     } },
                     remoteRoomId = room.remoteId,
                     accessToken = authSession?.accessToken,
-                    apiClient = uploadClient
+                    apiClient = uploadClient,
+                    cacheNamespace = accountId
                 )
             }
             Tab.ROOM_PLAYER -> {
