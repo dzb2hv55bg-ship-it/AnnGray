@@ -193,7 +193,7 @@ object MomentoFilterExporter {
                     try {
                         transformer.start(composition, output.absolutePath)
                     } catch (exception: Exception) {
-                        if (continuation.isActive) continuation.resumeWithException(exception)
+                        if (continuation.isActive) continuation.resumeWith(Result.failure(exception))
                     }
                 }
             }
