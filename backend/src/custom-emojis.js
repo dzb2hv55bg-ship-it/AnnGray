@@ -118,24 +118,30 @@ export async function createCustomEmoji(pool,userId,input,{storageDir=process.en
     finally{client.release();}
   } finally {if(stored) await rm(target,{force:true}).catch(()=>{});}
 }
-export async function deleteCustomEmoji(pool,userId,emojiId) {
+export async function deleteCustomEmoji(pool,userId,emojiId,{storageDir=process.env.MOMENTO_MEDIA_DIR}={}) {
   if(!UUID.test(emojiId)) return {error:'EMOJI_NOT_FOUND'};
   const client=await pool.connect();
+  let storageKey=null;
   try {
     await client.query('BEGIN');
     const result=await client.query(`UPDATE custom_emojis SET deleted_at=now()
-      WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND deleted_at IS NULL RETURNING id`,[emojiId,userId]);
+      WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND deleted_at IS NULL
+      RETURNING id,storage_key`,[emojiId,userId]);
     if(!result.rowCount) {
       await client.query('ROLLBACK');
       return {error:'EMOJI_NOT_FOUND'};
     }
+    storageKey=result.rows[0].storage_key;
     await client.query('DELETE FROM reactions WHERE custom_emoji_id=$1',[emojiId]);
     await client.query('COMMIT');
-    return {deleted:true,id:emojiId};
   } catch(error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {client.release();}
+  if(storageDir&&/^emojis\/[0-9a-f-]{36}\.(?:png|webp)$/i.test(storageKey??'')) {
+    await rm(join(storageDir,storageKey),{force:true}).catch(()=>{});
+  }
+  return {deleted:true,id:emojiId};
 }
 
 export async function getCustomEmojiAsset(pool,userId,emojiId,{allowPending=false}={}) {
