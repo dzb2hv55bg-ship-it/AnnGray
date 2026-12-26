@@ -209,3 +209,13 @@ assert "cacheRemoteMoments(room.id" in room_screen
 assert "downloadMomentVideo(token, moment.id, cacheFile)" in room_screen
 assert "remoteCursor" in room_screen
 assert "DATABASE_VERSION = 9" in spaces_db
+
+
+# Camera crash-safety: only finalized clips may enter archive recovery.
+assert 'moment_$stamp.pending' in camera
+assert 'moment_$stamp.mp4' in camera
+assert 'output.renameTo(finalOutput)' in camera
+assert 'FileOutputOptions.Builder(output)' in camera
+assert 'moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\\\.pending' in database
+assert 'moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\\\.mp4' in database
+assert 'output.renameTo(finalOutput)' in camera
