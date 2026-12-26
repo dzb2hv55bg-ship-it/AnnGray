@@ -51,6 +51,16 @@ jobs:
       - run: python3 scripts/verify_project.py
       - run: python3 scripts/check_reference_integrity.py
 
+  docker-deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production Compose configuration
+        run: docker compose --env-file backend/.env.production.example -f backend/compose.production.yaml config --quiet
+      - name: Build production API image
+        run: docker build --pull -t momento-api:ci backend
+
   postgres-integration:
     runs-on: ubuntu-latest
     services:
