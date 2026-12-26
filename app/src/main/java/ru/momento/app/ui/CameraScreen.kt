@@ -148,7 +148,10 @@ fun CameraScreen(
             return
         }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-        val output = File(directory, "moment_$stamp.mp4")
+        // CameraX writes to a non-recoverable staging name. Only a successfully
+        // finalized and duration-checked recording is atomically promoted to .mp4.
+        val output = File(directory, "moment_$stamp.pending")
+        val finalOutput = File(directory, "moment_$stamp.mp4")
         val options = FileOutputOptions.Builder(output).build()
         errorMessage = null
         secondsElapsed = 0
@@ -176,24 +179,27 @@ fun CameraScreen(
                                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                             } catch (_: Exception) { null }
                             finally { try { retriever.release() } catch (_: Exception) { } }
-                            if (duration != null && duration in 2_000L..effectiveMaxDurationMs) {
-                                // Filtering is suspend work. Keep the UI responsive and prevent a
-                                // second capture until the finalized file has been handed off.
+                            if (duration != null && duration in 2_000L..effectiveMaxDurationMs &&
+                                !finalOutput.exists() && output.renameTo(finalOutput)) {
+                                // The same-directory rename is atomic: crash recovery can only
+                                // discover the final name after CameraX has finalized the file.
                                 cameraWorkScope.launch {
                                     try {
-                                        val finalFile = if (selectedFilter != MomentoFilter.NONE) {
-                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, output, selectedFilter)
-                                        } else output
-                                        onSaved(finalFile, duration)
+                                        val savedFile = if (selectedFilter != MomentoFilter.NONE) {
+                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, finalOutput, selectedFilter)
+                                        } else finalOutput
+                                        onSaved(savedFile, duration)
                                     } catch (e: Exception) {
-                                        errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}"
+                                        errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${finalOutput.name}"
                                     } finally {
                                         isBusy = false
                                     }
                                 }
                             } else {
                                 output.delete()
-                                errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                errorMessage = if (duration == null || duration !in 2_000L..effectiveMaxDurationMs)
+                                    "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                else "Не удалось безопасно завершить сохранение видео."
                                 isBusy = false
                             }
                         } else {
