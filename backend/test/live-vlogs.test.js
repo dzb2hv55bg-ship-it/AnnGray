@@ -67,6 +67,7 @@ test('subscriber feeds and room details scope reads to viewer and publication',a
  assert.deepEqual(await getSubscriptionUpdates(db,B),{items:[]});
  assert.deepEqual(await getPublicRoom(db,B,ROOM),{error:'ROOM_UNAVAILABLE'});
  assert.ok(sql.some(q=>q.includes('published_at IS NOT NULL')));
+ assert.ok(sql.some(q=>q.includes('author_subscriptions') && q.includes('user_blocks')));
 });
 
 import { roomSubscriberTokens, validatePushToken, sendFcmPush, getFcmAccessToken } from '../src/push-notifications.js';
