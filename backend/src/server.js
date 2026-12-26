@@ -650,13 +650,13 @@ const server = http.createServer(async (req, res) => {
       const result = await sendFriendRequest(pool, userId, body.recipientId);
       return send(res, result.error ? 409 : 201, result);
     }
-    const friendRequestRespond = /^\\/v1\\/me\\/friend-requests\\/([0-9a-f-]{36})\\/respond$/i.exec(url.pathname);
+    const friendRequestRespond = /^\/v1\/me\/friend-requests\/([0-9a-f-]{36})\/respond$/i.exec(url.pathname);
     if (req.method === 'POST' && friendRequestRespond && isUuid(friendRequestRespond[1])) {
       const body = await readJson(req);
       const result = await respondFriendRequest(pool, userId, friendRequestRespond[1], body.action);
       return send(res, result.error ? 409 : 200, result);
     }
-    const friendRequestCancel = /^\\/v1\\/me\\/friend-requests\\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    const friendRequestCancel = /^\/v1\/me\/friend-requests\/([0-9a-f-]{36})$/i.exec(url.pathname);
     if (req.method === 'DELETE' && friendRequestCancel && isUuid(friendRequestCancel[1])) {
       const result = await cancelFriendRequest(pool, userId, friendRequestCancel[1]);
       return send(res, result.error ? 404 : 200, result);
