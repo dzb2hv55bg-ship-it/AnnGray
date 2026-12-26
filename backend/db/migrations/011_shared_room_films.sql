@@ -39,7 +39,7 @@ CREATE INDEX room_film_projects_updated_idx ON room_film_projects(updated_at DES
 
 -- Migration 005 created a legacy consent table with the same name.
 -- Preserve its records and FK to room_films before introducing the revisioned timeline schema.
-DO $
+DO $momento_migration$
 BEGIN
   IF to_regclass('public.room_film_clips') IS NOT NULL
      AND EXISTS (
