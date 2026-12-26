@@ -37,8 +37,8 @@ test('missing entitlement defaults to Free including no custom emojis', async ()
   const pool = {query: async (sql,args) => {captured={sql,args};return {rows:[]};}};
   assert.deepEqual(await getEffectiveEntitlement(pool,'user-1'), getPlanLimits('FREE'));
   assert.deepEqual(captured.args,['user-1']);
-  assert.match(captured.sql,/status IN \\('ACTIVE', 'GRACE'\\)/);
-  assert.match(captured.sql,/expires_at > now\\(\\)/);
+  assert.match(captured.sql,/status IN \('ACTIVE', 'GRACE'\)/);
+  assert.match(captured.sql,/expires_at > now\(\)/);
 });
 
 test('valid paid entitlement is resolved from the server database', async () => {
