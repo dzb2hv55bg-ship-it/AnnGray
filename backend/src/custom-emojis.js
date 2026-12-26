@@ -1,23 +1,96 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { inflateSync } from 'node:zlib';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getEffectiveEntitlement } from './entitlements.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BYTES=256*1024;
+function crc32(bytes) {
+  let crc=0xffffffff;
+  for(const byte of bytes) {
+    crc^=byte;
+    for(let bit=0;bit<8;bit++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  return (crc^0xffffffff)>>>0;
+}
+function inspectPng(bytes) {
+  const signature=Buffer.from([137,80,78,71,13,10,26,10]);
+  if(bytes.length<45||!bytes.subarray(0,8).equals(signature)) return null;
+  let offset=8,header=null,seenData=false,endedData=false,ended=false;
+  const data=[];
+  while(offset+12<=bytes.length) {
+    const length=bytes.readUInt32BE(offset);
+    if(length>MAX_BYTES||offset+12+length>bytes.length) return null;
+    const type=bytes.toString('ascii',offset+4,offset+8);
+    const body=bytes.subarray(offset+8,offset+8+length);
+    const expected=bytes.readUInt32BE(offset+8+length);
+    if(crc32(bytes.subarray(offset+4,offset+8+length))!==expected) return null;
+    if(!header) {
+      if(type!=='IHDR'||length!==13) return null;
+      const width=body.readUInt32BE(0),height=body.readUInt32BE(4);
+      const depth=body[8],color=body[9];
+      const allowedDepths={0:[1,2,4,8,16],2:[8,16],3:[1,2,4,8],4:[8,16],6:[8,16]};
+      if(!width||!height||width>128||height>128||!allowedDepths[color]?.includes(depth)||
+        body[10]!==0||body[11]!==0||body[12]!==0) return null;
+      header={width,height,depth,color};
+    } else if(type==='IDAT') {
+      if(endedData) return null;
+      seenData=true;data.push(body);
+    } else {
+      if(type==='IEND') {
+        if(length!==0||!seenData) return null;
+        ended=true;offset+=12+length;break;
+      }
+      if(seenData) endedData=true;
+      if(type==='IHDR'||type==='PLTE'&&seenData) return null;
+    }
+    offset+=12+length;
+  }
+  if(!ended||offset!==bytes.length||!header) return null;
+  const channels={0:1,2:3,3:1,4:2,6:4}[header.color];
+  const rowBytes=Math.ceil(header.width*channels*header.depth/8);
+  const expectedSize=(rowBytes+1)*header.height;
+  let raw;
+  try { raw=inflateSync(Buffer.concat(data),{maxOutputLength:expectedSize}); } catch { return null; }
+  if(raw.length!==expectedSize) return null;
+  for(let y=0;y<header.height;y++) if(raw[y*(rowBytes+1)]>4) return null;
+  return {width:header.width,height:header.height};
+}
+function inspectWebp(bytes) {
+  if(bytes.length<30||bytes.toString('ascii',0,4)!=='RIFF'||
+    bytes.toString('ascii',8,12)!=='WEBP'||bytes.readUInt32LE(4)!==bytes.length-8) return null;
+  let offset=12,dimensions=null,frame=false;
+  while(offset+8<=bytes.length) {
+    const type=bytes.toString('ascii',offset,offset+4),size=bytes.readUInt32LE(offset+4);
+    const begin=offset+8,end=begin+size+(size&1);
+    if(end>bytes.length) return null;
+    const chunk=bytes.subarray(begin,begin+size);
+    if(type==='VP8X'&&size===10) {
+      dimensions={width:1+chunk.readUIntLE(4,3),height:1+chunk.readUIntLE(7,3)};
+    } else if(type==='VP8 '&&size>=10&&chunk[3]===0x9d&&chunk[4]===0x01&&chunk[5]===0x2a) {
+      dimensions={width:chunk.readUInt16LE(6)&0x3fff,height:chunk.readUInt16LE(8)&0x3fff};
+      frame=true;
+    } else if(type==='VP8L'&&size>=5&&chunk[0]===0x2f) {
+      const bits=chunk.readUInt32LE(1);
+      dimensions={width:(bits&0x3fff)+1,height:((bits>>>14)&0x3fff)+1};
+      frame=true;
+    }
+    offset=end;
+  }
+  if(offset!==bytes.length||!dimensions||!dimensions.width||!dimensions.height||
+    dimensions.width>128||dimensions.height>128) return null;
+  return dimensions;
+}
 export function inspectCustomEmojiImage(input) {
-  if(typeof input!=='string'||input.length>Math.ceil(MAX_BYTES*4/3)+8) return {error:'INVALID_EMOJI_IMAGE'};
-  const match=/^data:(image\/(?:png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
+  if(typeof input!=='string'||input.length>Math.ceil(MAX_BYTES*4/3)+40) return {error:'INVALID_EMOJI_IMAGE'};
+  const match=/^data:(image\\/(?:png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
   if(!match) return {error:'UNSUPPORTED_EMOJI_FORMAT'};
   const bytes=Buffer.from(match[2],'base64');
   if(!bytes.length||bytes.length>MAX_BYTES||bytes.toString('base64')!==match[2]) return {error:'INVALID_EMOJI_IMAGE'};
-  const png=match[1]==='image/png'&&bytes.length>=24&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
-  const webp=match[1]==='image/webp'&&bytes.length>=30&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&bytes.toString('ascii',12,16)==='VP8X';
-  if(!png&&!webp) return {error:'INVALID_EMOJI_IMAGE'};
-  const width=png?bytes.readUInt32BE(16):bytes.readUInt16LE(26);
-  const height=png?bytes.readUInt32BE(20):bytes.readUInt16LE(28);
-  if(!width||!height||width>128||height>128) return {error:'INVALID_EMOJI_DIMENSIONS'};
-  return {bytes,mimeType:match[1]};
+  const dimensions=match[1]==='image/png'?inspectPng(bytes):inspectWebp(bytes);
+  if(!dimensions) return {error:'INVALID_EMOJI_IMAGE'};
+  return {bytes,mimeType:match[1],...dimensions};
 }
 export async function listCustomEmojis(pool,userId) {
   const [result,owned,entitlement]=await Promise.all([
