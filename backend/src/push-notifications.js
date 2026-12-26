@@ -62,7 +62,7 @@ export async function roomSubscriberTokens(pool, spaceId, authorId = null) {
           WHERE followed_room.id = $1 AND aus.notify = TRUE
        ) subscribers ON subscribers.user_id = pt.user_id
        JOIN spaces room ON room.id = $1
-       JOIN users push_owner ON push_owner.id = pt.user_id AND push_owner.push_notifications_enabled = TRUE
+       JOIN users push_owner ON push_owner.id = pt.user_id AND push_owner.push_notifications_enabled = TRUE AND push_owner.deleted_at IS NULL
       WHERE room.visibility = 'PUBLIC' AND room.published_at IS NOT NULL AND room.archived_at IS NULL
         AND ($2::uuid IS NULL OR pt.user_id <> $2::uuid)
         AND ($2::uuid IS NULL OR NOT EXISTS (
