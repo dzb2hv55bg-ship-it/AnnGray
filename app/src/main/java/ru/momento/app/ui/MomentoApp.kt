@@ -841,6 +841,12 @@ fun MomentoApp() {
                         logoutBusy = true
                         scope.launch {
                             runCatching {
+                                withContext(Dispatchers.IO) {
+                                    ru.momento.app.data.PushTokenStore.unregister(context, authSession?.accessToken.orEmpty())
+                                }
+                            }
+                            ru.momento.app.data.PushTokenStore.accessToken = null
+                            runCatching {
                                 withContext(Dispatchers.IO) { authClient.logout(authSession?.refreshToken.orEmpty()) }
                             }
                             runCatching {
