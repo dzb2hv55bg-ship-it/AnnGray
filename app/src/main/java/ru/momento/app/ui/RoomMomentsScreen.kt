@@ -22,6 +22,8 @@ import ru.momento.app.data.LocalMoment
 import ru.momento.app.data.LocalSpace
 import ru.momento.app.data.RoomMomentLink
 import ru.momento.app.network.MomentoApiClient
+import ru.momento.app.network.RemoteMoment
+import ru.momento.app.network.TimelineCursor
 import kotlinx.coroutines.launch
 
 /** Room editor. Server role management is available only for authenticated, server-synced rooms. */
@@ -50,7 +52,8 @@ fun RoomMomentsScreen(
     onCapsule: (String) -> Unit = {},
     remoteRoomId: String? = null,
     accessToken: String? = null,
-    apiClient: MomentoApiClient? = null
+    apiClient: MomentoApiClient? = null,
+    cacheNamespace: String = "default"
 ) {
     val reminderContext = LocalContext.current
     var reminderTarget by remember(room.id) {
@@ -76,6 +79,68 @@ fun RoomMomentsScreen(
                     pinError = null
                 }
                 .onFailure { pinError = it.message ?: "Не удалось загрузить закреплённые моменты" }
+        }
+    }
+    var remoteTimeline by remember(room.id, remoteRoomId) { mutableStateOf(emptyList<RemoteMoment>()) }
+    var remoteCursor by remember(room.id, remoteRoomId) { mutableStateOf<TimelineCursor?>(null) }
+    var remoteLoading by remember(room.id, remoteRoomId) { mutableStateOf(false) }
+    var remoteError by remember(room.id, remoteRoomId) { mutableStateOf<String?>(null) }
+    var downloadingRemoteId by remember(room.id, remoteRoomId) { mutableStateOf<String?>(null) }
+    var selectedRemotePlayback by remember(room.id, remoteRoomId) { mutableStateOf<Pair<RemoteMoment, java.io.File>?>(null) }
+    val remoteScope = rememberCoroutineScope()
+    fun loadRemoteTimeline(reset: Boolean) {
+        val token = accessToken
+        val roomId = remoteRoomId
+        val client = apiClient
+        if (token.isNullOrBlank() || roomId.isNullOrBlank() || client == null || remoteLoading) return
+        remoteScope.launch {
+            remoteLoading = true
+            if (reset) { remoteTimeline = emptyList(); remoteCursor = null }
+            runCatching {
+                client.getSpaceTimeline(token, roomId, if (reset) null else remoteCursor, 50)
+            }.onSuccess { page ->
+                remoteTimeline = (if (reset) page.items else remoteTimeline + page.items).distinctBy { it.id }
+                remoteCursor = page.nextCursor
+                remoteError = null
+            }.onFailure { error ->
+                remoteError = error.message ?: "Не удалось загрузить общую шкалу комнаты"
+            }
+            remoteLoading = false
+        }
+    }
+    LaunchedEffect(remoteRoomId, accessToken, apiClient) {
+        remoteTimeline = emptyList()
+        remoteCursor = null
+        if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+            loadRemoteTimeline(reset = true)
+        }
+    }
+    fun openRemoteMoment(moment: RemoteMoment) {
+        val roomId = remoteRoomId ?: return
+        val safeNamespace = cacheNamespace.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(80).ifBlank { "local" }
+        val cacheFile = java.io.File(
+            java.io.File(java.io.File(reminderContext.filesDir, "remote_moment_cache"), safeNamespace),
+            "$roomId/${moment.id}.mp4"
+        )
+        remoteScope.launch {
+            downloadingRemoteId = moment.id
+            runCatching {
+                if (cacheFile.isFile && cacheFile.length() > 0L) cacheFile
+                else {
+                    val token = accessToken ?: throw IllegalStateException("Для первой загрузки нужен вход в аккаунт")
+                    val client = apiClient ?: throw IllegalStateException("Сервер недоступен")
+                    check(cacheFile.parentFile?.mkdirs() == true || cacheFile.parentFile?.isDirectory == true) {
+                        "Не удалось подготовить локальный кеш"
+                    }
+                    client.downloadMomentVideo(token, moment.id, cacheFile)
+                }
+            }.onSuccess { file ->
+                selectedRemotePlayback = moment to file
+                remoteError = null
+            }.onFailure { error ->
+                remoteError = error.message ?: "Не удалось загрузить видео участника"
+            }
+            downloadingRemoteId = null
         }
     }
     var showRoles by remember(room.id) { mutableStateOf(false) }
@@ -169,6 +234,55 @@ fun RoomMomentsScreen(
                     }
                 }
             }
+        }
+        if (!remoteRoomId.isNullOrBlank() && apiClient != null) {
+            Text("Общая шкала комнаты", style = MaterialTheme.typography.titleMedium)
+            Text("Моменты всех участников, загруженные на сервер.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedButton(onClick = { loadRemoteTimeline(reset = true) }, enabled = !remoteLoading) {
+                    Text(if (remoteLoading) "Загрузка…" else "Обновить")
+                }
+                if (remoteCursor != null) {
+                    TextButton(onClick = { loadRemoteTimeline(reset = false) }, enabled = !remoteLoading) { Text("Ещё моменты") }
+                }
+            }
+            remoteError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            val localRemoteIds = moments.mapNotNull { it.remoteMomentId }.toSet()
+            val remoteOnlyMoments = remoteTimeline.filterNot { it.id in localRemoteIds }
+            if (remoteOnlyMoments.isEmpty() && !remoteLoading) {
+                Text("Новых серверных моментов пока нет.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            remoteOnlyMoments.forEach { remote ->
+                val safeNamespace = cacheNamespace.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(80).ifBlank { "local" }
+                val cached = java.io.File(
+                    java.io.File(java.io.File(reminderContext.filesDir, "remote_moment_cache"), safeNamespace),
+                    "$remoteRoomId/${remote.id}.mp4"
+                ).let { it.isFile && it.length() > 0L }
+                Card(shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(remote.authorDisplayName, style = MaterialTheme.typography.titleSmall)
+                        Text("${remote.durationMs / 1000.0} сек · ${remote.capturedAt}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        remote.caption?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        OutlinedButton(
+                            onClick = { openRemoteMoment(remote) },
+                            enabled = downloadingRemoteId == null
+                        ) {
+                            Text(if (downloadingRemoteId == remote.id) "Загрузка…" else if (cached) "Смотреть из кеша" else "Скачать и смотреть")
+                        }
+                    }
+                }
+            }
+        }
+        selectedRemotePlayback?.let { (moment, file) ->
+            RemoteMomentPlayerDialog(
+                roomName = room.name,
+                moment = moment,
+                file = file,
+                onDismiss = { selectedRemotePlayback = null }
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onInvite) { Text("Пригласить (QR/ссылка)") }
@@ -284,4 +398,42 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
         }
         TextButton(onClick = onBack) { Text("Закрыть просмотр") }
     }
+}
+
+
+@Composable
+private fun RemoteMomentPlayerDialog(
+    roomName: String,
+    moment: RemoteMoment,
+    file: java.io.File,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val player = remember(file.absolutePath) { ExoPlayer.Builder(context).build() }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    LaunchedEffect(player, file.absolutePath) {
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+        player.prepare()
+        player.playWhenReady = true
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(roomName) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(moment.authorDisplayName, style = MaterialTheme.typography.titleSmall)
+                AndroidView(
+                    factory = { PlayerView(it).apply { useController = true; this.player = player } },
+                    update = { it.player = player },
+                    modifier = Modifier.fillMaxWidth().height(300.dp)
+                )
+                moment.caption?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                Text("${moment.durationMs / 1000.0} сек · ${moment.capturedAt}",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+    )
 }
