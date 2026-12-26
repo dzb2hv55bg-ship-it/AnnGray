@@ -44,6 +44,7 @@ fun RoomMomentsScreen(
     onPublish: () -> Unit,
     onBack: () -> Unit,
     reactions: Map<String, List<String>> = emptyMap(),
+    reactionCounts: Map<String, List<ru.momento.app.network.RemoteReactionCount>> = emptyMap(),
     chat: List<Pair<String, Long>> = emptyList(),
     onReact: (String, String) -> Unit = { _, _ -> },
     onSendChat: (String) -> Unit = {},
@@ -235,6 +236,32 @@ fun RoomMomentsScreen(
                                 val active = (reactions[link.momentId] ?: emptyList()).contains(emoji)
                                 TextButton(onClick = { onReact(link.momentId, emoji) }) {
                                     Text(if (active) "$emoji ✓" else emoji)
+                                }
+                            }
+                            val momentReactionCounts = reactionCounts[link.momentId].orEmpty()
+                            if (momentReactionCounts.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    momentReactionCounts.forEach { summary ->
+                                        val customId = summary.customEmojiId
+                                        val standardEmoji = when (summary.reaction) {
+                                            "HEART" -> "❤️"
+                                            "SMILE" -> "😂"
+                                            "WOW" -> "😮"
+                                            else -> null
+                                        }
+                                        if (customId != null) {
+                                            customEmojiBitmaps[customId]?.let { bitmap ->
+                                                Image(bitmap.asImageBitmap(), contentDescription = summary.shortcode,
+                                                    modifier = Modifier.size(16.dp))
+                                            } ?: Text(":" + (summary.shortcode ?: "emoji") + ":",
+                                                style = MaterialTheme.typography.labelSmall)
+                                        } else if (standardEmoji != null) {
+                                            Text(standardEmoji, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Text(summary.count.toString(), style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                             if (customEmojis.isNotEmpty() && !accessToken.isNullOrBlank() && apiClient != null) {
