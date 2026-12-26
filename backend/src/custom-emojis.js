@@ -120,9 +120,22 @@ export async function createCustomEmoji(pool,userId,input,{storageDir=process.en
 }
 export async function deleteCustomEmoji(pool,userId,emojiId) {
   if(!UUID.test(emojiId)) return {error:'EMOJI_NOT_FOUND'};
-  const result=await pool.query(`UPDATE custom_emojis SET deleted_at=now()
-    WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND deleted_at IS NULL RETURNING id`,[emojiId,userId]);
-  return result.rowCount?{deleted:true,id:emojiId}:{error:'EMOJI_NOT_FOUND'};
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result=await client.query(`UPDATE custom_emojis SET deleted_at=now()
+      WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND deleted_at IS NULL RETURNING id`,[emojiId,userId]);
+    if(!result.rowCount) {
+      await client.query('ROLLBACK');
+      return {error:'EMOJI_NOT_FOUND'};
+    }
+    await client.query('DELETE FROM reactions WHERE custom_emoji_id=$1',[emojiId]);
+    await client.query('COMMIT');
+    return {deleted:true,id:emojiId};
+  } catch(error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {client.release();}
 }
 
 export async function getCustomEmojiAsset(pool,userId,emojiId,{allowPending=false}={}) {
