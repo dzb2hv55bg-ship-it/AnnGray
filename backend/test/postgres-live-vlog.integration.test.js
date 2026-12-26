@@ -53,6 +53,8 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
  } finally {
   const ids=[a,b,outsider];
   await pool.query('DELETE FROM spaces WHERE owner_id=ANY($1::uuid[])',[ids]).catch(()=>{});
+  await pool.query('DELETE FROM moments WHERE owner_id=ANY($1::uuid[])',[ids]).catch(()=>{});
+  await pool.query('DELETE FROM upload_idempotency WHERE user_id=ANY($1::uuid[])',[ids]).catch(()=>{});
   await pool.query('DELETE FROM media_assets WHERE owner_id=ANY($1::uuid[])',[ids]).catch(()=>{});
   await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[ids]).catch(()=>{});
   await pool.end();
@@ -82,6 +84,7 @@ test('PostgreSQL: lost upload response retries to the same moment and rejects ch
   assert.equal(rows.rows[0].n,1);
  } finally {
   await pool.query('DELETE FROM moments WHERE owner_id=$1',[user]).catch(()=>{});
+  await pool.query('DELETE FROM upload_idempotency WHERE user_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM media_assets WHERE owner_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
   await pool.end();
@@ -125,6 +128,7 @@ test('PostgreSQL: paid tier controls upload duration and expiry falls back to Fr
   assert.deepEqual(await getEffectiveEntitlement(pool,user),{tier:'FREE',maxDurationMs:2000});
  } finally {
   await pool.query('DELETE FROM moments WHERE owner_id=$1',[user]).catch(()=>{});
+  await pool.query('DELETE FROM upload_idempotency WHERE user_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM media_assets WHERE owner_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM users WHERE id=$1',[user]).catch(()=>{});
   await pool.end();
