@@ -61,8 +61,8 @@ export async function setMomentCustomReaction(pool,userId,momentId,emojiId) {
   if(room.is_member&&room.owner_id!==userId&&
       !await hasSpacePermission(pool,userId,room.space_id,'timeline.read')) return {error:'FORBIDDEN'};
   const emoji=await pool.query(`SELECT id FROM custom_emojis
-    WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND moderation='VISIBLE' AND deleted_at IS NULL`,
-    [emojiId,userId]);
+    WHERE id=$1 AND space_id IS NULL AND moderation='VISIBLE' AND deleted_at IS NULL`,
+    [emojiId]);
   if(!emoji.rowCount) return {error:'EMOJI_UNAVAILABLE'};
   const result=await pool.query(`INSERT INTO reactions(moment_id,user_id,reaction,custom_emoji_id)
     VALUES($1,$2,NULL,$3)
