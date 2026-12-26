@@ -20,11 +20,18 @@ export function inspectCustomEmojiImage(input) {
   return {bytes,mimeType:match[1]};
 }
 export async function listCustomEmojis(pool,userId) {
-  const result=await pool.query(`SELECT id,shortcode,mime_type,byte_size,moderation,created_at
-    FROM custom_emojis WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL
-    ORDER BY created_at,id`,[userId]);
-  const entitlement=await getEffectiveEntitlement(pool,userId);
-  return {items:result.rows.map(item=>({...item,imageUrl:item.moderation==='VISIBLE'?`/v1/custom-emojis/${item.id}/image`:null})),limit:entitlement.customEmojiLimit,used:result.rowCount};
+  const [result,owned,entitlement]=await Promise.all([
+    pool.query(`SELECT id,owner_id,shortcode,mime_type,byte_size,moderation,created_at
+      FROM custom_emojis WHERE space_id IS NULL AND deleted_at IS NULL
+        AND (owner_id=$1 OR moderation='VISIBLE')
+      ORDER BY (owner_id=$1) DESC,created_at DESC,id`,[userId]),
+    pool.query(`SELECT count(*)::int AS used FROM custom_emojis
+      WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL`,[userId]),
+    getEffectiveEntitlement(pool,userId),
+  ]);
+  return {items:result.rows.map(item=>({...item,isMine:item.owner_id===userId,
+    imageUrl:item.moderation==='VISIBLE'?`/v1/custom-emojis/${item.id}/image`:null})),
+    limit:entitlement.customEmojiLimit,used:owned.rows[0].used};
 }
 export async function createCustomEmoji(pool,userId,input,{storageDir=process.env.MOMENTO_MEDIA_DIR}={}) {
   if(!storageDir) return {error:'MEDIA_STORAGE_NOT_CONFIGURED',status:503};
