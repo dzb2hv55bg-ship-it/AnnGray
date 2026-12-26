@@ -64,6 +64,7 @@ fun RoomFilmDialog(
     var loading by remember(roomId) { mutableStateOf(true) }
     var saving by remember(roomId) { mutableStateOf(false) }
     var error by remember(roomId) { mutableStateOf<String?>(null) }
+    var revisionConflict by remember(roomId) { mutableStateOf(false) }
 
     suspend fun reload() {
         loading = true
@@ -170,7 +171,8 @@ fun RoomFilmDialog(
                                 clips=saved.clips.map { RoomFilmClipDraft(it.momentId,it.position,it.trackIndex,it.trimStartMs,it.trimEndMs,it.transitionAfter) }
                                 error=null
                             } catch(failure:Exception) {
-                                error=failure.message ?: "Не удалось сохранить монтаж"
+                                revisionConflict = failure is MomentoApiException && failure.errorCode == "FILM_REVISION_CONFLICT"
+                                error = if (revisionConflict) "Обнаружен конфликт версий" else failure.message ?: "Не удалось сохранить монтаж"
                             } finally { saving=false }
                         }
                     }
