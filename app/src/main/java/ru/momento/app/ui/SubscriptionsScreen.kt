@@ -41,6 +41,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     var pendingAuthor by remember { mutableStateOf<String?>(null) }
     var updates by remember { mutableStateOf<List<FollowedUpdate>>(emptyList()) }
     var discovered by remember { mutableStateOf<List<RemoteSpace>>(emptyList()) }
+    var discoveredAuthors by remember { mutableStateOf<List<ru.momento.app.network.RemoteAuthor>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var selectedInterest by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
@@ -66,6 +67,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 FollowedUpdate(item.getString("space_id"), item.getString("room_name"), item.getString("moment_id"))
             }
             discovered = api.discoverSpaces(accessToken, search)
+            discoveredAuthors = api.discoverAuthors(accessToken, search)
         } catch (exception: Exception) {
             error = exception.message ?: "Не удалось подключиться к серверу"
         } finally { loading = false }
@@ -73,7 +75,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     Column(Modifier.fillMaxSize().padding(horizontal = MomentoTokens.screenPadding)) {
         MomentoScreenHeading("Подписки", "Обновления комнат и авторов")
         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Найти открытые комнаты") }, singleLine = true)
+            label = { Text("Найти комнаты и авторов") }, singleLine = true)
         MomentoInterestChips(selectedInterest, { selectedInterest = it; if (it != null) search = it else if (search in momentoInterests) search = "" })
         TextButton(onClick = { refreshKey++ }) { Text("Найти / обновить") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -127,6 +129,28 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 message = "Когда авторы опубликуют видео, они появятся здесь.") }
             items(updates, key = { "update_${it.momentId}" }) { update ->
                 TextButton(onClick = { onOpenRoom(update.spaceId) }) { Text("${update.roomName} — новый момент") }
+            }
+            item { Text("Авторы для подписки", style = MaterialTheme.typography.titleMedium) }
+            items(discoveredAuthors, key = { "discover_author_${it.id}" }) { author ->
+                if (followedAuthors.none { it.id == author.id }) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(author.displayName, style = MaterialTheme.typography.titleMedium)
+                                Text("${author.publicRoomCount} открытых комнат", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Button(enabled = pendingAuthor != author.id, onClick = {
+                                pendingAuthor = author.id
+                                scope.launch {
+                                    try { api.setAuthorFollow(accessToken, author.id, true); refreshKey++ }
+                                    catch (e: Exception) { error = e.message ?: "Ошибка подписки на автора" }
+                                    finally { pendingAuthor = null }
+                                }
+                            }) { Text("Подписаться") }
+                        }
+                    }
+                }
             }
             item { Text("Открытые комнаты", style = MaterialTheme.typography.titleMedium) }
             items(discovered, key = { "discovery_${it.id}" }) { room ->
