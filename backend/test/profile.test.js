@@ -22,7 +22,9 @@ test('profile update validates display name, bio, visibility and message policy'
 
 test('profile read returns only the viewer-visible aggregate fields', async () => {
   let args;
+  let queryText;
   const pool = { query: async (_sql, params) => {
+    queryText = _sql;
     args = params;
     return { rowCount: 1, rows: [{
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', display_name: 'Creator', bio: 'About',
@@ -32,6 +34,8 @@ test('profile read returns only the viewer-visible aggregate fields', async () =
   } };
   const result = await getUserProfile(pool, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   assert.deepEqual(args, ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']);
+  assert.match(queryText, /m\.moderation='VISIBLE'/);
+  assert.match(queryText, /s\.published_at IS NOT NULL/);
   assert.deepEqual(result.profile.stats, { moments: 7, rooms: 2, subscribers: 4 });
   assert.equal(result.profile.dmPolicy, null);
   assert.equal(result.profile.profileVisibility, 'PUBLIC');
