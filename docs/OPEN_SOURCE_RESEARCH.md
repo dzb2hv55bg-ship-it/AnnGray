@@ -35,6 +35,15 @@ This register records repositories inspected before implementation. A repository
 - License: Apache-2.0.
 - Decision: **architecture reference only**. Its sample app is not a drop-in sync engine and does not replace MOMENTO's existing backend or Room schema.
 
+### Now in Android (official Android sample)
+- Repository: https://github.com/android/nowinandroid
+- Default branch: `main`
+- Exact commit inspected: `2982e63cb691ad49cd009aab43dc206fee6699c2` (2026-10-20)
+- Repository metadata inspected 2026-12-26: not archived; Apache-2.0; LICENSE file confirms Apache License 2.0.
+- Files inspected: `OfflineFirstNewsRepository.kt`, `OfflineFirstNewsRepositoryTest.kt`, and the architecture learning journey.
+- Relevant patterns: UI reads from a local database-backed Flow; repository syncs remote changes in bounded batches; updates local storage in FK-safe order; unit tests use deterministic fake DAOs/network sources.
+- Decision: **reference only; no source imported**. Apply the local-source-of-truth and repository-mediated sync principles when completing MOMENTO's room timeline/media cache. MOMENTO's own schema, APIs, screens and visual style remain authoritative.
+
 ### Android Developers offline-first guidance
 - Documentation: https://developer.android.com/topic/architecture/data-layer/offline-first
 - Decision: use as authoritative design guidance for a local source of truth, repository-mediated data access, queued writes, and background synchronization. No code copied.
