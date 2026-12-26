@@ -242,11 +242,7 @@ fun RoomMomentsScreen(
                                     customEmojis.take(25).forEach { customEmoji ->
                                         val activeCustom = (reactions[link.momentId] ?: emptyList()).contains("CUSTOM:" + customEmoji.id)
                                         TextButton(onClick = {
-                                            remoteScope.launch {
-                                                runCatching {
-                                                    apiClient.setMomentCustomReaction(accessToken, link.momentId, customEmoji.id)
-                                                }.onFailure { customEmojiError = it.message ?: "Не удалось поставить реакцию" }
-                                            }
+                                            onReact(link.momentId, "CUSTOM:" + customEmoji.id)
                                         }) {
                                             customEmojiBitmaps[customEmoji.id]?.let { bitmap ->
                                                 Image(bitmap.asImageBitmap(), contentDescription = customEmoji.shortcode,
