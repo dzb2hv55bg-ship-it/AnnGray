@@ -51,7 +51,7 @@ try {
       try { await unlink(fullPath); removed++; }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
     } else {
-      process.stdout.write('DRY-RUN ' + name + '\\n');
+      process.stdout.write('DRY-RUN ' + name + '\n');
     }
   }
 
@@ -62,7 +62,7 @@ try {
     examined,
     eligible,
     removed,
-  }) + '\\n');
+  }) + '\n');
   if (!apply) process.stdout.write('No files were deleted. Pass --apply after reviewing the dry-run output.\\n');
 } finally {
   try { await client.query('SELECT pg_advisory_unlock(hashtext($1))', ['momento_media_recovery_v1']); } catch {}
