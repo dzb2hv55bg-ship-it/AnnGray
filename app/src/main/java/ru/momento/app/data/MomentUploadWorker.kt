@@ -70,7 +70,7 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
             // private/shared rooms. Public visibility is not the same as publication:
             // publishRoom remains gated by the owner's explicit publication request.
             val pendingRooms = rooms.getSpaces().filter { room ->
-                rooms.momentsForRoom(room.id).isNotEmpty()
+                room.remoteId.isNullOrBlank() || rooms.momentsForRoom(room.id).isNotEmpty()
             }
             for (room in pendingRooms) {
                 if (vault.readVerifiedAccountId() != expectedOwner) return@withContext Result.failure()
