@@ -12,8 +12,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Momento">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
-        <meta-data android:name="console_app_id_value" android:value="@string/rustore_console_app_id" />
-        <meta-data android:name="sdk_pay_scheme_value" android:value="@string/rustore_pay_scheme" />
+        <meta-data android:name="console_app_id_value" android:value="${RUSTORE_CONSOLE_APP_ID}" />
+        <meta-data android:name="sdk_pay_scheme_value" android:value="${RUSTORE_PAY_SCHEME}" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
