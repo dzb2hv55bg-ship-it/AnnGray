@@ -283,6 +283,11 @@ fun RoomMomentsScreen(
                 onDismiss = { selectedRemotePlayback = null }
             )
         }
+        if (hasMoreMoments) {
+            OutlinedButton(onClick = onLoadMore, enabled = !loadingMoreMoments, modifier = Modifier.fillMaxWidth()) {
+                Text(if (loadingMoreMoments) "Загружаем моменты…" else "Загрузить ещё моменты")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onInvite) { Text("Пригласить (QR/ссылка)") }
         }
