@@ -29,6 +29,7 @@ import ru.momento.app.BuildConfig
 import ru.momento.app.network.MomentoApiClient
 import ru.rustore.sdk.pay.RuStorePayClient
 import ru.rustore.sdk.pay.model.ProductPurchaseParams
+import ru.rustore.sdk.pay.model.AcknowledgementState
 import ru.rustore.sdk.pay.model.AppUserId
 import ru.rustore.sdk.pay.model.ProductId
 import ru.rustore.sdk.pay.model.SubscriptionPurchase
@@ -107,6 +108,11 @@ fun RuStoreSubscriptionScreen(
                             val entitlement = api.getMyEntitlement(accessToken)
                             currentTier = entitlement.optString("tier", "FREE")
                             expiresAt = entitlement.optString("expiresAt")
+                            RuStorePayClient.instance.getPurchaseInteractor().updateAcknowledgementState(
+                                purchaseId = subscription.purchaseId,
+                                state = AcknowledgementState.ACKNOWLEDGED,
+                                developerPayload = null
+                            ).addOnFailureListener { }
                             message = "Подписка восстановлена и повторно проверена сервером."
                         } catch (failure: Exception) {
                             error = failure.message ?: "Не удалось восстановить подписку через сервер"
@@ -146,6 +152,11 @@ fun RuStoreSubscriptionScreen(
                             val entitlement = api.getMyEntitlement(accessToken)
                             currentTier = entitlement.optString("tier", "FREE")
                             expiresAt = entitlement.optString("expiresAt")
+                            RuStorePayClient.instance.getPurchaseInteractor().updateAcknowledgementState(
+                                purchaseId = result.purchaseId,
+                                state = AcknowledgementState.ACKNOWLEDGED,
+                                developerPayload = null
+                            ).addOnFailureListener { }
                             message = "Покупка проверена сервером. Тариф активирован."
                         } catch (failure: Exception) {
                             error = failure.message ?: "Платёж прошёл, но серверная проверка не завершилась. Повтори восстановление позже."
