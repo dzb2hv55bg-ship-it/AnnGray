@@ -100,7 +100,24 @@ internal fun CustomEmojiManager(accessToken: String, apiClient: MomentoApiClient
                 modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Обработка…" else "Отправить на проверку") }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             items.filter { it.isMine }.forEach { emoji ->
-                Text(":${emoji.shortcode}: · ${if (emoji.moderation == "VISIBLE") "Опубликован" else if (emoji.moderation == "PENDING") "На модерации" else "Недоступен"}")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(":\${emoji.shortcode}:")
+                        Text(if (emoji.moderation == "VISIBLE") "Опубликован" else if (emoji.moderation == "PENDING") "На модерации" else "Недоступен",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = {
+                        busy = true
+                        scope.launch {
+                            runCatching { apiClient.deleteCustomEmoji(accessToken, emoji.id) }
+                                .onSuccess { message = "Эмодзи удалён"; reload() }
+                                .onFailure { message = it.message ?: "Не удалось удалить эмодзи" }
+                            busy = false
+                        }
+                    }, enabled = !busy) { Text("Удалить") }
+                }
             }
         }
     }
