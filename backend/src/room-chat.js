@@ -38,9 +38,10 @@ export async function listRoomChatMessages(pool, userId, spaceId, limit = 100, b
        FROM room_chat_messages m
        JOIN users u ON u.id=m.author_id AND u.deleted_at IS NULL
       WHERE m.space_id=$1 AND m.deleted_at IS NULL
-        AND ($3::uuid IS NULL OR (m.created_at,m.id) < (
-          SELECT cursor.created_at,cursor.id FROM room_chat_messages cursor
+        AND ($3::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM room_chat_messages cursor
            WHERE cursor.id=$3 AND cursor.space_id=$1
+             AND (m.created_at,m.id) < (cursor.created_at,cursor.id)
         ))
         AND NOT EXISTS (
           SELECT 1 FROM user_blocks b
