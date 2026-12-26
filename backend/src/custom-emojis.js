@@ -68,7 +68,7 @@ export async function getCustomEmojiAsset(pool,userId,emojiId,{allowPending=fals
   const result=await pool.query(`SELECT id,owner_id,storage_key,mime_type,byte_size,moderation
     FROM custom_emojis
     WHERE id=$1 AND deleted_at IS NULL
-      AND (moderation='VISIBLE' OR owner_id=$2 OR ($3=TRUE AND moderation='PENDING'))`,
+      AND (moderation='VISIBLE' OR (owner_id=$2 AND moderation='PENDING') OR ($3=TRUE AND moderation='PENDING'))`,
     [emojiId,userId,allowPending]);
   return result.rows[0] ?? null;
 }
