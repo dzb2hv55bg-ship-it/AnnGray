@@ -191,6 +191,9 @@ fun CameraScreen(
                                             ru.momento.app.ui.MomentoFilterExporter.apply(context, finalOutput, filterForRecording)
                                         } else finalOutput
                                         onSaved(savedFile, duration)
+                                        // The filtered export is now indexed; remove its unfiltered source
+                                        // only after the save callback succeeds, so failures remain recoverable.
+                                        if (savedFile != finalOutput) finalOutput.delete()
                                     } catch (e: Exception) {
                                         errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${finalOutput.name}"
                                     } finally {
