@@ -273,27 +273,6 @@ internal fun MomentoStoryRing(active: Boolean, hasNew: Boolean = active, content
 }
 
 @Composable
-internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Unit) {
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isRecording) 1.15f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy),
-        label = "recordPulse"
-    )
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .size(64.dp * scale)
-            .semantics { contentDescription = "Записать момент" },
-        shape = CircleShape,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-        )
-    ) {
-        Icon(androidx.compose.material.icons.Icons.Default.Videocam, contentDescription = null)
-    }
-}
-
-@Composable
 internal fun MomentoSimpleEmptyState(emoji: String, title: String, message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 32.dp),
