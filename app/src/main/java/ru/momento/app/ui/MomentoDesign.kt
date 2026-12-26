@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -139,15 +140,29 @@ internal fun MomentoRoomTile(
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            MomentoStoryRing(hasNew = metadata.contains("Черновик").not() && footer == null) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(width = 88.dp, height = 104.dp)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
+                            )
+                        ),
+                        RoundedCornerShape(20.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (iconEmoji.isNotBlank()) {
-                        Text(iconEmoji, fontSize = 24.sp)
+                        Text(iconEmoji, fontSize = 30.sp)
                     } else {
                         Icon(Icons.Default.VideoLibrary, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
                     }
+                    Text("MOMENTO", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
