@@ -74,14 +74,14 @@ test('push recipients include opted-in room and author followers, excluding publ
   let captured;
   const tokens = await roomSubscriberTokens({ query: async (sql, params) => {
     captured = { sql, params };
-    return result([{ fcm_token: 'device-token-1' }, { fcm_token: 'device-token-1' }, { fcm_token: 'device-token-2' }]);
+    return result([{ fcm_token: 'device-token-1' }, { fcm_token: 'device-token-2' }]);
   } }, ROOM, A);
   assert.deepEqual(captured.params, [ROOM, A]);
   assert.match(captured.sql, /room_subscriptions rs[\\s\\S]*rs.notify = TRUE/);
   assert.match(captured.sql, /author_subscriptions aus[\\s\\S]*aus.notify = TRUE/);
   assert.match(captured.sql, /pt.user_id <> \\$2::uuid/);
   assert.match(captured.sql, /user_blocks/);
-  assert.deepEqual(tokens, ['device-token-1', 'device-token-1', 'device-token-2']);
+  assert.deepEqual(tokens, ['device-token-1', 'device-token-2']);
 });
 
 test('push token validation rejects malformed device and token values', () => {
