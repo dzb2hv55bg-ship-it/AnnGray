@@ -203,6 +203,6 @@ test('retains the published media file when the final database COMMIT outcome is
     assert.equal(result.error, 'VIDEO_UPLOAD_FAILED');
     const files = await readdir(dir);
     assert.equal(files.length, 1, 'published media must be retained for database reconciliation');
-    assert.match(files[0], /^[0-9a-f-]+\\.mp4$/);
+    assert.match(files[0], /^[0-9a-f-]+\.mp4$/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
