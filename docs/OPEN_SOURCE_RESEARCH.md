@@ -141,3 +141,12 @@ This register records repositories inspected before implementation. A repository
 - Candidates returned: CristianPrincipi/Steady-Habit-Tracker, ksuh811998/OfflineNotes, ojasmishra2406/Loopwell, CristianPrincipi/StillNote. None was imported: no verified license/architecture fit was established for MOMENTO's SQLite schema and authenticated Node API.
 - Decision: reuse MOMENTO's existing stable local room UUID as the server `clientRoomId` idempotency key. On authenticated startup, retry local rooms without a remote mapping, then import server memberships into the local room index. This avoids adding a sync dependency or generating duplicate rooms after a network interruption.
 - Validation required: PostgreSQL integration tests and Android compile/behavior checks on the latest branch head. The current implementation imports room metadata only; remote moment timeline/media reconciliation remains a separate unfinished integration.
+
+
+## Chat architecture research
+
+- Research query: Node.js real-time chat examples using WebSockets, Redis pub/sub and persistent room messaging.
+- Candidate inspected: https://github.com/redis-developer/basic-redis-chat-app-demo-nodejs (default branch `main`); README, `package.json`, and MIT license inspected.
+- The example demonstrates Socket.IO + Redis pub/sub, but its package manifest uses Redis 3 / Socket.IO 3 and a Redis-specific data model; it does not match MOMENTO's PostgreSQL-owned membership, room permissions, account/session model or Android Compose client.
+- Decision: **not imported**. Do not introduce Redis solely to copy this demo. First build persistent, permission-checked message APIs on MOMENTO's existing PostgreSQL model; choose a realtime transport only after server deployment constraints and scale requirements are known. Polling can be the initial transport, with WebSocket delivery added behind the same authorization layer.
+- No third-party code or dependency was added.
