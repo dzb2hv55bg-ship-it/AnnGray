@@ -207,7 +207,7 @@ fun RoomMomentsScreen(
                             TextButton(onClick = { onRemove(link.momentId) }) { Text("Убрать") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("❤️", "🔥", "😂", "👍", "😮").forEach { emoji ->
+                            listOf("❤️", "😂", "😮").forEach { emoji ->
                                 val active = (reactions[link.momentId] ?: emptyList()).contains(emoji)
                                 TextButton(onClick = { onReact(link.momentId, emoji) }) {
                                     Text(if (active) "$emoji ✓" else emoji)
