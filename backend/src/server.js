@@ -759,7 +759,7 @@ const server = http.createServer(async (req, res) => {
       const result=await attachMoment(pool,userId,attach[1],body.momentId);
       if (!result.error && process.env.FCM_PROJECT_ID && process.env.FCM_ACCESS_TOKEN) {
         // Best-effort push: never blocks the publish response.
-        const tokens = await roomSubscriberTokens(pool, attach[1]);
+        const tokens = await roomSubscriberTokens(pool, attach[1], userId);
         sendFcmPush(process.env.FCM_ACCESS_TOKEN, tokens, 'MOMENTO', 'Новый момент в комнате, на которую ты подписан', 'momento://room/' + attach[1]).catch(() => {});
       }
       return send(res,result.error?403:201,result);
