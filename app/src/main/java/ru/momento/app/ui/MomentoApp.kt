@@ -475,7 +475,7 @@ fun MomentoApp() {
         bottomBar = {
             val mainTabs = listOf(Tab.SPACES, Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.PROFILE)
             val selectedMainTab = mainTabs.indexOf(selectedTab).let { index ->
-                if (index >= 0) index else if (selectedTab == Tab.SUBSCRIPTIONS) 4 else 0
+                if (index >= 0) index else if (selectedTab in setOf(Tab.SUBSCRIPTIONS, Tab.PLANS, Tab.MODERATION, Tab.ARCHIVE, Tab.CALENDAR, Tab.CAPSULES, Tab.TIPS, Tab.CHANGELOG)) 4 else 0
             }
             MomentoNavigationBar(selectedMainTab) { index ->
                 selectedTab = mainTabs[index]
