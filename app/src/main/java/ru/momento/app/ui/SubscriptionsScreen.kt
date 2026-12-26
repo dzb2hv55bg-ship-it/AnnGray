@@ -486,6 +486,12 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
 
 @Composable
 fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var reportTargetType by remember(roomId) { mutableStateOf<String?>(null) }
+    var reportTargetId by remember(roomId) { mutableStateOf<String?>(null) }
+    var reportReason by remember { mutableStateOf("OTHER") }
+    var reportBusy by remember { mutableStateOf(false) }
+    var reportMessage by remember { mutableStateOf<String?>(null) }
     var moments by remember(roomId) { mutableStateOf<List<RemoteMoment>>(emptyList()) }
     var error by remember(roomId) { mutableStateOf<String?>(null) }
     var loading by remember(roomId) { mutableStateOf(true) }
@@ -560,6 +566,7 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         TextButton(onClick = onBack) { Text(if (accessToken.isBlank()) "Назад к комнатам" else "Назад к подпискам") }
         MomentoScreenHeading("Моменты комнаты")
+        TextButton(onClick = { reportTargetType = "targetSpaceId"; reportTargetId = roomId }) { Text("Пожаловаться на комнату") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { MomentoStatePanel("Не удалось получить влог", it, "Повторить", { retry++ }, isError = true) }
         if (!loading && error == null) {
@@ -568,6 +575,7 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
                 val selected = moments[currentIndex.coerceIn(moments.indices)]
                 Text("Момент ${currentIndex + 1} из ${moments.size}")
                 Text("${selected.capturedAt} · ${selected.authorDisplayName}")
+                TextButton(onClick = { reportTargetType = "targetMomentId"; reportTargetId = selected.id }) { Text("Пожаловаться на момент") }
                 videoError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 val file = cachedVideo
                 if (file != null) {
@@ -604,5 +612,53 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
                 }
             }
         }
+    }
+    reportMessage?.let { message ->
+        AlertDialog(onDismissRequest = { reportMessage = null }, title = { Text("Жалоба отправлена") },
+            text = { Text(message) }, confirmButton = { TextButton(onClick = { reportMessage = null }) { Text("Хорошо") } })
+    }
+    val targetType = reportTargetType
+    val targetId = reportTargetId
+    if (targetType != null && targetId != null) {
+        val reasons = listOf(
+            "SPAM" to "Спам",
+            "HARASSMENT" to "Оскорбления и травля",
+            "INAPPROPRIATE" to "Неприемлемый контент",
+            "CHILD_SAFETY" to "Безопасность ребёнка",
+            "IMPERSONATION" to "Выдаёт себя за другого",
+            "OTHER" to "Другое"
+        )
+        AlertDialog(
+            onDismissRequest = { if (!reportBusy) { reportTargetType = null; reportTargetId = null } },
+            title = { Text("Причина жалобы") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    reasons.forEach { (key, label) ->
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            RadioButton(selected = reportReason == key, onClick = { reportReason = key }, enabled = !reportBusy)
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !reportBusy, onClick = {
+                    reportBusy = true
+                    scope.launch {
+                        try {
+                            api.reportSafetyIssue(accessToken, targetType, targetId, reportReason)
+                            reportTargetType = null
+                            reportTargetId = null
+                            reportMessage = "Жалоба передана команде модерации MOMENTO."
+                        } catch (failure: Exception) {
+                            reportMessage = failure.message ?: "Не удалось отправить жалобу"
+                            reportTargetType = null
+                            reportTargetId = null
+                        } finally { reportBusy = false }
+                    }
+                }) { Text(if (reportBusy) "Отправляю…" else "Отправить") }
+            },
+            dismissButton = { TextButton(enabled = !reportBusy, onClick = { reportTargetType = null; reportTargetId = null }) { Text("Отмена") } }
+        )
     }
 }
