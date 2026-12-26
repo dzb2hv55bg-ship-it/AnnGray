@@ -67,3 +67,37 @@ test('subscriber feeds and room details scope reads to viewer and publication',a
  assert.deepEqual(await getPublicRoom(db,B,ROOM),{error:'ROOM_UNAVAILABLE'});
  assert.ok(sql.some(q=>q.includes('published_at IS NOT NULL')));
 });
+
+import { roomSubscriberTokens, validatePushToken, sendFcmPush } from '../src/push-notifications.js';
+
+test('push recipients include opted-in room and author followers, excluding publisher and blocked users', async () => {
+  let captured;
+  const tokens = await roomSubscriberTokens({ query: async (sql, params) => {
+    captured = { sql, params };
+    return result([{ fcm_token: 'device-token-1' }, { fcm_token: 'device-token-1' }, { fcm_token: 'device-token-2' }]);
+  } }, ROOM, A);
+  assert.deepEqual(captured.params, [ROOM, A]);
+  assert.match(captured.sql, /room_subscriptions rs[\\s\\S]*rs.notify = TRUE/);
+  assert.match(captured.sql, /author_subscriptions aus[\\s\\S]*aus.notify = TRUE/);
+  assert.match(captured.sql, /pt.user_id <> \\$2::uuid/);
+  assert.match(captured.sql, /user_blocks/);
+  assert.deepEqual(tokens, ['device-token-1', 'device-token-1', 'device-token-2']);
+});
+
+test('push token validation rejects malformed device and token values', () => {
+  assert.deepEqual(validatePushToken({ device_id: 'phone', fcm_token: 'x'.repeat(80) }), { deviceId: 'phone', fcmToken: 'x'.repeat(80) });
+  assert.equal(validatePushToken({ device_id: '', fcm_token: 'x'.repeat(80) }).error, 'INVALID_DEVICE_ID');
+  assert.equal(validatePushToken({ device_id: 'phone', fcm_token: 'bad' }).error, 'INVALID_FCM_TOKEN');
+});
+
+test('FCM delivery safely no-ops when project credentials or recipients are missing', async () => {
+  const previous = process.env.FCM_PROJECT_ID;
+  delete process.env.FCM_PROJECT_ID;
+  try {
+    assert.equal(await sendFcmPush('access', ['token'], 'title', 'body', null), 0);
+    assert.equal(await sendFcmPush('access', [], 'title', 'body', null), 0);
+  } finally {
+    if (previous === undefined) delete process.env.FCM_PROJECT_ID;
+    else process.env.FCM_PROJECT_ID = previous;
+  }
+});
