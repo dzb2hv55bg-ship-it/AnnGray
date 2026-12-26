@@ -29,6 +29,12 @@ This stack is prepared for a fresh Linux VPS with Docker Engine and the Docker C
 8. Inspect logs without printing secrets:
    `docker compose --env-file .env.production -f compose.production.yaml logs --tail=200 api caddy`
 
+## Connect the Android build to this server
+
+After HTTPS is live, set the GitHub Actions repository variable `MOMENTO_API_URL` to the exact public API origin (for example, `https://api.your-domain.ru`, without a trailing path). The Android APK workflow uses this variable to compile a live-auth build. If it is absent, CI deliberately produces an offline preview APK that cannot connect to the server.
+
+Provider IDs and any signing material belong in the appropriate protected repository variables/secrets, never in the app source or ordinary Git files. Re-run the Android APK workflow after setting the API URL; verify the artifact and then test sign-in, room creation, invite links and uploads against the live server.
+
 ## Updates and migrations
 
 - Back up PostgreSQL and media storage before every deployment that changes the schema or upload behavior.
