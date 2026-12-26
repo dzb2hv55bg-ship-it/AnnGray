@@ -23,6 +23,14 @@ import kotlinx.coroutines.withContext
 import ru.momento.app.data.LocalMoment
 import java.io.File
 
+/** Persistent app-owned folder for generated MOMENTO films (not the evictable cache directory). */
+internal fun momentoMovieDirectory(context: Context): File {
+    val root = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
+        ?: File(context.filesDir, "Movies")
+    return File(root, "MOMENTO").apply {
+        if (!isDirectory && !mkdirs()) throw java.io.IOException("Cannot create MOMENTO movie folder")
+    }
+}
 /**
  * "Фильм дня": stitches today's moments into one clip with media3 Transformer
  * AndroidX Media3 Transformer API; no FFmpeg or third-party editor code is used.
@@ -31,7 +39,7 @@ import java.io.File
 class DayMovieExporter(private val context: Context) {
     suspend fun export(moments: List<LocalMoment>, outputFile: File): File = withContext(Dispatchers.IO) {
         require(moments.size >= 2) { "At least two moments are required to make a film" }
-        val inputFiles = moments.map { File(it.localPath) }
+        val inputFiles = moments.sortedBy { it.capturedAtMillis }.map { File(it.localPath) }
         require(inputFiles.all { it.isFile && it.length() > 0L }) {
             "One or more source moments are missing"
         }
@@ -121,7 +129,7 @@ fun DayMovieCard(moments: List<LocalMoment>, context: Context) {
             Text("Фильм дня", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("Сегодня снято ${todayMoments.size} моментов — склей их в один ролик.",
                 style = MaterialTheme.typography.bodyMedium)
-            if (done) Text("Фильм сохранён: Movies/momento_day.mp4",
+            if (done) Text("Фильм сохранён в папке MOMENTO на устройстве",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             error?.let { Text("Не удалось склеить: ${it}", color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall) }
@@ -130,7 +138,7 @@ fun DayMovieCard(moments: List<LocalMoment>, context: Context) {
                 exporting = true; error = null; done = false
                 scope.launch {
                     try {
-                        val dir = File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: context.filesDir, "Movies").apply { mkdirs() }
+                        val dir = momentoMovieDirectory(context)
                         DayMovieExporter(context).export(todayMoments, File(dir, "momento_day.mp4"))
                         done = true
                     } catch (e: Exception) { error = e.message ?: "ошибка экспорта" }
