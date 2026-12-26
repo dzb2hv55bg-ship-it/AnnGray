@@ -424,21 +424,21 @@ fun MomentoApp() {
                 spacesDatabase.momentsForRoom(roomId).map { it.momentId }.toMutableSet()
             }
             page.items.asReversed().forEach { remote ->
-                var local = cachedMoments.firstOrNull { it.remoteMomentId == remote.id }
-                if (local == null) {
+                val localMoment = cachedMoments.firstOrNull { it.remoteMomentId == remote.id } ?: run {
                     val rawTimestamp = remote.capturedAt.replace(' ', 'T')
                     val normalizedTimestamp = rawTimestamp.replace(Regex("([+-][0-9]{2})$")) { "${it.value}:00" }
                     val capturedAt = java.time.OffsetDateTime.parse(normalizedTimestamp).toInstant().toEpochMilli()
                     val target = java.io.File(context.filesDir, "moments/remote_${remote.id}.mp4")
                     target.parentFile?.mkdirs()
                     val downloaded = uploadClient.downloadMomentVideo(token, remote.id, target)
-                    local = withContext(Dispatchers.IO) {
+                    val imported = withContext(Dispatchers.IO) {
                         database.importRemoteMoment(downloaded, remote.durationMs.toLong(), capturedAt, remote.id)
                     }
-                    cachedMoments = cachedMoments + local
+                    cachedMoments = cachedMoments + imported
+                    imported
                 }
-                if (linkedIds.add(local.id)) {
-                    withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, local.id) }
+                if (linkedIds.add(localMoment.id)) {
+                    withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, localMoment.id) }
                 }
             }
         }.onSuccess {
