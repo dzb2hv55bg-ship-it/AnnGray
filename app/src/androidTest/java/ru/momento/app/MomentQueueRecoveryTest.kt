@@ -6,6 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import ru.momento.app.data.LocalMomentDatabase
+import ru.momento.app.ui.publishMomentoFileAtomically
 import android.content.Context
 import java.io.File
 import java.util.UUID
@@ -51,6 +52,25 @@ class MomentQueueRecoveryTest {
             file.delete()
             context.deleteDatabase(LocalMomentDatabase.databaseNameForAccount(a))
             context.deleteDatabase(LocalMomentDatabase.databaseNameForAccount(b))
+        }
+    }
+
+    @Test fun failedReplacementPreservesOriginalAndSuccessfulReplacementUsesSamePath() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.cacheDir, "capture_test_${UUID.randomUUID()}")
+        check(directory.mkdir())
+        try {
+            val original = File(directory, "moment.mp4").apply { writeText("original") }
+            val filtered = File(directory, "moment_f.mp4")
+            assertTrue(runCatching { publishMomentoFileAtomically(filtered, original) }.isFailure)
+            assertEquals("original", original.readText())
+
+            filtered.writeText("filtered")
+            publishMomentoFileAtomically(filtered, original)
+            assertEquals("filtered", original.readText())
+            assertFalse(filtered.exists())
+        } finally {
+            directory.deleteRecursively()
         }
     }
 }

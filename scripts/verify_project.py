@@ -15,7 +15,7 @@ camera = (ROOT / "app/src/main/java/ru/momento/app/ui/CameraScreen.kt").read_tex
 database = (ROOT / "app/src/main/java/ru/momento/app/data/LocalMomentDatabase.kt").read_text()
 spaces = (ROOT / "app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt").read_text()
 ui = (ROOT / "app/src/main/java/ru/momento/app/ui/MomentoApp.kt").read_text()
-assert "CaptureDuration.canonicalDuration(it, effectiveMaxDurationMs)" in camera
+assert "CaptureDuration.canonicalDuration(it, maxDurationMs)" in camera
 assert "setDurationLimitMillis(CaptureDuration.recorderLimit(effectiveMaxDurationMs))" in camera
 assert "maxDurationMs: Long = 2000L" in camera
 assert "MAX_DURATION_MS = 10_000L" in database
@@ -215,8 +215,9 @@ assert "DATABASE_VERSION = 9" in spaces_db
 # Camera crash-safety: only finalized clips may enter archive recovery.
 assert 'moment_$stamp.pending' in camera
 assert 'moment_$stamp.mp4' in camera
-assert 'output.renameTo(finalOutput)' in camera
+assert 'publishMomentoFileAtomically(output, finalOutput)' in camera
 assert 'FileOutputOptions.Builder(output)' in camera
 assert 'moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\\\.pending' in database
 assert 'moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\\\.mp4' in database
-assert 'output.renameTo(finalOutput)' in camera
+assert 'publishMomentoFileAtomically(filtered, finalOutput)' in camera
+assert 'onSaved: suspend (File, Long) -> Unit' in camera

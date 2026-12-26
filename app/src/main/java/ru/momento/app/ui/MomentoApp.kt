@@ -185,11 +185,9 @@ fun MomentoApp() {
                 roomNames = emptyList(),
                 selectedRoomId = null,
                 onSaved = { file, durationMillis ->
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { guestDatabase.insertMoment(file, durationMillis) } }
-                        guestMoments = withContext(Dispatchers.IO) { guestDatabase.getMoments() }
-                        guestRecording = false
-                    }
+                    withContext(Dispatchers.IO) { guestDatabase.insertMoment(file, durationMillis) }
+                    guestMoments = withContext(Dispatchers.IO) { guestDatabase.getMoments() }
+                    guestRecording = false
                 },
                 onClose = { guestRecording = false }
             )
@@ -805,33 +803,26 @@ fun MomentoApp() {
                 selectedRoomId = activeRoomId,
                 onRoomSelected = { activeRoomId = it },
                 onSaved = { file, durationMillis ->
-                    scope.launch {
-                        val record = runCatching {
-                            withContext(Dispatchers.IO) { database.insertMoment(file, durationMillis) }
-                        }.getOrElse {
-                            archiveError = "Видео осталось на устройстве, но не удалось добавить его в архив. Перезапусти приложение."
-                            return@launch
+                    val record = withContext(Dispatchers.IO) { database.insertMoment(file, durationMillis) }
+                    archiveError = null
+                    savedMoments.add(0, record)
+                    if (activeRoomId != null) {
+                        val roomId = activeRoomId!!
+                        val attached = runCatching { withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, record.id) } }
+                            .onFailure { archiveError = "Видео сохранено, но не добавлено в комнату" }.isSuccess
+                        // Adding a moment to any room is an explicit sync action.
+                        // Private rooms sync too; public discovery still requires explicit publication.
+                        if (attached && authSession?.accessToken != null && !localMode) {
+                            val queued = runCatching { withContext(Dispatchers.IO) {
+                                database.markForRoomSync(record.id, roomId)
+                                database.queueUpload(record.id)
+                            } }.isSuccess
+                            if (queued) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
+                            else archiveError = "Момент сохранён локально, но не поставлен в очередь."
                         }
-                        archiveError = null
-                        savedMoments.add(0, record)
-                        if (activeRoomId != null) {
-                            val roomId = activeRoomId!!
-                            runCatching { withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, record.id) } }
-                                .onFailure { archiveError = "Видео сохранено, но не добавлено в комнату" }
-                            // Adding a moment to any room is an explicit sync action.
-                            // Private rooms sync too; public discovery still requires explicit publication.
-                            if (authSession?.accessToken != null && !localMode) {
-                                val queued = runCatching { withContext(Dispatchers.IO) {
-                                    database.markForRoomSync(record.id, roomId)
-                                    database.queueUpload(record.id)
-                                } }.isSuccess
-                                if (queued) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
-                                else archiveError = "Момент сохранён локально, но не поставлен в очередь."
-                            }
-                            refreshRoomLinks(roomId)
-                            selectedTab = Tab.ROOM_DETAIL
-                        } else selectedTab = Tab.ARCHIVE
-                    }
+                        refreshRoomLinks(roomId)
+                        selectedTab = Tab.ROOM_DETAIL
+                    } else selectedTab = Tab.ARCHIVE
                 },
                 onClose = { selectedTab = if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
             )

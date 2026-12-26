@@ -8,6 +8,9 @@ import android.provider.Settings
 import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import android.os.StatFs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,7 +85,7 @@ fun CameraScreen(
     selectedRoomId: String? = null,
     maxDurationMs: Long = 2000L,
     onRoomSelected: (String) -> Unit = {},
-    onSaved: (File, Long) -> Unit,
+    onSaved: suspend (File, Long) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -197,38 +200,48 @@ fun CameraScreen(
                         } else if ((!event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED) &&
                             output.isFile && output.length() > 0L
                         ) {
-                            val retriever = MediaMetadataRetriever()
-                            val measuredDuration = try {
-                                retriever.setDataSource(output.absolutePath)
-                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                            } catch (_: Exception) { null }
-                            finally { try { retriever.release() } catch (_: Exception) { } }
-                            val duration = measuredDuration?.let { CaptureDuration.canonicalDuration(it, effectiveMaxDurationMs) }
-                            if (duration != null &&
-                                !finalOutput.exists() && output.renameTo(finalOutput)) {
-                                // The same-directory rename is atomic: crash recovery can only
-                                // discover the final name after CameraX has finalized the file.
-                                cameraWorkScope.launch {
-                                    try {
-                                        val savedFile = if (filterForRecording != MomentoFilter.NONE) {
-                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, finalOutput, filterForRecording)
-                                        } else finalOutput
-                                        onSaved(savedFile, duration)
-                                        // The filtered export is now indexed; remove its unfiltered source
-                                        // only after the save callback succeeds, so failures remain recoverable.
-                                        if (savedFile != finalOutput) finalOutput.delete()
-                                    } catch (e: Exception) {
-                                        errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${finalOutput.name}"
-                                    } finally {
-                                        isBusy = false
+                            cameraWorkScope.launch {
+                                try {
+                                    val duration = withContext(Dispatchers.IO) {
+                                        val measured = readCaptureDuration(output, effectiveMaxDurationMs)
+                                        if (measured != null) {
+                                            check(!finalOutput.exists())
+                                            publishMomentoFileAtomically(output, finalOutput)
+                                        }
+                                        measured
                                     }
+                                    if (duration == null) {
+                                        errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                        return@launch
+                                    }
+                                    val savedDuration = if (filterForRecording != MomentoFilter.NONE) {
+                                        try {
+                                            val filtered = MomentoFilterExporter.apply(context, finalOutput, filterForRecording)
+                                            withContext(Dispatchers.IO) {
+                                                val filteredDuration = readCaptureDuration(filtered, effectiveMaxDurationMs)
+                                                try {
+                                                    if (filteredDuration != null) {
+                                                        publishMomentoFileAtomically(filtered, finalOutput)
+                                                    }
+                                                    filteredDuration ?: duration
+                                                } finally {
+                                                    filtered.delete()
+                                                }
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            duration
+                                        }
+                                    } else duration
+                                    onSaved(finalOutput, savedDuration)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    errorMessage = "Не удалось добавить момент в архив. Перезапусти приложение для восстановления записи."
+                                } finally {
+                                    isBusy = false
                                 }
-                            } else {
-                                output.delete()
-                                errorMessage = if (duration == null)
-                                    "Видео не прошло проверку длительности. Попробуй записать ещё раз."
-                                else "Не удалось безопасно завершить сохранение видео."
-                                isBusy = false
                             }
                         } else {
                             output.delete()
@@ -435,5 +448,18 @@ fun CameraScreen(
                     recording?.stop()
                 }, modifier = Modifier.padding(bottom = 8.dp)) { Text("Отменить запись") }
             }
+    }
+}
+
+private fun readCaptureDuration(file: File, maxDurationMs: Long): Long? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.absolutePath)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()?.let { CaptureDuration.canonicalDuration(it, maxDurationMs) }
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
     }
 }
