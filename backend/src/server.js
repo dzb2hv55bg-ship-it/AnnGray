@@ -608,7 +608,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/v1/me/blocks') {
       return send(res, 200, await listBlockedUsers(pool, userId));
     }
-    const blockMatch = /^\\/v1\\/users\\/([0-9a-f-]{36})\\/block$/i.exec(url.pathname);
+    const blockMatch = /^\/v1\/users\/([0-9a-f-]{36})\/block$/i.exec(url.pathname);
     if (blockMatch && req.method === 'POST') {
       const result = await blockUser(pool, userId, blockMatch[1]);
       return send(res, result.error ? (result.error === 'USER_NOT_FOUND' ? 404 : 422) : 200, result);
