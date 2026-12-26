@@ -5,7 +5,7 @@ import { getEffectiveEntitlement } from './entitlements.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BYTES=256*1024;
-function inspectImage(input) {
+export function inspectCustomEmojiImage(input) {
   if(typeof input!=='string'||input.length>Math.ceil(MAX_BYTES*4/3)+8) return {error:'INVALID_EMOJI_IMAGE'};
   const match=/^data:(image\/(?:png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
   if(!match) return {error:'UNSUPPORTED_EMOJI_FORMAT'};
@@ -30,7 +30,7 @@ export async function createCustomEmoji(pool,userId,input,{storageDir=process.en
   if(!storageDir) return {error:'MEDIA_STORAGE_NOT_CONFIGURED',status:503};
   const shortcode=typeof input?.shortcode==='string'?input.shortcode.trim().toLowerCase():'';
   if(!/^[a-z0-9_]{2,32}$/.test(shortcode)) return {error:'INVALID_SHORTCODE'};
-  const image=inspectImage(input?.imageData);
+  const image=inspectCustomEmojiImage(input?.imageData);
   if(image.error) return {error:image.error};
   const entitlement=await getEffectiveEntitlement(pool,userId);
   if(!entitlement.canUseCustomEmojis||entitlement.customEmojiLimit<1) return {error:'SUBSCRIPTION_REQUIRED',status:403};
