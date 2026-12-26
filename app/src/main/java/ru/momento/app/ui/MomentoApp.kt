@@ -451,6 +451,29 @@ fun MomentoApp() {
         }
     }
 
+    LaunchedEffect(activeRoomId, activeRoomLinks, authSession?.accessToken, localMode) {
+        val room = localSpaces.firstOrNull { it.id == activeRoomId } ?: return@LaunchedEffect
+        val token = authSession?.accessToken
+        val remoteRoomId = room.remoteId
+        if (localMode || token.isNullOrBlank() || remoteRoomId.isNullOrBlank()) return@LaunchedEffect
+        val localIdByRemoteId = activeRoomLinks.mapNotNull { link ->
+            val remoteId = savedMoments.firstOrNull { it.id == link.momentId }?.remoteMomentId
+            remoteId?.let { it to link.momentId }
+        }.toMap()
+        if (localIdByRemoteId.isEmpty()) return@LaunchedEffect
+        runCatching { withContext(Dispatchers.IO) { uploadClient.listSpaceComments(token, remoteRoomId) } }
+            .onSuccess { remoteComments ->
+                val grouped = remoteComments.groupBy { localIdByRemoteId[it.momentId] }
+                    .filterKeys { it != null }
+                    .mapKeys { it.key!! }
+                    .mapValues { (_, items) -> items.map { "${it.displayName}: ${it.body}" } }
+                val syncedLocalIds = localIdByRemoteId.values.toSet()
+                roomComments = roomComments + syncedLocalIds.associateWith { grouped[it] ?: emptyList() }
+            }
+            .onFailure { failure ->
+                archiveError = "Не удалось загрузить комментарии комнаты: ${failure.message ?: "ошибка сервера"}"
+            }
+    }
     // WorkManager writes to SQLite outside Compose state. Refresh only while the
     // archive is visible and uploads are pending; otherwise the UI can show
     // "Отправляется" forever after the background worker has finished.
@@ -606,9 +629,23 @@ fun MomentoApp() {
                         archiveError = if (ok) "Жалоба отправлена. Момент будет скрыт после 3 жалоб." else "Не удалось отправить жалобу."
                     } },
                     onComment = { momentId, text -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.addComment(momentId, text) }
-                        roomComments = withContext(Dispatchers.IO) {
-                            activeRoomLinks.map { it.momentId }.associateWith { spacesDatabase.commentsFor(it) }
+                        val moment = savedMoments.firstOrNull { it.id == momentId }
+                        val accessToken = authSession?.accessToken
+                        val remoteMomentId = moment?.remoteMomentId
+                        if (!localMode && !accessToken.isNullOrBlank() && !remoteMomentId.isNullOrBlank()) {
+                            runCatching {
+                                uploadClient.createMomentComment(accessToken, remoteMomentId, text)
+                                uploadClient.listMomentComments(accessToken, remoteMomentId)
+                            }.onSuccess { remoteComments ->
+                                roomComments = roomComments + (momentId to remoteComments.map { "${it.displayName}: ${it.body}" })
+                            }.onFailure { failure ->
+                                archiveError = "Не удалось отправить комментарий: ${failure.message ?: "ошибка сервера"}"
+                            }
+                        } else {
+                            withContext(Dispatchers.IO) { spacesDatabase.addComment(momentId, text) }
+                            roomComments = withContext(Dispatchers.IO) {
+                                activeRoomLinks.map { it.momentId }.associateWith { spacesDatabase.commentsFor(it) }
+                            }
                         }
                     } },
                     onInvite = { scope.launch {
