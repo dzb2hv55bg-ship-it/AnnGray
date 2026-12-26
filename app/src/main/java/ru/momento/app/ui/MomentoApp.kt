@@ -552,8 +552,35 @@ fun MomentoApp() {
                     reactions = roomReactions,
                     chat = roomChat,
                     onReact = { momentId, emoji -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.toggleReaction(momentId, emoji) }
-                        roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+                        val moment = savedMoments.firstOrNull { it.id == momentId }
+                        val token = authSession?.accessToken
+                        val remoteMomentId = moment?.remoteMomentId
+                        val reaction = when (emoji) { "❤️" -> "HEART"; "😂" -> "SMILE"; "😮" -> "WOW"; else -> null }
+                        if (!localMode && !token.isNullOrBlank() && !remoteMomentId.isNullOrBlank()) {
+                            if (reaction == null) {
+                                archiveError = "Этот тип реакции пока недоступен на сервере."
+                            } else {
+                                runCatching {
+                                    val current = uploadClient.listSpaceReactions(token, room.remoteId
+                                        ?: throw IllegalStateException("Комната ещё синхронизируется"))
+                                    if (current[remoteMomentId] == reaction) uploadClient.removeMomentReaction(token, remoteMomentId)
+                                    else uploadClient.setMomentReaction(token, remoteMomentId, reaction)
+                                    uploadClient.listSpaceReactions(token, room.remoteId)
+                                }.onSuccess { remote ->
+                                    val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
+                                    roomReactions = remote.mapNotNull { (remoteId, value) ->
+                                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                                        localId to listOfNotNull(emojiByReaction[value])
+                                    }.toMap()
+                                    archiveError = null
+                                }.onFailure { failure ->
+                                    archiveError = "Не удалось сохранить реакцию: ${failure.message ?: "ошибка сервера"}"
+                                }
+                            }
+                        } else {
+                            withContext(Dispatchers.IO) { spacesDatabase.toggleReaction(momentId, emoji) }
+                            roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+                        }
                     } },
                     onSendChat = { text -> scope.launch {
                         withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
