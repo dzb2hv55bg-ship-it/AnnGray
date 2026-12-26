@@ -28,6 +28,14 @@ data class RemoteSpace(
 )
 
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
+data class RemoteMomentComment(
+    val id: String,
+    val momentId: String,
+    val authorId: String,
+    val displayName: String,
+    val body: String,
+    val createdAt: String
+)
 data class RemoteSpaceRole(
     val id: String,
     val name: String,
@@ -330,6 +338,48 @@ class MomentoApiClient(
     suspend fun setRoomMomentPinned(accessToken: String, spaceId: String, momentId: String, pinned: Boolean): JSONObject = withContext(Dispatchers.IO) {
         val path = "/v1/spaces/${spaceId.asUuidPathSegment()}/moments/${momentId.asUuidPathSegment()}/pin"
         requestWithRetry(if (pinned) "PUT" else "DELETE", path, accessToken)
+    }
+
+    /** Lists comments only when the viewer can currently access the moment. */
+    suspend fun listMomentComments(accessToken: String, momentId: String, limit: Int = 100): List<RemoteMomentComment> = withContext(Dispatchers.IO) {
+        require(limit in 1..100)
+        val response = requestWithRetry("GET", "/v1/moments/${momentId.asUuidPathSegment()}/comments?limit=$limit", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(RemoteMomentComment(
+                    id = item.getString("id"),
+                    momentId = item.getString("moment_id"),
+                    authorId = item.getString("author_id"),
+                    displayName = item.optString("display_name", "Участник"),
+                    body = item.getString("body"),
+                    createdAt = item.getString("created_at")
+                ))
+            }
+        }
+    }
+
+    /** Create a server-authorized comment; room membership permissions are checked by the API. */
+    suspend fun createMomentComment(accessToken: String, momentId: String, body: String): RemoteMomentComment = withContext(Dispatchers.IO) {
+        val response = requestWithRetry(
+            "POST",
+            "/v1/moments/${momentId.asUuidPathSegment()}/comments",
+            accessToken,
+            JSONObject().put("body", body)
+        ).getJSONObject("comment")
+        RemoteMomentComment(
+            id = response.getString("id"),
+            momentId = response.getString("moment_id"),
+            authorId = response.getString("author_id"),
+            displayName = response.optString("display_name", "Вы"),
+            body = response.getString("body"),
+            createdAt = response.getString("created_at")
+        )
+    }
+
+    suspend fun deleteMomentComment(accessToken: String, commentId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/comments/${commentId.asUuidPathSegment()}", accessToken)
     }
 
     /** Remove membership only; the server protects the room owner and the caller. */
