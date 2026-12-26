@@ -31,7 +31,7 @@ test('profile read returns only the viewer-visible aggregate fields', async () =
     }] };
   } };
   const result = await getUserProfile(pool, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
-  assert.deepEqual(args, ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8bbb-bbbbbbbbbbbb']);
+  assert.deepEqual(args, ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']);
   assert.deepEqual(result.profile.stats, { moments: 7, rooms: 2, subscribers: 4 });
   assert.equal(result.profile.dmPolicy, null);
   assert.equal(result.profile.profileVisibility, 'PUBLIC');
