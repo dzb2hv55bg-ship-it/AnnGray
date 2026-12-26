@@ -58,7 +58,7 @@ fun LifeCalendarScreen(
             val response = api.getPrivateCalendar(
                 accessToken = accessToken,
                 period = period.apiValue,
-                offsetMinutes = -java.util.TimeZone.getDefault().rawOffset / 60_000
+                offsetMinutes = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
             )
             val days = response.optJSONArray("days")
             remoteCounts = buildMap {
