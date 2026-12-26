@@ -35,6 +35,10 @@ After HTTPS is live, set the GitHub Actions repository variable `MOMENTO_API_URL
 
 Provider IDs and any signing material belong in the appropriate protected repository variables/secrets, never in the app source or ordinary Git files. Re-run the Android APK workflow after setting the API URL; verify the artifact and then test sign-in, room creation, invite links and uploads against the live server.
 
+## Dependency reproducibility
+
+The backend currently has no committed npm lockfile, so the Docker build uses `npm install` and resolves compatible transitive versions at image-build time. Before production launch, generate and commit `backend/package-lock.json`, review the dependency tree, then switch the image build to `npm ci`. Do not treat the current image as a permanently reproducible release until that is done.
+
 ## Updates and migrations
 
 - Back up PostgreSQL and media storage before every deployment that changes the schema or upload behavior.
