@@ -29,6 +29,7 @@ data class RemoteSpace(
 
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
 data class RemoteCustomEmojiLibrary(val items: List<RemoteCustomEmoji>, val limit: Int, val used: Int)
+data class RemoteReactionCount(val reaction: String?, val customEmojiId: String?, val shortcode: String?, val count: Int)
 data class RemoteCustomEmoji(
     val id: String,
     val shortcode: String,
@@ -357,6 +358,25 @@ class MomentoApiClient(
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
                 put(item.getString("moment_id"), if (item.isNull("custom_emoji_id")) item.optString("reaction") else "CUSTOM:" + item.getString("custom_emoji_id"))
+            }
+        }
+    }
+
+    /** Aggregate visible reactions for every moment in a room. */
+    suspend fun listSpaceReactionSummary(accessToken: String, spaceId: String): Map<String, List<RemoteReactionCount>> = withContext(Dispatchers.IO) {
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/reactions", accessToken)
+        val items = response.optJSONArray("summary") ?: JSONArray()
+        buildMap {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                val momentId = item.getString("moment_id")
+                val count = RemoteReactionCount(
+                    reaction = item.optString("reaction").takeIf { it.isNotBlank() && it != "null" },
+                    customEmojiId = item.optString("custom_emoji_id").takeIf { !item.isNull("custom_emoji_id") && it.isNotBlank() },
+                    shortcode = item.optString("shortcode").takeIf { !item.isNull("shortcode") && it.isNotBlank() },
+                    count = item.optInt("count", 0)
+                )
+                if (count.count > 0) put(momentId, get(momentId).orEmpty() + count)
             }
         }
     }
