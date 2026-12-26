@@ -110,7 +110,7 @@ export async function sendFcmPush(accessToken, tokens, title, body, deepLink) {
   const projectId = process.env.FCM_PROJECT_ID;
   if (!projectId || !Array.isArray(tokens) || tokens.length === 0) return 0;
   let bearer;
-  try { bearer = await getFcmAccessToken() || accessToken; }
+  try { bearer = await getFcmAccessToken() || accessToken; } catch { return 0; }
   if (!bearer) return 0;
   let sent = 0;
   for (const token of tokens) {
