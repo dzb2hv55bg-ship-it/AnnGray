@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Videocam
@@ -31,16 +33,21 @@ import androidx.compose.ui.unit.sp
 /** Shared, dependency-free MOMENTO visual language. */
 @Composable
 internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("Камера", "Комнаты", "Подписки", "Профиль")
-    val icons = listOf(Icons.Default.Videocam, Icons.Default.VideoLibrary,
-        Icons.Default.CollectionsBookmark, Icons.Default.PersonOutline)
+    val labels = listOf("Комнаты", "Создать", "Мои комнаты", "Поиск", "Профиль")
+    val icons = listOf(
+        Icons.Default.VideoLibrary,
+        Icons.Default.AddCircleOutline,
+        Icons.Default.CollectionsBookmark,
+        Icons.Default.Search,
+        Icons.Default.PersonOutline
+    )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
         labels.forEachIndexed { index, label ->
             NavigationBarItem(
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
                 icon = { Icon(icons[index], contentDescription = label) },
-                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -51,7 +58,6 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
         }
     }
 }
-
 @Composable
 internal fun MomentoSectionTitle(title: String, subtitle: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
