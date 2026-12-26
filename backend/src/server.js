@@ -22,7 +22,7 @@ import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRo
 import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
 import { removeSpaceMember } from './space-management.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
-import { listMomentComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
+import { listMomentComments, listSpaceComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -813,6 +813,14 @@ const server = http.createServer(async (req, res) => {
       if (result.error === 'INVALID_DECISION') return send(res, 422, { error: result.error });
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
+    }
+    const spaceCommentsMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/comments$/i.exec(url.pathname);
+    if (req.method === 'GET' && spaceCommentsMatch) {
+      const limit = boundedInteger(url.searchParams.get('limit') ?? undefined, 500, 1, 500);
+      if (limit === null) return send(res, 422, { error: 'INVALID_LIMIT' });
+      const result = await listSpaceComments(pool,userId,spaceCommentsMatch[1],limit);
+      if (result.error) return send(res,403,{error:result.error});
+      return send(res,200,result);
     }
     const momentCommentsMatch = /^\/v1\/moments\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/comments$/i.exec(url.pathname);
     if (momentCommentsMatch && req.method === 'GET') {
