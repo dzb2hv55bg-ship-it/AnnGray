@@ -352,7 +352,7 @@ fun CameraScreen(
             color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
-                OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера") }
+                OutlinedButton(onClick = { countdownEnabled = !countdownEnabled }) { Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера") }
             }
             MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
             Button(
