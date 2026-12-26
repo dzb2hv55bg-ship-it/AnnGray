@@ -8,15 +8,15 @@ test('plan limits include the subscription emoji allowances without changing vid
     canUseCustomEmojis:false, canCreateRoomEmojiPacks:false,
   });
   assert.deepEqual(getPlanLimits('PLUS'), {
-    tier:'PLUS', maxDurationMs:5000, customEmojiLimit:10,
+    tier:'PLUS', maxDurationMs:5000, customEmojiLimit:5,
     canUseCustomEmojis:true, canCreateRoomEmojiPacks:true,
   });
   assert.deepEqual(getPlanLimits('PRO'), {
-    tier:'PRO', maxDurationMs:7000, customEmojiLimit:50,
+    tier:'PRO', maxDurationMs:7000, customEmojiLimit:10,
     canUseCustomEmojis:true, canCreateRoomEmojiPacks:true,
   });
   assert.deepEqual(getPlanLimits('PRO_MAX'), {
-    tier:'PRO_MAX', maxDurationMs:10000, customEmojiLimit:100,
+    tier:'PRO_MAX', maxDurationMs:10000, customEmojiLimit:25,
     canUseCustomEmojis:true, canCreateRoomEmojiPacks:true,
   });
   assert.deepEqual(getPlanLimits('CLIENT_SENT_FAKE_TIER'), getPlanLimits('FREE'));
