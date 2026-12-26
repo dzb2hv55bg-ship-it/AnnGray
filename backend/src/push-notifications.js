@@ -1,3 +1,5 @@
+import { importPKCS8, SignJWT } from 'jose';
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isUuid = (value) => typeof value === 'string' && UUID_PATTERN.test(value);
 
@@ -63,16 +65,59 @@ export async function roomSubscriberTokens(pool, spaceId, authorId = null) {
   return rows.map((row) => row.fcm_token).filter((token) => typeof token === 'string' && token.length > 0);
 }
 
+let cachedFcmCredential = null;
+
+/** Resolve a fresh OAuth access token from a service account, caching until shortly before expiry. */
+export async function getFcmAccessToken() {
+  const email = process.env.FCM_CLIENT_EMAIL;
+  const privateKey = process.env.FCM_PRIVATE_KEY?.replace(/\\\\n/g, '\\n');
+  if (!email || !privateKey) return process.env.FCM_ACCESS_TOKEN || null;
+  if (cachedFcmCredential?.email === email && cachedFcmCredential.expiresAt > Date.now() + 30_000) {
+    return cachedFcmCredential.token;
+  }
+  const key = await importPKCS8(privateKey, 'RS256');
+  const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/firebase.messaging' })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
+    .setIssuer(email)
+    .setSubject(email)
+    .setAudience('https://oauth2.googleapis.com/token')
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .sign(key);
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion
+    })
+  });
+  if (!response.ok) throw new Error('FCM_OAUTH_TOKEN_REQUEST_FAILED');
+  const payload = await response.json();
+  if (typeof payload.access_token !== 'string' || !Number.isFinite(payload.expires_in)) {
+    throw new Error('FCM_OAUTH_TOKEN_RESPONSE_INVALID');
+  }
+  cachedFcmCredential = {
+    email,
+    token: payload.access_token,
+    expiresAt: Date.now() + Math.max(60, payload.expires_in) * 1000
+  };
+  return cachedFcmCredential.token;
+}
+
 /** Sends an FCM push via the FCM HTTP v1 API when configured; never throws. */
 export async function sendFcmPush(accessToken, tokens, title, body, deepLink) {
   const projectId = process.env.FCM_PROJECT_ID;
-  if (!accessToken || !projectId || !Array.isArray(tokens) || tokens.length === 0) return 0;
+  if (!projectId || !Array.isArray(tokens) || tokens.length === 0) return 0;
+  let bearer;
+  try { bearer = accessToken || await getFcmAccessToken(); } catch { return 0; }
+  if (!bearer) return 0;
   let sent = 0;
   for (const token of tokens) {
     try {
       const response = await fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: {
             token,
