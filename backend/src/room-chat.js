@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hasSpacePermission } from './space-permissions.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MESSAGE_LIMIT = 500;
@@ -11,7 +12,7 @@ export function validateRoomChatBody(value) {
   return { value: body };
 }
 
-async function memberRoom(db, userId, spaceId) {
+async function memberRoom(db, userId, spaceId, lock = false) {
   if (!UUID.test(spaceId) || !UUID.test(userId)) return null;
   const result = await db.query(
     `SELECT s.id,s.owner_id
@@ -22,7 +23,8 @@ async function memberRoom(db, userId, spaceId) {
           SELECT 1 FROM user_blocks b
            WHERE (b.blocker_id=$2 AND b.blocked_id=s.owner_id)
               OR (b.blocker_id=s.owner_id AND b.blocked_id=$2)
-        )`,
+        )
+      ${lock ? 'FOR UPDATE OF s,sm' : ''}`,
     [spaceId,userId],
   );
   return result.rows[0] ?? null;
@@ -31,7 +33,7 @@ async function memberRoom(db, userId, spaceId) {
 export async function listRoomChatMessages(pool, userId, spaceId, limit = 100, before = null) {
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_LIMIT) return { error: 'INVALID_LIMIT' };
   const room = await memberRoom(pool,userId,spaceId);
-  if (!room) return { error: 'FORBIDDEN' };
+  if (!room || !await hasSpacePermission(pool,userId,spaceId,'timeline.read')) return { error: 'FORBIDDEN' };
   if (before !== null && (typeof before !== 'string' || !UUID.test(before))) return { error: 'INVALID_CURSOR' };
   const result = await pool.query(
     `SELECT m.id,m.space_id,m.author_id,u.display_name,m.body,m.created_at
@@ -62,8 +64,8 @@ export async function sendRoomChatMessage(pool, userId, spaceId, bodyInput) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const room = await memberRoom(client,userId,spaceId);
-    if (!room) {
+    const room = await memberRoom(client,userId,spaceId,true);
+    if (!room || !await hasSpacePermission(client,userId,spaceId,'comments.create')) {
       await client.query('ROLLBACK');
       return { error: 'FORBIDDEN' };
     }
@@ -105,7 +107,7 @@ export async function deleteRoomChatMessage(pool, userId, messageId) {
          JOIN spaces s ON s.id=m.space_id AND s.archived_at IS NULL
          JOIN space_members sm ON sm.space_id=m.space_id AND sm.user_id=$2
         WHERE m.id=$1 AND m.deleted_at IS NULL
-        FOR UPDATE OF m`,
+        FOR UPDATE OF m,sm`,
       [messageId,userId],
     );
     if (!found.rowCount) {
