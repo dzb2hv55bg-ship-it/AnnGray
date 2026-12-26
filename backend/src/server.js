@@ -847,6 +847,9 @@ const server = http.createServer(async (req, res) => {
       if (result.error) return send(res,result.error === 'FORBIDDEN' ? 403 : 404,{error:result.error});
       return send(res,200,result);
     }
+    if (url.pathname === '/v1/subscription/entitlements' && req.method === 'GET') {
+      return send(res,200,{entitlement:await getEffectiveEntitlement(pool,userId)});
+    }
     const customEmojiCollection = url.pathname === '/v1/custom-emojis';
     if (customEmojiCollection && req.method === 'GET') {
       return send(res,200,await listCustomEmojis(pool,userId));
