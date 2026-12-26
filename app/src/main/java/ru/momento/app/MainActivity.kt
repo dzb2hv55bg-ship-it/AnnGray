@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (BuildConfig.RUSTORE_CONFIGURED && savedInstanceState == null) {
-            runCatching { RuStorePayClient.instance.getIntentInteractor().proceedIntent(intent, sdkTheme = SdkTheme.LIGHT) }
+            runCatching { RuStorePayClient.instance.getIntentInteractor().proceedIntent(intent) }
         }
         setContent {
             MomentoTheme {
