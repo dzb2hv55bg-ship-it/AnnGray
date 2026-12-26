@@ -73,6 +73,15 @@ object PushTokenStore {
         tryUpload(context)
     }
 
+    suspend fun unregister(context: Context, currentAccessToken: String) {
+        if (currentAccessToken.isBlank()) return
+        val prefs = context.getSharedPreferences("momento_push", Context.MODE_PRIVATE)
+        val deviceId = prefs.getString("device_id", null) ?: return
+        MomentoApiClient().unregisterPushToken(currentAccessToken, deviceId)
+        prefs.edit().putBoolean("needs_upload", true).apply()
+        accessToken = null
+    }
+
     fun tryUpload(context: Context) {
         val prefs = context.getSharedPreferences("momento_push", Context.MODE_PRIVATE)
         val token = prefs.getString("fcm_token", null) ?: return
