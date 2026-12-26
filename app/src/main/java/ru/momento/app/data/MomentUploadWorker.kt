@@ -66,8 +66,11 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
             }
             // Durable room sync: server room key and remote moment IDs survive process death.
             // Only an explicit publication request can make a PUBLIC room discoverable.
-            val pendingRooms = rooms.getSpaces().filter {
-                it.visibility == "PUBLIC" && (it.publicationRequested || it.status == "PUBLISHED")
+            // Every room with an explicitly attached moment is synchronized, including
+            // private/shared rooms. Public visibility is not the same as publication:
+            // publishRoom remains gated by the owner's explicit publication request.
+            val pendingRooms = rooms.getSpaces().filter { room ->
+                rooms.momentsForRoom(room.id).isNotEmpty()
             }
             for (room in pendingRooms) {
                 if (vault.readVerifiedAccountId() != expectedOwner) return@withContext Result.failure()
@@ -76,7 +79,7 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                 val token = try { MomentoSessionRefresh.refreshForOwner(vault, expectedOwner)?.accessToken }
                     catch (_: Exception) { null } ?: return@withContext Result.retry()
                 try {
-                    val remoteRoom = room.remoteId ?: client.createSyncedRoom(token,room.id,room.name,room.description,"PUBLIC")
+                    val remoteRoom = room.remoteId ?: client.createSyncedRoom(token,room.id,room.name,room.description,if (room.visibility == "PUBLIC") "PUBLIC" else "PRIVATE")
                         .also { rooms.saveRemoteId(room.id,it) }
                     val links = rooms.momentsForRoom(room.id)
                     if (links.isEmpty()) continue
@@ -91,13 +94,9 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                                 database.queueUpload(local.id)
                             complete=false;break
                         }
-                        if (database.roomSyncItems().any { it.first == local.id && it.second == room.id }) {
-                            client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)
-                            database.setRoomSyncPhase(local.id,"DONE")
-                        } else {
-                            // Repeating attachment is safe: server uses ON CONFLICT DO NOTHING.
-                            client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)
-                        }
+                        // Repeating attachment is safe: server uses ON CONFLICT DO NOTHING.
+                        client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)
+                        database.setRoomSyncPhase(local.id,"DONE")
                     }
                     if (!complete) {
                         // A permanently failed local upload requires explicit user action;
