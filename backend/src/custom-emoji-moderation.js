@@ -12,7 +12,7 @@ export async function listEmojiModerationQueue(pool,limit=50) {
     FROM custom_emojis e JOIN users u ON u.id=e.owner_id
     WHERE e.moderation='PENDING' AND e.deleted_at IS NULL
     ORDER BY e.created_at ASC,e.id ASC LIMIT $1`,[limit]);
-  return {items:result.rows};
+  return {items:result.rows.map(item=>({...item,imageUrl:`/v1/custom-emojis/${item.id}/image`}))};
 }
 
 export async function reviewCustomEmoji(pool,moderatorId,emojiId,decision,reason) {
