@@ -63,7 +63,7 @@ object PushTokenStore {
                     .setProjectId(BuildConfig.FCM_PROJECT_ID)
                     .setApplicationId(BuildConfig.FCM_APP_ID)
                     .setApiKey(BuildConfig.FCM_API_KEY)
-                    .setGcmSenderId("default").build())
+                    .setGcmSenderId(BuildConfig.FCM_SENDER_ID).build())
             }
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token -> scheduleUpload(context, token) }
         }
