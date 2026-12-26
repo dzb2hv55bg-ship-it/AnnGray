@@ -152,21 +152,6 @@ fun RuStoreSubscriptionScreen(
                 }
             }
             .addOnFailureListener { failure ->
-                                purchasing = null
-                                error = failure.message ?: "Не удалось получить подтверждение покупки из RuStore"
-                            }
-                    }
-                    is ProductPurchaseResult.Cancelled -> {
-                        purchasing = null
-                        message = "Покупка отменена."
-                    }
-                    is ProductPurchaseResult.Failure -> {
-                        purchasing = null
-                        error = result.error.toString()
-                    }
-                }
-            }
-            .addOnFailureListener { failure ->
                 purchasing = null
                 error = failure.message ?: "Не удалось завершить оплату"
             }
