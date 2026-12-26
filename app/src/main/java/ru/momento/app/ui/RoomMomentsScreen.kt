@@ -186,6 +186,22 @@ fun RoomMomentsScreen(
                 .onFailure { customEmojiError = it.message ?: "Не удалось загрузить эмодзи" }
         } else customEmojis = emptyList()
     }
+    LaunchedEffect(reactionCounts, accessToken, apiClient) {
+        val token = accessToken
+        val client = apiClient
+        if (!token.isNullOrBlank() && client != null) {
+            val missingIds = reactionCounts.values.flatten().mapNotNull { it.customEmojiId }
+                .distinct().filterNot { customEmojiBitmaps.containsKey(it) }
+            if (missingIds.isNotEmpty()) {
+                val loaded = linkedMapOf<String, android.graphics.Bitmap>()
+                missingIds.take(100).forEach { emojiId ->
+                    runCatching { client.downloadCustomEmojiImage(token, emojiId) }
+                        .getOrNull()?.let { loaded[emojiId] = it }
+                }
+                if (loaded.isNotEmpty()) customEmojiBitmaps = customEmojiBitmaps + loaded
+            }
+        }
+    }
     var showRoles by remember(room.id) { mutableStateOf(false) }
     var showFilm by remember(room.id) { mutableStateOf(false) }
     var showPins by remember(room.id) { mutableStateOf(false) }
