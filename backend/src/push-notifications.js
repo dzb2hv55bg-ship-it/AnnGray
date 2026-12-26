@@ -70,7 +70,7 @@ let cachedFcmCredential = null;
 /** Resolve a fresh OAuth access token from a service account, caching until shortly before expiry. */
 export async function getFcmAccessToken() {
   const email = process.env.FCM_CLIENT_EMAIL;
-  const privateKey = process.env.FCM_PRIVATE_KEY?.replace(/\\\\n/g, '\\n');
+  const privateKey = process.env.FCM_PRIVATE_KEY?.replace(/\\n/g, '\n');
   if (!email || !privateKey) return process.env.FCM_ACCESS_TOKEN || null;
   if (cachedFcmCredential?.email === email && cachedFcmCredential.expiresAt > Date.now() + 30_000) {
     return cachedFcmCredential.token;
@@ -100,7 +100,7 @@ export async function getFcmAccessToken() {
   cachedFcmCredential = {
     email,
     token: payload.access_token,
-    expiresAt: Date.now() + Math.max(60, payload.expires_in) * 1000
+    expiresAt: Date.now() + Math.max(0, Number(payload.expires_in) * 1000 - 60_000)
   };
   return cachedFcmCredential.token;
 }
@@ -110,7 +110,7 @@ export async function sendFcmPush(accessToken, tokens, title, body, deepLink) {
   const projectId = process.env.FCM_PROJECT_ID;
   if (!projectId || !Array.isArray(tokens) || tokens.length === 0) return 0;
   let bearer;
-  try { bearer = accessToken || await getFcmAccessToken(); } catch { return 0; }
+  try { bearer = await getFcmAccessToken() || accessToken; }
   if (!bearer) return 0;
   let sent = 0;
   for (const token of tokens) {
