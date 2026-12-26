@@ -492,6 +492,7 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     var reportReason by remember { mutableStateOf("OTHER") }
     var reportBusy by remember { mutableStateOf(false) }
     var reportMessage by remember { mutableStateOf<String?>(null) }
+    var reportFailed by remember { mutableStateOf(false) }
     var moments by remember(roomId) { mutableStateOf<List<RemoteMoment>>(emptyList()) }
     var error by remember(roomId) { mutableStateOf<String?>(null) }
     var loading by remember(roomId) { mutableStateOf(true) }
@@ -614,8 +615,8 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         }
     }
     reportMessage?.let { message ->
-        AlertDialog(onDismissRequest = { reportMessage = null }, title = { Text("Жалоба отправлена") },
-            text = { Text(message) }, confirmButton = { TextButton(onClick = { reportMessage = null }) { Text("Хорошо") } })
+        AlertDialog(onDismissRequest = { reportMessage = null }, title = { Text(if (reportFailed) "Не удалось отправить жалобу" else "Жалоба отправлена") },
+            text = { Text(message) }, confirmButton = { TextButton(onClick = { reportMessage = null; reportFailed = false }) { Text("Хорошо") } })
     }
     val targetType = reportTargetType
     val targetId = reportTargetId
@@ -649,8 +650,10 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
                             api.reportSafetyIssue(accessToken, targetType, targetId, reportReason)
                             reportTargetType = null
                             reportTargetId = null
+                            reportFailed = false
                             reportMessage = "Жалоба передана команде модерации MOMENTO."
                         } catch (failure: Exception) {
+                            reportFailed = true
                             reportMessage = failure.message ?: "Не удалось отправить жалобу"
                             reportTargetType = null
                             reportTargetId = null
