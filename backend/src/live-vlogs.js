@@ -94,6 +94,23 @@ export async function setAuthorSubscription(pool,userId,authorId,follow) {
   return {following:false};
 }
 
+/** Discover only authors with at least one published public room; never expose contact data. */
+export async function discoverAuthors(pool,userId,query='',limit=30) {
+  const normalized=String(query ?? '').trim();
+  if(normalized.length>120) return {error:'INVALID_QUERY'};
+  const result=await pool.query(`SELECT u.id,u.display_name,COUNT(DISTINCT s.id)::int AS public_room_count
+    FROM users u JOIN spaces s ON s.owner_id=u.id
+      AND s.visibility='PUBLIC' AND s.published_at IS NOT NULL AND s.archived_at IS NULL
+    WHERE u.deleted_at IS NULL AND u.id<>$1
+      AND ($2='' OR u.display_name ILIKE '%' || $2 || '%')
+      AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+        (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
+    GROUP BY u.id,u.display_name
+    ORDER BY public_room_count DESC,LOWER(u.display_name),u.id
+    LIMIT $3`,[userId,normalized,limit]);
+  return {items:result.rows};
+}
+
 export async function getSubscriptions(pool,userId) {
   const rooms=await pool.query(`SELECT s.id,s.name,s.description,s.visibility,s.kind,s.join_policy,
       s.created_at, u.display_name AS author_name,s.owner_id,
