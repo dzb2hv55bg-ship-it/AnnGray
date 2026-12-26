@@ -63,7 +63,7 @@ fun LiveHomeScreen(
                 MomentoPulsingRecordButton(isRecording = false, onClick = onRecord)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Записать момент", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("2–5 секунд — и воспоминание сохранено", style = MaterialTheme.typography.bodySmall,
+                    Text("Короткий видеомомент — и воспоминание сохранено", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
