@@ -23,7 +23,7 @@ try {
       )
     `);
     const files = (await readdir(directory))
-      .filter(name => /^\\d{3}_[a-z0-9_]+\\.sql$/.test(name))
+      .filter(name => /^\d{3}_[a-z0-9_]+\.sql$/.test(name))
       .sort();
 
     for (const filename of files) {
@@ -37,11 +37,11 @@ try {
         if (existing.rows[0].sha256.trim() !== checksum) {
           throw new Error(`Migration checksum changed after application: ${filename}. Manual review is required; refusing to continue.`);
         }
-        process.stdout.write(`SKIP ${filename} (already applied)\\n`);
+        process.stdout.write(`SKIP ${filename} (already applied)\n`);
         continue;
       }
 
-      process.stdout.write(`APPLY ${filename}\\n`);
+      process.stdout.write(`APPLY ${filename}\n`);
       await client.query('BEGIN');
       try {
         await client.query(sql);
