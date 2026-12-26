@@ -99,6 +99,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
     private fun addSyncColumns(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE moments ADD COLUMN sync_room_id TEXT")
         db.execSQL("ALTER TABLE moments ADD COLUMN sync_phase TEXT NOT NULL DEFAULT 'LOCAL_ONLY'")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_moments_remote_id ON moments(remote_moment_id) WHERE remote_moment_id IS NOT NULL")
     }
 
     @Synchronized
@@ -122,6 +123,29 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
     fun setRoomSyncPhase(momentId: String, phase: String) {
         require(phase in setOf("QUEUED","ATTACHED","DONE","FAILED"))
         writableDatabase.update("moments",ContentValues().apply { put("sync_phase",phase) },"id=?",arrayOf(momentId))
+    }
+
+    /** Imports a server-owned moment into the private offline cache without re-queuing an upload. */
+    @Synchronized
+    fun importRemoteMoment(file: File, durationMillis: Long, capturedAtMillis: Long, remoteMomentId: String): LocalMoment {
+        require(UUID.fromString(remoteMomentId).toString().equals(remoteMomentId, true))
+        require(file.exists() && file.isFile && file.length() > 0L) { "Downloaded video is missing or empty" }
+        require(durationMillis in MIN_DURATION_MS..MAX_DURATION_MS)
+        getMoments().firstOrNull { it.remoteMomentId == remoteMomentId }?.let { return it }
+        val id = UUID.randomUUID().toString()
+        val values = ContentValues().apply {
+            put("id", id)
+            put("local_path", file.absolutePath)
+            put("captured_at_ms", capturedAtMillis)
+            put("duration_ms", durationMillis)
+            put("byte_size", file.length())
+            put("upload_state", UPLOAD_UPLOADED_PRIVATE)
+            put("remote_moment_id", remoteMomentId)
+            put("created_at_ms", System.currentTimeMillis())
+        }
+        writableDatabase.insertOrThrow("moments", null, values)
+        return LocalMoment(id, file.absolutePath, capturedAtMillis, durationMillis, file.length(),
+            UPLOAD_UPLOADED_PRIVATE, null, remoteMomentId)
     }
 
     @Synchronized
