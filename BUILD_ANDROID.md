@@ -64,3 +64,15 @@ Store the keystore and passwords outside the repository. To sign, set `MOMENTO_K
 - Google/Yandex/VK OAuth needs application registrations and real credentials.
 - Real-device tests, video recording, camera permissions and sync require an APK and device.
 - No guarantee of first-attempt compilation can be made without running the Android compiler.
+
+## RuStore Pay subscriptions
+
+The Android app uses the current RuStore Pay SDK (BOM 2026.12.01), not the discontinued BillingClient. To enable the purchase screen in a real build, configure these GitHub Actions repository variables:
+- `RUSTORE_CONSOLE_APP_ID` — application ID from RuStore Console.
+- `RUSTORE_PRODUCT_PLUS_ID`
+- `RUSTORE_PRODUCT_PRO_ID`
+- `RUSTORE_PRODUCT_PRO_MAX_ID`
+
+Create all three products as **subscriptions** in RuStore Console. Product IDs must match the backend variables with the same names. The Android purchase includes the authenticated MOMENTO user ID; the backend independently validates the subscription with RuStore before activating the server entitlement.
+
+On the VPS, configure `RUSTORE_API_KEY_ID`, `RUSTORE_API_PRIVATE_KEY`, `RUSTORE_PACKAGE_NAME=ru.momento.app`, the three product IDs and `RUSTORE_USE_SANDBOX`. Keep the private key only in the server secret store. The app deliberately keeps paid features disabled until the Console ID and all product IDs are present. A successful CI build does not verify a real payment; sandbox and production purchases must be tested after the app and products are registered in RuStore Console.
