@@ -1,0 +1,48 @@
+# MOMENTO API deployment preparation
+
+This stack is prepared for a fresh Linux VPS with Docker Engine and the Docker Compose plugin. It does not provision a server, DNS, a Russian data centre, a backup service, payment processing, provider credentials or a production object-storage account.
+
+## Deployment prerequisites
+
+- Choose a VPS and storage provider whose data-centre location and backup locations are contractually confirmed to be in the Russian Federation. This repository cannot verify a provider's location or compliance.
+- Register a domain and point its DNS A/AAAA records to the VPS.
+- Allow inbound TCP 80/443 (and UDP 443 for HTTP/3). Do not expose PostgreSQL or the API port publicly.
+- Install a supported Docker Engine and Compose plugin.
+- Provide enough persistent disk for PostgreSQL and video uploads. The current media adapter stores MP4 files on a mounted local Docker volume; it is not yet a Russian object-storage integration, replicated storage, or a backup strategy.
+
+## First deployment
+
+1. Copy `.env.production.example` to `.env.production` on the server and fill every required value. Generate independent secrets; use a 64-character hexadecimal PostgreSQL password to avoid URL-encoding ambiguity.
+2. Keep `.env.production` out of Git and restrict its permissions: `chmod 600 .env.production`.
+3. Check DNS and firewall rules before starting Caddy. Caddy obtains and renews HTTPS certificates automatically when the hostname resolves publicly and ports 80/443 are reachable.
+4. Build images and start PostgreSQL:
+   `docker compose --env-file .env.production -f compose.production.yaml up -d --build postgres`
+5. Apply numbered migrations once through the checksum-tracked migration runner:
+   `docker compose --env-file .env.production -f compose.production.yaml --profile tools run --rm migrate`
+   The runner takes a PostgreSQL advisory lock, applies each migration in its own transaction, records its SHA-256 checksum, skips an unchanged applied migration, and refuses to continue if an already-applied migration file has changed.
+6. Start the API and HTTPS ingress:
+   `docker compose --env-file .env.production -f compose.production.yaml up -d --build api caddy`
+7. Check:
+   `curl --fail https://$MOMENTO_DOMAIN/health`
+   `curl --fail https://$MOMENTO_DOMAIN/ready`
+   `docker compose --env-file .env.production -f compose.production.yaml ps`
+8. Inspect logs without printing secrets:
+   `docker compose --env-file .env.production -f compose.production.yaml logs --tail=200 api caddy`
+
+## Updates and migrations
+
+- Back up PostgreSQL and media storage before every deployment that changes the schema or upload behavior.
+- Review migration diffs before running them on a database with real user data. Never edit a migration after it has been applied; create a new forward-only migration instead. The checksum runner intentionally blocks changed applied migrations.
+- Build and test a new image before replacing the running API. Keep the previous image tag available for rollback.
+- Back up PostgreSQL and `momento_media` together and periodically test restoration. The current Compose file defines persistent volumes but does not configure automated off-host backups.
+- PostgreSQL is on a private Docker network and has no published host port. Use a secured SSH tunnel for administration.
+
+## Current deployment boundaries
+
+The API container includes FFmpeg/ffprobe because upload validation probes MP4 files. It runs as the unprivileged Node user. Caddy is the only public service and proxies HTTPS traffic to the API.
+
+The current media adapter writes files to `MOMENTO_MEDIA_DIR`. Before public launch, replace or augment this with a Russian-located object-storage adapter, private bucket policies, signed download URLs, lifecycle/retention rules, malware/content scanning as appropriate, quota enforcement, backup/restore drills and storage monitoring.
+
+Production sign-in still requires actual Google/Yandex/VK app registration and working email/SMS delivery credentials. Payment verification, subscriptions, push credentials, moderation operations, rate limiting, observability, incident response, privacy/legal review and the final age policy are not made production-ready by this Compose stack.
+
+Do not publish the service to real users until those launch gates and the Android/server integration tests have passed.
