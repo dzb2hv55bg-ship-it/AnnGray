@@ -164,18 +164,37 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         }
         var recovered = 0
         val files = directory.listFiles().orEmpty()
-        // A .pending file is never a finalized clip. If it remains at the next
-        // launch, the previous recording was interrupted before CameraX Finalize.
-        files.filter { it.isFile && it.name.matches(Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.pending")) }
-            .forEach { it.delete() }
-        files.filter { it.isFile && it.name.matches(Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")) && it.absolutePath !in indexed }
+        val pendingPattern = Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.pending")
+        val finalPattern = Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")
+        val staleAfterMs = 24L * 60L * 60L * 1000L
+        fun readDuration(file: File): Long? {
+            if (!file.isFile || file.length() == 0L) return null
+            val retriever = android.media.MediaMetadataRetriever()
+            return try {
+                retriever.setDataSource(file.absolutePath)
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
+        }
+
+        // CameraX writes to .pending until Finalize. A process can die after the
+        // container is finalized but before the atomic rename, so validate and
+        // promote recoverable pending files instead of deleting them on sight.
+        files.filter { it.isFile && pendingPattern.matches(it.name) }.forEach { pending ->
+            val duration = readDuration(pending)
+            val finalFile = File(directory, pending.name.removeSuffix(".pending") + ".mp4")
+            if (duration != null && duration in MIN_DURATION_MS..MAX_DURATION_MS &&
+                !finalFile.exists() && pending.renameTo(finalFile)) {
+                if (runCatching { insertMoment(finalFile, duration, finalFile.lastModified()) }.isSuccess) recovered++
+            } else if (System.currentTimeMillis() - pending.lastModified() >= staleAfterMs) {
+                // Invalid/incomplete recordings are retained for a grace period
+                // to avoid deleting a file during transient metadata-read failures.
+                pending.delete()
+            }
+        }
+
+        files.filter { it.isFile && finalPattern.matches(it.name) && it.absolutePath !in indexed }
             .forEach { file ->
-                if (file.length() == 0L) return@forEach
-                val retriever = android.media.MediaMetadataRetriever()
-                val duration = try {
-                    retriever.setDataSource(file.absolutePath)
-                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
+                val duration = readDuration(file)
                 if (duration != null && duration in MIN_DURATION_MS..MAX_DURATION_MS) {
                     // Never remove the file if indexing fails; it can be retried on next launch.
                     if (runCatching { insertMoment(file, duration, file.lastModified()) }.isSuccess) recovered++
