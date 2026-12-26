@@ -149,7 +149,7 @@ export async function hasSpacePermission(db,userId,spaceId,permission) {
       JOIN space_members sm ON sm.space_id=s.id AND sm.user_id=$2
       JOIN space_roles sr ON sr.id=sm.role_id AND sr.space_id=s.id
      WHERE s.id=$1 AND s.archived_at IS NULL AND s.owner_id<>$2
-       AND (sr.permissions @> ARRAY[$3]::TEXT[] OR ($3='film.view' AND sr.permissions && ARRAY['film.edit','film.export']::TEXT[]))
+       AND (sr.permissions @> ARRAY[$3]::TEXT[] OR ($3='film.view' AND sr.permissions && ARRAY['film.edit','film.export']::TEXT[]) OR ($3='timeline.read' AND sr.permissions @> ARRAY['timeline.pin']::TEXT[]))
      UNION ALL
      SELECT 1 FROM spaces s WHERE s.id=$1 AND s.owner_id=$2 AND s.archived_at IS NULL
      LIMIT 1`,
