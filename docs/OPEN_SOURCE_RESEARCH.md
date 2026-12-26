@@ -159,3 +159,10 @@ This register records repositories inspected before implementation. A repository
 - The example demonstrates Socket.IO + Redis pub/sub, but its package manifest uses Redis 3 / Socket.IO 3 and a Redis-specific data model; it does not match MOMENTO's PostgreSQL-owned membership, room permissions, account/session model or Android Compose client.
 - Decision: **not imported**. Do not introduce Redis solely to copy this demo. First build persistent, permission-checked message APIs on MOMENTO's existing PostgreSQL model; choose a realtime transport only after server deployment constraints and scale requirements are known. Polling can be the initial transport, with WebSocket delivery added behind the same authorization layer.
 - No third-party code or dependency was added.
+
+
+## Shared-room upload and offline timeline cache
+
+- Research query: maintained Android/Kotlin WorkManager upload queue and Media3/SQLite offline timeline cache repositories. No suitable license-verified repository was found in the targeted search.
+- Decision: keep the existing MOMENTO WorkManager upload pipeline, stable request IDs, authenticated media download client and Media3 playback. Explicitly attached moments now queue for private as well as public rooms; public discovery remains gated by explicit publication. The room screen's existing cursor-based remote timeline is retained, with metadata persisted in the account-scoped SQLite room index and video bytes cached in app-private storage on demand.
+- No third-party code or dependency was imported for this work.
