@@ -80,3 +80,16 @@ Suggested future tables: family_subscriptions, family_memberships, family_invite
 8. Animated avatars and complete archive export.
 
 Each stage requires API tests, PostgreSQL migration tests where applicable, Android UI integration and downgrade/expiry tests before being marked complete.
+
+
+## Custom emoji moderation
+
+Custom emoji uploads are private and start in `PENDING` moderation state. Platform review is separate from per-room moderator roles.
+
+- Configure `MOMENTO_MODERATOR_USER_IDS` as a comma-separated allowlist of internal MOMENTO user UUIDs on the API server.
+- `GET /v1/moderation/custom-emojis?limit=50` lists pending submissions for allowlisted platform moderators.
+- `POST /v1/moderation/custom-emojis/{emojiId}` accepts `{"decision":"APPROVE"|"REJECT","reason":"optional note"}`.
+- Approval changes moderation state to `VISIBLE`; rejection changes it to `REMOVED`. Each decision is written to `moderation_actions`.
+- If the allowlist is unset, no account has platform moderation access through these routes.
+
+This is a backend moderation foundation. It does not yet provide an operator dashboard, automated image-content screening, or public emoji asset delivery.
