@@ -1,6 +1,13 @@
 package ru.momento.app.ui
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -101,8 +108,24 @@ fun MomentoNotificationSettings(context: Context) {
     var hourly by remember { mutableStateOf(MomentoReminderPrefs.hourlyEnabled(context)) }
     var quietFrom by remember { mutableStateOf(MomentoReminderPrefs.quietFrom(context)) }
     var quietTo by remember { mutableStateOf(MomentoReminderPrefs.quietTo(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Настройки напоминаний", style = MaterialTheme.typography.titleLarge)
+        Text("Настройки уведомлений", style = MaterialTheme.typography.titleLarge)
+        if (!notificationsAllowed) {
+            OutlinedButton(onClick = {
+                if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else {
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    context.startActivity(intent)
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Разрешить уведомления MOMENTO") }
+        } else {
+            Text("Push-уведомления разрешены на устройстве", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = hourly, onCheckedChange = {
                 hourly = it; MomentoReminderPrefs.setHourlyEnabled(context, it)
