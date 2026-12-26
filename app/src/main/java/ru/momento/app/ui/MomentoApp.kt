@@ -80,7 +80,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class Tab(val label: String) {
-    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления")
+    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -502,6 +502,20 @@ fun MomentoApp() {
                 else PublicRoomScreen(authSession!!.accessToken, opened, uploadClient,
                     onBack = { publicRoomId = null })
             }
+            Tab.PLANS -> {
+                val token = authSession?.accessToken.orEmpty()
+                if (token.isNotBlank()) RuStoreSubscriptionScreen(
+                    accessToken = token,
+                    accountId = accountId,
+                    api = uploadClient,
+                    onBack = { selectedTab = Tab.PROFILE }
+                ) else {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Для оформления подписки войди в аккаунт MOMENTO.")
+                        Button(onClick = { selectedTab = Tab.PROFILE }) { Text("Вернуться в профиль") }
+                    }
+                }
+            }
             Tab.MINE -> {
                 var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
                 var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
@@ -905,7 +919,7 @@ fun MomentoApp() {
                         reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
                     }
                 ) },
-                onOpenSubscriptions = { selectedTab = Tab.SUBSCRIPTIONS },
+                onOpenSubscriptions = { selectedTab = Tab.PLANS },
                 onOpenArchive = { selectedTab = Tab.ARCHIVE },
                 onOpenCalendar = { selectedTab = Tab.CALENDAR },
                 onOpenCapsules = { selectedTab = Tab.CAPSULES },
