@@ -229,6 +229,15 @@ class MomentoApiClient(
             JSONObject().put("decision", decision).put("note", note))
     }
 
+    suspend fun getPushSettings(accessToken: String): Boolean = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/me/push-settings", accessToken).optBoolean("enabled", true)
+    }
+
+    suspend fun setPushSettings(accessToken: String, enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        requestWithRetry("PUT", "/v1/me/push-settings", accessToken, JSONObject().put("enabled", enabled))
+            .optBoolean("enabled", enabled)
+    }
+
     suspend fun getMyEntitlement(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/entitlement", accessToken).optJSONObject("entitlement") ?: JSONObject()
     }
