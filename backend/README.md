@@ -56,7 +56,7 @@ Never put server secrets in the Android app or source control. The Android build
 
 ## Not launch-ready yet
 
-- Complete Android server-backed room flow, invite deep links/landing, sync/retry/offline reconciliation and media playback/download integration.
+- Complete Android server-backed room flow, remote moment timeline/media reconciliation, sync/retry/offline conflict handling and media playback/download integration.
 - Russian object storage, lifecycle/retention, quota policy, off-host backups and restore drills.
 - Live provider/OTP delivery verification and complete account deletion/data export workflows.
 - Payment provider integration and server-side purchase verification. Paid entitlements must not be granted from client claims.
