@@ -765,13 +765,13 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res,result.error?403:201,result);
     }
-    const roomNotify = /^\\/v1\\/spaces\\/([0-9a-f-]{36})\\/subscription$/i.exec(url.pathname);
+    const roomNotify = /^\/v1\/spaces\/([0-9a-f-]{36})\/subscription$/i.exec(url.pathname);
     if (req.method === 'PATCH' && roomNotify && isUuid(roomNotify[1])) {
       const body = await readJson(req);
       const result = await setRoomSubscriptionNotifications(pool, userId, roomNotify[1], body.notify);
       return send(res, result.error ? 404 : 200, result);
     }
-    const authorNotify = /^\\/v1\\/authors\\/([0-9a-f-]{36})\\/subscription$/i.exec(url.pathname);
+    const authorNotify = /^\/v1\/authors\/([0-9a-f-]{36})\/subscription$/i.exec(url.pathname);
     if (req.method === 'PATCH' && authorNotify && isUuid(authorNotify[1])) {
       const body = await readJson(req);
       const result = await setAuthorSubscriptionNotifications(pool, userId, authorNotify[1], body.notify);
