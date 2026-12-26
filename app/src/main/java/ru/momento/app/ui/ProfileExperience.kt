@@ -229,21 +229,34 @@ private fun MomentoProfileExportCard(moments: List<LocalMoment>, stats: ProfileS
 /** Local profile identity: display name and bio, stored in app-private preferences. */
 internal object ProfileIdentity {
     private const val PREFS = "momento_profile_identity"
-    fun read(context: android.content.Context): Pair<String, String> {
-        val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+
+    // A separate private preference namespace prevents identities from leaking between accounts.
+    private fun preferences(context: android.content.Context, accountId: String) =
+        context.getSharedPreferences(
+            PREFS + "_" + java.security.MessageDigest.getInstance("SHA-256")
+                .digest(accountId.ifBlank { "guest" }.toByteArray())
+                .joinToString("") { "%02x".format(it) }.take(24),
+            android.content.Context.MODE_PRIVATE
+        )
+
+    fun read(context: android.content.Context, accountId: String): Pair<String, String> {
+        val p = preferences(context, accountId)
         return p.getString("displayName", "").orEmpty() to p.getString("bio", "").orEmpty()
     }
-    fun write(context: android.content.Context, name: String, bio: String) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().putString("displayName", name.trim().take(60)).putString("bio", bio.trim().take(160)).apply()
+
+    fun write(context: android.content.Context, accountId: String, name: String, bio: String) {
+        preferences(context, accountId).edit()
+            .putString("displayName", name.trim().take(60))
+            .putString("bio", bio.trim().take(160))
+            .apply()
     }
 }
 
 @Composable
 internal fun MomentoProfileIdentityCard(accountId: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).first) }
-    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).second) }
+    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).first) }
+    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).second) }
     var editing by remember { mutableStateOf(false) }
     Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -264,9 +277,9 @@ internal fun MomentoProfileIdentityCard(accountId: String) {
                     label = { Text("О себе") }, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${bio.length} / 160") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { ProfileIdentity.write(context, name, bio); editing = false }) { Text("Сохранить") }
+                    Button(onClick = { ProfileIdentity.write(context, accountId, name, bio); editing = false }) { Text("Сохранить") }
                     TextButton(onClick = {
-                        name = ProfileIdentity.read(context).first; bio = ProfileIdentity.read(context).second; editing = false
+                        name = ProfileIdentity.read(context, accountId).first; bio = ProfileIdentity.read(context, accountId).second; editing = false
                     }) { Text("Отмена") }
                 }
             }
