@@ -43,7 +43,7 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
   assert.deepEqual(await setRoomSubscription(pool,b,room.id,true),{following:true});
   const m2=await addMoment();
   assert.equal((await attachMoment(pool,a,room.id,m2)).momentId,m2);
-  assert.equal((await attachMoment(pool,b,room.id,m2)).error,'FORBIDDEN');
+  assert.equal((await attachMoment(pool,b,room.id,m2)).error,'FORBIDDEN_OR_MISSING');
   const updates=await getSubscriptionUpdates(pool,b);
   assert.ok(updates.items.some(i=>i.moment_id===m2));
   assert.equal((await getPublicRoom(pool,b,room.id)).room.id,room.id);
@@ -143,7 +143,7 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const room=await createSpace(pool,owner,{name:'Roles test',description:'',kind:'CIRCLE',visibility:'PRIVATE',joinPolicy:'INVITE_ONLY'},roomKey);
   await pool.query(`INSERT INTO space_members(space_id,user_id,role,role_id)
     SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,member]);
-  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add','timeline.pin','members.remove']});
+  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add','timeline.read','timeline.pin','members.remove']});
   assert.ok(role.role?.id,JSON.stringify(role));
   assert.equal((await listSpaceRoles(pool,owner,room.id)).canManage,true);
   assert.equal(await hasSpacePermission(pool,member,room.id,'roles.manage'),false);
