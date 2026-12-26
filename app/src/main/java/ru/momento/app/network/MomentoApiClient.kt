@@ -197,6 +197,10 @@ class MomentoApiClient(
             .optJSONObject("profile") ?: JSONObject()
     }
 
+    suspend fun getMyEntitlement(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/me/entitlement", accessToken).optJSONObject("entitlement") ?: JSONObject()
+    }
+
     suspend fun validateRustoreSubscription(accessToken: String, productId: String, purchaseId: String): JSONObject = withContext(Dispatchers.IO) {
         require(productId.length in 1..128)
         require(UUID_REGEX.matches(purchaseId))
