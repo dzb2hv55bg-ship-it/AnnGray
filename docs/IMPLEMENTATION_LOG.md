@@ -316,6 +316,7 @@ Added idempotent video uploads via existing upload_idempotency schema, stable An
 - Added a regression test for the ambiguous-COMMIT retention behavior.
 - Added a conservative backend media recovery command. It defaults to dry-run, only considers MOMENTO-named temporary files and UUID MP4 objects older than 24 hours, checks database references, and requires an explicit `--apply` flag before deletion.
 - Android local capture recovery now attempts to validate and promote finalized CameraX clips left with a `.pending` extension after process death. Invalid pending files receive a 24-hour grace period before cleanup; recoverable clips are indexed without discarding the original bytes if indexing fails.
+- Local archive cleanup now preserves database rows that still carry a remote moment ID or room-sync link when local bytes are missing. The room worker reads those sync records independently of the local archive listing and marks a missing, not-yet-uploaded source as failed instead of retrying it indefinitely.
 
 ### Validation status
 - Changes are committed to the working branch.
