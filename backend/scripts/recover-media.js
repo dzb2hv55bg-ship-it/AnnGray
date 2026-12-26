@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { readdir, lstat, unlink } from 'node:fs/promises';
-import { join, resolve, basename } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const { Pool } = pg;
 const mediaDir = resolve(process.env.MOMENTO_MEDIA_DIR || '/data/media');
