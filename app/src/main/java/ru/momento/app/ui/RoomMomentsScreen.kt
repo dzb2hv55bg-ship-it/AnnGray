@@ -20,6 +20,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import ru.momento.app.data.LocalMoment
 import ru.momento.app.data.LocalSpace
+import ru.momento.app.data.LocalSpaceDatabase
+import ru.momento.app.data.CachedRemoteMoment
 import ru.momento.app.data.RoomMomentLink
 import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteMoment
@@ -53,7 +55,8 @@ fun RoomMomentsScreen(
     remoteRoomId: String? = null,
     accessToken: String? = null,
     apiClient: MomentoApiClient? = null,
-    cacheNamespace: String = "default"
+    cacheNamespace: String = "default",
+    localSpacesDatabase: LocalSpaceDatabase? = null
 ) {
     val reminderContext = LocalContext.current
     var reminderTarget by remember(room.id) {
@@ -95,12 +98,20 @@ fun RoomMomentsScreen(
         if (token.isNullOrBlank() || roomId.isNullOrBlank() || client == null || remoteLoading) return
         remoteScope.launch {
             remoteLoading = true
-            if (reset) { remoteTimeline = emptyList(); remoteCursor = null }
+            if (reset) remoteCursor = null
             runCatching {
                 client.getSpaceTimeline(token, roomId, if (reset) null else remoteCursor, 50)
             }.onSuccess { page ->
                 remoteTimeline = (if (reset) page.items else remoteTimeline + page.items).distinctBy { it.id }
                 remoteCursor = page.nextCursor
+                localSpacesDatabase?.let { database ->
+                    withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        database.cacheRemoteMoments(room.id, page.items.map { remote ->
+                            CachedRemoteMoment(remote.id, remote.ownerId, remote.capturedAt, remote.durationMs,
+                                remote.caption, remote.authorDisplayName)
+                        })
+                    }
+                }
                 remoteError = null
             }.onFailure { error ->
                 remoteError = error.message ?: "Не удалось загрузить общую шкалу комнаты"
@@ -108,8 +119,13 @@ fun RoomMomentsScreen(
             remoteLoading = false
         }
     }
-    LaunchedEffect(remoteRoomId, accessToken, apiClient) {
-        remoteTimeline = emptyList()
+    LaunchedEffect(room.id, remoteRoomId, accessToken, apiClient, localSpacesDatabase) {
+        remoteTimeline = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            localSpacesDatabase?.cachedRemoteMoments(room.id)?.map { cached ->
+                RemoteMoment(cached.id, cached.ownerId, cached.capturedAt, cached.durationMs,
+                    cached.caption, cached.authorDisplayName)
+            }.orEmpty()
+        }
         remoteCursor = null
         if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
             loadRemoteTimeline(reset = true)
