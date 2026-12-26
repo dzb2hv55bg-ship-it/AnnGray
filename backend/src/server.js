@@ -10,6 +10,7 @@ import { createAccessToken, createRefreshToken, hashRefreshToken, verifyAccessTo
 import { resolveProviderIdentity } from './provider-auth.js';
 import { readJsonObject } from './request-json.js';
 import { validateDisplayName, validateProfileUpdate, getUserProfile } from './profile.js';
+import { createSafetyReport, blockUser, unblockUser, listBlockedUsers } from './safety.js';
 import { updateAvatar } from './avatar.js';
 import { validateUploadHeaders, readVideoBytes, storeMomentUpload } from './media-upload.js';
 import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
@@ -603,6 +604,23 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && publicProfile && isUuid(publicProfile[1])) {
       const result = await getUserProfile(pool, userId, publicProfile[1]);
       return send(res, result.error ? (result.error === 'PROFILE_PRIVATE' ? 403 : 404) : 200, result);
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/me/blocks') {
+      return send(res, 200, await listBlockedUsers(pool, userId));
+    }
+    const blockMatch = /^\\/v1\\/users\\/([0-9a-f-]{36})\\/block$/i.exec(url.pathname);
+    if (blockMatch && req.method === 'POST') {
+      const result = await blockUser(pool, userId, blockMatch[1]);
+      return send(res, result.error ? (result.error === 'USER_NOT_FOUND' ? 404 : 422) : 200, result);
+    }
+    if (blockMatch && req.method === 'DELETE') {
+      const result = await unblockUser(pool, userId, blockMatch[1]);
+      return send(res, result.error ? 422 : 200, result);
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/safety/reports') {
+      const result = await createSafetyReport(pool, userId, await readJson(req));
+      const status = result.error === 'INVALID_REPORT' || result.error?.startsWith('INVALID_') || result.error === 'CANNOT_REPORT_SELF' ? 422 : 201;
+      return send(res, result.error ? status : 201, result);
     }
     if (req.method === 'POST' && url.pathname === '/v1/me/subscriptions/rustore/validate') {
       const body = await readJson(req);
