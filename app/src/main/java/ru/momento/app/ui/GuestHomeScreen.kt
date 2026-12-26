@@ -87,41 +87,23 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                 color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             when (selectedTab) {
                 0 -> {
-                    MomentoSectionTitle("Жизнь в моментах", "Твои настоящие 2–5 секунд")
-                    Text("Снимай короткие видео здесь и сейчас — 2–5 секунд. Без регистрации: моменты сохраняются на этом устройстве.",
+                    MomentoSectionTitle("Комнаты", "Живые мини-влоги и истории людей")
+                    Text("Открывай комнаты по интересам и смотри моменты в их последовательности.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MomentoPrimaryAction("Записать момент", onRecord)
-                    MomentoInfoCard(
-                        title = "Хочешь делиться моментами?",
-                        message = "Локальные моменты видны только тебе. Войди в аккаунт, чтобы публиковать их в комнаты, собирать реакции и не потерять архив при смене телефона.",
-                        action = "Войти в аккаунт",
-                        onAction = onSignIn
-                    )
+                    PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, false)
                 }
                 1 -> {
-                    MomentoSectionTitle("Комнаты", "Публичные комнаты и поиск по интересам")
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { if (it.length <= 120) searchQuery = it },
-                        label = { Text("Поиск комнат") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    MomentoSectionTitle("Создать комнату", "Начни собственную историю")
+                    MomentoInfoCard(
+                        title = "Твоя комната начинается с идеи",
+                        message = "Создание черновика и публикация комнаты доступны после входа. Личные моменты можно записывать и хранить на устройстве.",
+                        action = "Войти и создать комнату",
+                        onAction = onPublish
                     )
-                    InterestChips(selectedInterest, { selectedInterest = it; if (it != null) searchQuery = it else if (searchQuery in interests) searchQuery = "" })
-                    if (selectedInterest == null && searchQuery.isBlank()) {
-                        Text("Умная лента: комнаты подстраиваются под твои интересы — выбери тег",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, searchQuery.isNotBlank())
+                    MomentoPrimaryAction("Записать личный момент", onRecord)
                 }
                 2 -> {
-                    MomentoSectionTitle("Подписки")
-                    Text("Чтобы подписываться на авторов и комнаты, войди в аккаунт.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
-                }
-                else -> {
-                    MomentoSectionTitle("Гостевой профиль")
+                    MomentoSectionTitle("Мои комнаты", "Личные записи и комнаты")
                     val context = androidx.compose.ui.platform.LocalContext.current
                     var guestStats by remember { mutableStateOf<Pair<Int, Long>?>(null) }
                     LaunchedEffect(Unit) {
@@ -140,6 +122,24 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
                                 (if (newest > 0) "\nПоследняя запись: " + java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(newest)) else "")
                         )
                     }
+                    Text("Войди в аккаунт, чтобы синхронизировать комнаты и продолжить на других устройствах.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
+                }
+                3 -> {
+                    MomentoSectionTitle("Поиск", "Найди комнату по теме или интересу")
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it.take(120) },
+                        label = { Text("Название, автор или тема") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    InterestChips(selectedInterest, { selectedInterest = it; if (it != null) searchQuery = it else if (searchQuery in interests) searchQuery = "" })
+                    PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, true)
+                }
+                else -> {
+                    MomentoSectionTitle("Профиль", "Твои настройки и личные данные")
                     Text("Ты пользуешься MOMENTO без регистрации: запись и архив работают на устройстве. Аккаунт нужен для публикации, комнат и подписок.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
