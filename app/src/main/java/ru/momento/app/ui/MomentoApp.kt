@@ -593,12 +593,17 @@ fun MomentoApp() {
                                     } else {
                                         uploadClient.setMomentReaction(token, remoteMomentId, reaction!!)
                                     }
-                                    uploadClient.listSpaceReactions(token, remoteRoomId)
-                                }.onSuccess { remote ->
+                                    uploadClient.listSpaceReactions(token, remoteRoomId) to
+                                        uploadClient.listSpaceReactionSummary(token, remoteRoomId)
+                                }.onSuccess { (remote, summary) ->
                                     val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
                                     roomReactions = remote.mapNotNull { (remoteId, value) ->
                                         val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
                                         localId to listOfNotNull(emojiByReaction[value] ?: value.takeIf { it.startsWith("CUSTOM:") })
+                                    }.toMap()
+                                    roomReactionCounts = summary.mapNotNull { (remoteId, counts) ->
+                                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                                        localId to counts
                                     }.toMap()
                                     archiveError = null
                                 }.onFailure { failure ->
