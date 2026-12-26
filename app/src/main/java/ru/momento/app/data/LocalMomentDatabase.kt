@@ -163,8 +163,13 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
             while (cursor.moveToNext()) indexed += cursor.getString(0)
         }
         var recovered = 0
-        directory.listFiles()?.filter { it.isFile && it.name.matches(Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")) && it.absolutePath !in indexed }
-            ?.forEach { file ->
+        val files = directory.listFiles().orEmpty()
+        // A .pending file is never a finalized clip. If it remains at the next
+        // launch, the previous recording was interrupted before CameraX Finalize.
+        files.filter { it.isFile && it.name.matches(Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.pending")) }
+            .forEach { it.delete() }
+        files.filter { it.isFile && it.name.matches(Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")) && it.absolutePath !in indexed }
+            .forEach { file ->
                 if (file.length() == 0L) return@forEach
                 val retriever = android.media.MediaMetadataRetriever()
                 val duration = try {
