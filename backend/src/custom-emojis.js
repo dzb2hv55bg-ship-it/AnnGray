@@ -24,7 +24,7 @@ export async function listCustomEmojis(pool,userId) {
     FROM custom_emojis WHERE owner_id=$1 AND space_id IS NULL AND deleted_at IS NULL
     ORDER BY created_at,id`,[userId]);
   const entitlement=await getEffectiveEntitlement(pool,userId);
-  return {items:result.rows,limit:entitlement.customEmojiLimit,used:result.rowCount};
+  return {items:result.rows.map(item=>({...item,imageUrl:item.moderation==='VISIBLE'?`/v1/custom-emojis/${item.id}/image`:null})),limit:entitlement.customEmojiLimit,used:result.rowCount};
 }
 export async function createCustomEmoji(pool,userId,input,{storageDir=process.env.MOMENTO_MEDIA_DIR}={}) {
   if(!storageDir) return {error:'MEDIA_STORAGE_NOT_CONFIGURED',status:503};
@@ -61,4 +61,14 @@ export async function deleteCustomEmoji(pool,userId,emojiId) {
   const result=await pool.query(`UPDATE custom_emojis SET deleted_at=now()
     WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND deleted_at IS NULL RETURNING id`,[emojiId,userId]);
   return result.rowCount?{deleted:true,id:emojiId}:{error:'EMOJI_NOT_FOUND'};
+}
+
+export async function getCustomEmojiAsset(pool,userId,emojiId,{allowPending=false}={}) {
+  if(!UUID.test(emojiId)) return null;
+  const result=await pool.query(`SELECT id,owner_id,storage_key,mime_type,byte_size,moderation
+    FROM custom_emojis
+    WHERE id=$1 AND deleted_at IS NULL
+      AND (moderation='VISIBLE' OR owner_id=$2 OR ($3=TRUE AND moderation='PENDING'))`,
+    [emojiId,userId,allowPending]);
+  return result.rows[0] ?? null;
 }
