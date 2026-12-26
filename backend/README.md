@@ -14,7 +14,7 @@ This is a deployable service foundation, **not yet a public production launch**.
 - Server-authoritative video duration entitlements: Free 2 s, Plus 5 s, Pro 7 s, Pro Max 10 s.
 - Upload validation via FFmpeg/ffprobe and an on-disk media adapter.
 
-The Android API transport and Compose screens are not yet fully integrated for every server feature. See the repository implementation log and the PR checks for the exact current state.
+The Android client now reconciles local/server room metadata and can issue/share server-backed invitations; invite links open an Android deep link and accept membership. Remote moment timeline/media reconciliation is still incomplete. See the repository implementation log and PR checks for the exact current state.
 
 ## Local development
 
@@ -43,7 +43,7 @@ The current media adapter stores videos on a Docker volume. That volume is persi
 ## Required production configuration
 
 - `DATABASE_URL`
-- `PUBLIC_APP_URL` (must be a real invite landing/app-link host; the current API does not yet serve a complete web invite experience)
+- `PUBLIC_APP_URL` (public HTTPS host; the API serves a basic `/invite/{token}` landing page that opens the Android `momento://invite/{token}` deep link)
 - `MOMENTO_JWT_SECRET`, `MOMENTO_JWT_ISSUER`, `MOMENTO_JWT_AUDIENCE`
 - `REFRESH_TOKEN_PEPPER`
 - `MOMENTO_MEDIA_DIR`
