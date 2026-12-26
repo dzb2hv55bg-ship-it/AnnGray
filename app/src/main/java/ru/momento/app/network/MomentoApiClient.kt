@@ -30,6 +30,7 @@ data class RemoteSpace(
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
 data class RemoteCustomEmojiLibrary(val items: List<RemoteCustomEmoji>, val limit: Int, val used: Int)
 data class RemoteReactionCount(val reaction: String?, val customEmojiId: String?, val shortcode: String?, val count: Int)
+data class RemoteSpaceReactionData(val mine: Map<String, String>, val summary: Map<String, List<RemoteReactionCount>>)
 data class RemoteCustomEmoji(
     val id: String,
     val shortcode: String,
@@ -350,25 +351,20 @@ class MomentoApiClient(
         requestWithRetry(if (pinned) "PUT" else "DELETE", path, accessToken)
     }
 
-    /** Current user's reactions for moments attached to a room. */
-    suspend fun listSpaceReactions(accessToken: String, spaceId: String): Map<String, String> = withContext(Dispatchers.IO) {
+    /** Current user's reactions and aggregate counts from one room API request. */
+    suspend fun listSpaceReactionData(accessToken: String, spaceId: String): RemoteSpaceReactionData = withContext(Dispatchers.IO) {
         val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/reactions", accessToken)
-        val items = response.optJSONArray("items") ?: JSONArray()
-        buildMap {
-            for (index in 0 until items.length()) {
-                val item = items.getJSONObject(index)
+        val mineItems = response.optJSONArray("items") ?: JSONArray()
+        val mine = buildMap {
+            for (index in 0 until mineItems.length()) {
+                val item = mineItems.getJSONObject(index)
                 put(item.getString("moment_id"), if (item.isNull("custom_emoji_id")) item.optString("reaction") else "CUSTOM:" + item.getString("custom_emoji_id"))
             }
         }
-    }
-
-    /** Aggregate visible reactions for every moment in a room. */
-    suspend fun listSpaceReactionSummary(accessToken: String, spaceId: String): Map<String, List<RemoteReactionCount>> = withContext(Dispatchers.IO) {
-        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/reactions", accessToken)
-        val items = response.optJSONArray("summary") ?: JSONArray()
-        buildMap {
-            for (index in 0 until items.length()) {
-                val item = items.getJSONObject(index)
+        val summaryItems = response.optJSONArray("summary") ?: JSONArray()
+        val summary = buildMap<String, List<RemoteReactionCount>> {
+            for (index in 0 until summaryItems.length()) {
+                val item = summaryItems.getJSONObject(index)
                 val momentId = item.getString("moment_id")
                 val count = RemoteReactionCount(
                     reaction = item.optString("reaction").takeIf { it.isNotBlank() && it != "null" },
@@ -379,7 +375,14 @@ class MomentoApiClient(
                 if (count.count > 0) put(momentId, get(momentId).orEmpty() + count)
             }
         }
+        RemoteSpaceReactionData(mine, summary)
     }
+
+    suspend fun listSpaceReactions(accessToken: String, spaceId: String): Map<String, String> =
+        listSpaceReactionData(accessToken, spaceId).mine
+
+    suspend fun listSpaceReactionSummary(accessToken: String, spaceId: String): Map<String, List<RemoteReactionCount>> =
+        listSpaceReactionData(accessToken, spaceId).summary
 
     /** Approved custom emojis visible to the authenticated user plus owned pending submissions. */
     suspend fun listCustomEmojis(accessToken: String): RemoteCustomEmojiLibrary = withContext(Dispatchers.IO) {
