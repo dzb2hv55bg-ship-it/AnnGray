@@ -1,3 +1,6 @@
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+
 export const MOMENTO_PLANS = Object.freeze({
   FREE: Object.freeze({
     tier: 'FREE',
@@ -5,6 +8,19 @@ export const MOMENTO_PLANS = Object.freeze({
     customEmojiLimit: 0,
     canUseCustomEmojis: false,
     canCreateRoomEmojiPacks: false,
+    storageQuotaBytes: 5 * GB,
+    offlineCacheBytes: 256 * MB,
+    profileThemeLevel: 'BASE',
+    filterLevel: 'BASE',
+    dayFilmLevel: 'BASIC',
+    analyticsLevel: 'BASIC',
+    scheduledPublicationLimit: 0,
+    roomManagementLevel: 'BASIC',
+    familyPlanAvailable: false,
+    familySeatsIncluded: 1,
+    animatedAvatarLevel: 'NONE',
+    exportQuality: 'STANDARD',
+    canExportFullArchive: false,
   }),
   PLUS: Object.freeze({
     tier: 'PLUS',
@@ -12,6 +28,19 @@ export const MOMENTO_PLANS = Object.freeze({
     customEmojiLimit: 5,
     canUseCustomEmojis: true,
     canCreateRoomEmojiPacks: true,
+    storageQuotaBytes: 25 * GB,
+    offlineCacheBytes: 1 * GB,
+    profileThemeLevel: 'PLUS',
+    filterLevel: 'PLUS',
+    dayFilmLevel: 'STYLES',
+    analyticsLevel: 'BASIC',
+    scheduledPublicationLimit: 0,
+    roomManagementLevel: 'PLUS',
+    familyPlanAvailable: false,
+    familySeatsIncluded: 1,
+    animatedAvatarLevel: 'NONE',
+    exportQuality: 'HIGH',
+    canExportFullArchive: false,
   }),
   PRO: Object.freeze({
     tier: 'PRO',
@@ -19,6 +48,19 @@ export const MOMENTO_PLANS = Object.freeze({
     customEmojiLimit: 10,
     canUseCustomEmojis: true,
     canCreateRoomEmojiPacks: true,
+    storageQuotaBytes: 100 * GB,
+    offlineCacheBytes: 5 * GB,
+    profileThemeLevel: 'PRO',
+    filterLevel: 'ALL',
+    dayFilmLevel: 'ADVANCED',
+    analyticsLevel: 'ADVANCED',
+    scheduledPublicationLimit: 50,
+    roomManagementLevel: 'ADVANCED',
+    familyPlanAvailable: true,
+    familySeatsIncluded: 1,
+    animatedAvatarLevel: 'STANDARD',
+    exportQuality: 'FULL_HD',
+    canExportFullArchive: false,
   }),
   PRO_MAX: Object.freeze({
     tier: 'PRO_MAX',
@@ -26,6 +68,19 @@ export const MOMENTO_PLANS = Object.freeze({
     customEmojiLimit: 25,
     canUseCustomEmojis: true,
     canCreateRoomEmojiPacks: true,
+    storageQuotaBytes: 500 * GB,
+    offlineCacheBytes: 20 * GB,
+    profileThemeLevel: 'MAX',
+    filterLevel: 'ALL',
+    dayFilmLevel: 'MAX',
+    analyticsLevel: 'FULL',
+    scheduledPublicationLimit: 200,
+    roomManagementLevel: 'MAX',
+    familyPlanAvailable: true,
+    familySeatsIncluded: 5,
+    animatedAvatarLevel: 'PREMIUM',
+    exportQuality: 'MAX_SOURCE',
+    canExportFullArchive: true,
   }),
 });
 
@@ -34,7 +89,7 @@ export function getPlanLimits(tier) {
 }
 
 // Only the server-side entitlement record can unlock paid features.
-// No client-supplied plan, duration, or emoji allowance is accepted here.
+// No client-supplied plan, duration, storage quota, or feature flag is accepted.
 export async function getEffectiveEntitlement(pool, userId) {
   const result = await pool.query(
     `SELECT tier FROM user_entitlements
@@ -46,8 +101,7 @@ export async function getEffectiveEntitlement(pool, userId) {
     [userId],
   );
   const tier = result.rows?.[0]?.tier;
-  const limits = getPlanLimits(tier);
-  return { ...limits };
+  return { ...getPlanLimits(tier) };
 }
 
 export function isDurationAllowed(durationMs, maxDurationMs) {
