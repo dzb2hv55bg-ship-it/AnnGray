@@ -9,7 +9,7 @@ import { parseBearer, boundedInteger } from './security.js';
 import { createAccessToken, createRefreshToken, hashRefreshToken, verifyAccessToken, isRefreshTokenShape, hashOtp, createOtp } from './auth-core.js';
 import { resolveProviderIdentity } from './provider-auth.js';
 import { readJsonObject } from './request-json.js';
-import { validateDisplayName } from './profile.js';
+import { validateDisplayName, validateProfileUpdate, getUserProfile } from './profile.js';
 import { updateAvatar } from './avatar.js';
 import { validateUploadHeaders, readVideoBytes, storeMomentUpload } from './media-upload.js';
 import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
@@ -578,6 +578,31 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200,{...baseHeaders,'content-length':info.size});
       createReadStream(path).on('error',()=>res.destroy()).pipe(res);
       return;
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/me/profile') {
+      const result = await getUserProfile(pool, userId);
+      return send(res, result.error ? 404 : 200, result);
+    }
+    if (req.method === 'PATCH' && url.pathname === '/v1/me/profile') {
+      const parsed = validateProfileUpdate(await readJson(req));
+      if (parsed.error) return send(res, 422, parsed);
+      const value = parsed.value;
+      const updated = await pool.query(
+        `UPDATE users SET
+           display_name=COALESCE($2,display_name),
+           bio=COALESCE($3,bio),
+           profile_visibility=COALESCE($4,profile_visibility),
+           dm_policy=COALESCE($5,dm_policy)
+         WHERE id=$1 AND deleted_at IS NULL
+         RETURNING id,display_name,bio,profile_visibility,dm_policy,created_at`,
+        [userId, value.displayName ?? null, value.bio ?? null, value.profileVisibility ?? null, value.dmPolicy ?? null],
+      );
+      return updated.rowCount ? send(res, 200, { profile: updated.rows[0] }) : send(res, 404, { error: 'PROFILE_NOT_FOUND' });
+    }
+    const publicProfile = /^\\/v1\\/users\\/([0-9a-f-]{36})\\/profile$/i.exec(url.pathname);
+    if (req.method === 'GET' && publicProfile && isUuid(publicProfile[1])) {
+      const result = await getUserProfile(pool, userId, publicProfile[1]);
+      return send(res, result.error ? (result.error === 'PROFILE_PRIVATE' ? 403 : 404) : 200, result);
     }
     if (req.method === 'POST' && url.pathname === '/v1/me/subscriptions/rustore/validate') {
       const body = await readJson(req);
