@@ -376,6 +376,31 @@ fun MomentoApp() {
                 }
             }
             rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+            val shouldEnqueueRoomSync = withContext(Dispatchers.IO) {
+                val records = database.getMoments()
+                val pending = database.roomSyncItems().toSet()
+                var queued = false
+                rooms.forEach { room ->
+                    spacesDatabase.momentsForRoom(room.id).forEach { link ->
+                        val moment = records.firstOrNull { it.id == link.momentId } ?: return@forEach
+                        val syncKey = moment.id to room.id
+                        if (syncKey in pending) return@forEach
+                        if (moment.remoteMomentId != null) {
+                            database.markForRoomSync(moment.id, room.id)
+                            queued = true
+                        } else if (moment.uploadState != LocalMomentDatabase.UPLOAD_FAILED) {
+                            database.markForRoomSync(moment.id, room.id)
+                            if (moment.uploadState != LocalMomentDatabase.UPLOAD_QUEUED &&
+                                moment.uploadState != LocalMomentDatabase.UPLOAD_UPLOADING) {
+                                database.queueUpload(moment.id)
+                            }
+                            queued = true
+                        }
+                    }
+                }
+                queued
+            }
+            if (shouldEnqueueRoomSync) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
         }
         localSpaces.clear()
         localSpaces.addAll(rooms)
@@ -630,10 +655,9 @@ fun MomentoApp() {
                             val roomId = activeRoomId!!
                             runCatching { withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, record.id) } }
                                 .onFailure { archiveError = "Видео сохранено, но не добавлено в комнату" }
-                            // A published public room is an ongoing vlog: newly captured moments
-                            // join its durable upload queue without another publish button.
-                            val currentRoom = localSpaces.firstOrNull { it.id == roomId }
-                            if (currentRoom?.visibility == "PUBLIC" && currentRoom.status == "PUBLISHED") {
+                            // Adding a moment to any room is an explicit sync action.
+                            // Private rooms sync too; public discovery still requires explicit publication.
+                            if (authSession?.accessToken != null && !localMode) {
                                 val queued = runCatching { withContext(Dispatchers.IO) {
                                     database.markForRoomSync(record.id, roomId)
                                     database.queueUpload(record.id)
