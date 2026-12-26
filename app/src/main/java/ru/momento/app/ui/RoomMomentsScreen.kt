@@ -23,7 +23,6 @@ import ru.momento.app.data.LocalSpace
 import ru.momento.app.data.RoomMomentLink
 import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteMoment
-import ru.momento.app.network.TimelineCursor
 import kotlinx.coroutines.launch
 
 /** Room editor. Server role management is available only for authenticated, server-synced rooms. */
