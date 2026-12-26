@@ -30,7 +30,7 @@ Requirements: Node.js 22+, Docker Engine/Compose, and (for upload validation) FF
    `npm run check`
 5. Set `MOMENTO_MEDIA_DIR` to a writable persistent directory, then run `npm start`.
 
-The schema history includes `003_auth_session_hardening.sql` (refresh-token/session hardening) and the later numbered migrations through `012_room_pins.sql`. Review the SQL files in `db/migrations/` in order before applying them to any database with existing data.
+The schema history includes `003_auth_session_hardening.sql` (refresh-token/session hardening) and the later numbered migrations through `020_push_notification_preferences.sql`. Review the SQL files in `db/migrations/` in order before applying them to any database with existing data.
 
 The migration runner applies each numbered SQL file in a transaction, records its SHA-256 checksum, uses a PostgreSQL advisory lock, skips unchanged applied migrations, and stops if an applied migration's checksum has changed. It is safe to re-run on the same database. It is intended for a fresh database or a database whose schema history has been explicitly reconciled; do not point it at an existing production database without a reviewed migration plan.
 
@@ -50,6 +50,8 @@ The current media adapter stores videos on a Docker volume. That volume is persi
 - `REFRESH_TOKEN_PEPPER`
 - For RuStore Pay subscriptions: `RUSTORE_API_KEY_ID`, `RUSTORE_API_PRIVATE_KEY`, `RUSTORE_PACKAGE_NAME`, `RUSTORE_PRODUCT_PLUS_ID`, `RUSTORE_PRODUCT_PRO_ID`, `RUSTORE_PRODUCT_PRO_MAX_ID`, and `RUSTORE_USE_SANDBOX`.
 - `MOMENTO_MEDIA_DIR`
+- For Firebase Cloud Messaging: `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY` (service-account credentials); optionally `FCM_ACCESS_TOKEN` as a short-lived fallback.
+- For moderator access to the report queue: `MOMENTO_MODERATOR_USER_IDS` (comma-separated MOMENTO user UUIDs).
 - For email/phone OTP: `OTP_HMAC_SECRET`, `CONTACT_HASH_SECRET`, `CONTACT_ENCRYPTION_KEY`, and working HTTPS email/SMS delivery adapters.
 - For social sign-in: real Google/Yandex/VK app registrations and server-side credentials.
 
@@ -61,7 +63,7 @@ Never put server secrets in the Android app or source control. The Android build
 - Russian object storage, lifecycle/retention, quota policy, off-host backups and restore drills.
 - Live provider/OTP delivery verification and complete account deletion/data export workflows.
 - RuStore Pay SDK and server-side V5 subscription validation are implemented. Live activation still requires the RuStore Console application/products, API key and a sandbox/production purchase test. Paid entitlements are never granted from client claims.
-- Production rate limiting, anti-abuse, moderation operations, monitoring/alerting, audit/incident procedures.
+- Production rate limiting, anti-abuse automation, staffed moderation operations and response SLAs, monitoring/alerting, audit/incident procedures.
 - Final legal/privacy/age-policy review and app-store readiness.
 
 Do not expose the API to public users until these gates and the end-to-end Android/server checks are complete.
