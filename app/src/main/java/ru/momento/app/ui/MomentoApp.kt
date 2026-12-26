@@ -88,6 +88,7 @@ private enum class Tab(val label: String) {
 fun MomentoApp() {
     val launchActivity = LocalContext.current as? android.app.Activity
     val initialRoom = launchActivity?.intent?.getStringExtra("record_room_id")
+        ?: launchActivity?.intent?.getStringExtra("deep_link")?.removePrefix("momento://room/")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
     val initialInviteToken = launchActivity?.intent?.data
         ?.takeIf { it.scheme == "momento" && it.host == "invite" }?.lastPathSegment
     var pendingInviteToken by rememberSaveable {
