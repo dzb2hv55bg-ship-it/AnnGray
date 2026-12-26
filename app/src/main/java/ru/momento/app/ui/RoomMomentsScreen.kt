@@ -164,10 +164,18 @@ fun RoomMomentsScreen(
     }
     fun openRemoteMoment(moment: RemoteMoment) {
         val roomId = remoteRoomId ?: return
+        // IDs become path segments below app-private storage. Validate them instead
+        // of trusting remote payloads or local database values as filesystem paths.
+        val safeRoomId = roomId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,80}")) }
+        val safeMomentId = moment.id.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,80}")) }
+        if (safeRoomId == null || safeMomentId == null) {
+            remoteError = "Некорректный идентификатор видео комнаты"
+            return
+        }
         val safeNamespace = cacheNamespace.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(80).ifBlank { "local" }
         val cacheFile = java.io.File(
             java.io.File(java.io.File(reminderContext.filesDir, "remote_moment_cache"), safeNamespace),
-            "$roomId/${moment.id}.mp4"
+            "$safeRoomId/$safeMomentId.mp4"
         )
         remoteScope.launch {
             downloadingRemoteId = moment.id
