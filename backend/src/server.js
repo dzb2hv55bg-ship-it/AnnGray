@@ -589,6 +589,7 @@ const server = http.createServer(async (req, res) => {
         capturedAt,
         clientRequestId: req.headers['x-momento-request-id'],
         maxDurationMs: entitlement.maxDurationMs,
+        storageQuotaBytes: entitlement.storageQuotaBytes,
       });
       return result.error ? send(res, result.status || 422, { error: result.error }) : send(res, result.replayed ? 200 : 201, result);
     }
