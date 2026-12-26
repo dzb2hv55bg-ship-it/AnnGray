@@ -30,6 +30,8 @@ import ru.momento.app.network.RemoteMoment
 private data class FollowedRoom(val id: String, val name: String, val author: String, val notify: Boolean)
 private data class FollowedAuthor(val id: String, val name: String, val notify: Boolean)
 private data class FollowedUpdate(val spaceId: String, val roomName: String, val momentId: String)
+private data class FriendSearchResult(val id: String, val name: String, val relationship: String, val requestId: String?)
+private data class FriendRequestItem(val id: String, val userId: String, val name: String)
 
 @Composable
 fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: (String) -> Unit) {
@@ -46,6 +48,11 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     var selectedInterest by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var pendingRoom by remember { mutableStateOf<String?>(null) }
+    var pendingFriend by remember { mutableStateOf<String?>(null) }
+    var friends by remember { mutableStateOf<List<FriendRequestItem>>(emptyList()) }
+    var incomingFriendRequests by remember { mutableStateOf<List<FriendRequestItem>>(emptyList()) }
+    var outgoingFriendRequests by remember { mutableStateOf<List<FriendRequestItem>>(emptyList()) }
+    var peopleResults by remember { mutableStateOf<List<FriendSearchResult>>(emptyList()) }
     LaunchedEffect(accessToken, refreshKey) {
         loading = true
         error = null
@@ -68,6 +75,31 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             }
             discovered = api.discoverSpaces(accessToken, search)
             discoveredAuthors = api.discoverAuthors(accessToken, search)
+            val graph = api.getFriendGraph(accessToken)
+            fun parseFriendItems(key: String, requestItems: Boolean): List<FriendRequestItem> {
+                val array = graph.optJSONArray(key) ?: return emptyList()
+                return (0 until array.length()).map { index ->
+                    val item = array.getJSONObject(index)
+                    FriendRequestItem(
+                        id = if (requestItems) item.getString("id") else item.getString("id"),
+                        userId = if (requestItems) item.getString("user_id") else item.getString("id"),
+                        name = item.optString("display_name").ifBlank { "Пользователь MOMENTO" }
+                    )
+                }
+            }
+            friends = parseFriendItems("friends", false)
+            incomingFriendRequests = parseFriendItems("incoming", true)
+            outgoingFriendRequests = parseFriendItems("outgoing", true)
+            val people = api.searchPeople(accessToken, search).optJSONArray("items")
+            peopleResults = (0 until (people?.length() ?: 0)).map { index ->
+                val item = people!!.getJSONObject(index)
+                FriendSearchResult(
+                    id = item.getString("id"),
+                    name = item.optString("display_name").ifBlank { "Пользователь MOMENTO" },
+                    relationship = item.optString("relationship", "NONE"),
+                    requestId = if (item.isNull("request_id")) null else item.optString("request_id")
+                )
+            }
         } catch (exception: Exception) {
             error = exception.message ?: "Не удалось подключиться к серверу"
         } finally { loading = false }
@@ -161,6 +193,103 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 message = "Когда авторы опубликуют видео, они появятся здесь.") }
             items(updates, key = { "update_${it.momentId}" }) { update ->
                 TextButton(onClick = { onOpenRoom(update.spaceId) }) { Text("${update.roomName} — новый момент") }
+            }
+            item { Text("Друзья", style = MaterialTheme.typography.titleMedium) }
+            if (friends.isEmpty()) item {
+                Text("Пока нет друзей. Найди человека по имени и отправь запрос.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(friends, key = { "friend_${it.userId}" }) { friend ->
+                Text(friend.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+            }
+            item { Text("Входящие запросы в друзья", style = MaterialTheme.typography.titleMedium) }
+            if (incomingFriendRequests.isEmpty()) item {
+                Text("Новых запросов нет", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(incomingFriendRequests, key = { "friend_in_${it.id}" }) { request ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(request.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        TextButton(enabled = pendingFriend != request.id, onClick = {
+                            pendingFriend = request.id
+                            scope.launch {
+                                try { api.respondFriendRequest(accessToken, request.id, true); refreshKey++ }
+                                catch (e: Exception) { error = e.message ?: "Не удалось принять запрос" }
+                                finally { pendingFriend = null }
+                            }
+                        }) { Text("Принять") }
+                        TextButton(enabled = pendingFriend != request.id, onClick = {
+                            pendingFriend = request.id
+                            scope.launch {
+                                try { api.respondFriendRequest(accessToken, request.id, false); refreshKey++ }
+                                catch (e: Exception) { error = e.message ?: "Не удалось отклонить запрос" }
+                                finally { pendingFriend = null }
+                            }
+                        }) { Text("Отклонить") }
+                    }
+                }
+            }
+            item { Text("Отправленные запросы", style = MaterialTheme.typography.titleMedium) }
+            items(outgoingFriendRequests, key = { "friend_out_${it.id}" }) { request ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(request.name, modifier = Modifier.weight(1f))
+                    TextButton(enabled = pendingFriend != request.id, onClick = {
+                        pendingFriend = request.id
+                        scope.launch {
+                            try { api.cancelFriendRequest(accessToken, request.id); refreshKey++ }
+                            catch (e: Exception) { error = e.message ?: "Не удалось отменить запрос" }
+                            finally { pendingFriend = null }
+                        }
+                    }) { Text("Отменить") }
+                }
+            }
+            item { Text("Поиск людей", style = MaterialTheme.typography.titleMedium) }
+            items(peopleResults, key = { "person_${it.id}" }) { person ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(person.name, style = MaterialTheme.typography.titleSmall)
+                            Text(when (person.relationship) {
+                                "FRIENDS" -> "Уже в друзьях"
+                                "REQUEST_SENT" -> "Запрос отправлен"
+                                "REQUEST_RECEIVED" -> "Этот человек отправил тебе запрос"
+                                else -> "Пользователь MOMENTO"
+                            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        when (person.relationship) {
+                            "FRIENDS" -> Unit
+                            "REQUEST_RECEIVED" -> TextButton(enabled = pendingFriend != person.id, onClick = {
+                                val requestId = person.requestId ?: return@TextButton
+                                pendingFriend = person.id
+                                scope.launch {
+                                    try { api.respondFriendRequest(accessToken, requestId, true); refreshKey++ }
+                                    catch (e: Exception) { error = e.message ?: "Не удалось принять запрос" }
+                                    finally { pendingFriend = null }
+                                }
+                            }) { Text("Принять") }
+                            "REQUEST_SENT" -> TextButton(enabled = pendingFriend != person.id, onClick = {
+                                val requestId = person.requestId ?: return@TextButton
+                                pendingFriend = person.id
+                                scope.launch {
+                                    try { api.cancelFriendRequest(accessToken, requestId); refreshKey++ }
+                                    catch (e: Exception) { error = e.message ?: "Не удалось отменить запрос" }
+                                    finally { pendingFriend = null }
+                                }
+                            }) { Text("Отменить") }
+                            else -> Button(enabled = pendingFriend != person.id, onClick = {
+                                pendingFriend = person.id
+                                scope.launch {
+                                    try { api.sendFriendRequest(accessToken, person.id); refreshKey++ }
+                                    catch (e: Exception) { error = e.message ?: "Не удалось отправить запрос" }
+                                    finally { pendingFriend = null }
+                                }
+                            }) { Text("В друзья") }
+                        }
+                    }
+                }
             }
             item { Text("Авторы для подписки", style = MaterialTheme.typography.titleMedium) }
             items(discoveredAuthors, key = { "discover_author_${it.id}" }) { author ->
