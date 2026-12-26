@@ -28,6 +28,14 @@ data class RemoteSpace(
 )
 
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
+data class RemoteCustomEmoji(
+    val id: String,
+    val shortcode: String,
+    val mimeType: String,
+    val moderation: String,
+    val imageUrl: String?,
+    val isMine: Boolean
+)
 data class RemoteMomentComment(
     val id: String,
     val momentId: String,
@@ -350,6 +358,31 @@ class MomentoApiClient(
                 put(item.getString("moment_id"), item.getString("reaction"))
             }
         }
+    }
+
+    /** Approved custom emojis visible to the authenticated user plus owned pending submissions. */
+    suspend fun listCustomEmojis(accessToken: String): List<RemoteCustomEmoji> = withContext(Dispatchers.IO) {
+        val response = requestWithRetry("GET", "/v1/custom-emojis", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(RemoteCustomEmoji(
+                    id = item.getString("id"),
+                    shortcode = item.getString("shortcode"),
+                    mimeType = item.optString("mime_type", ""),
+                    moderation = item.optString("moderation", "PENDING"),
+                    imageUrl = item.optString("imageUrl").takeIf { it.isNotBlank() },
+                    isMine = item.optBoolean("isMine", false)
+                ))
+            }
+        }
+    }
+
+    /** Set an approved custom emoji reaction; server enforces plan and room access. */
+    suspend fun setMomentCustomReaction(accessToken: String, momentId: String, emojiId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("PUT", "/v1/moments/${momentId.asUuidPathSegment()}/reaction", accessToken,
+            JSONObject().put("customEmojiId", emojiId))
     }
 
     /** Replace the authenticated user's reaction on a moment. */
