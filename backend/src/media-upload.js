@@ -53,7 +53,7 @@ export function validateVideoProbe(probe, maxDurationMs = 10000) {
   return { durationMs, width, height };
 }
 
-export async function storeMomentUpload(pool, userId, bytes, { storageDir, capturedAt, probeFn, clientRequestId, maxDurationMs = 2000 } = {}) {
+export async function storeMomentUpload(pool, userId, bytes, { storageDir, capturedAt, probeFn, clientRequestId, maxDurationMs = 2000, storageQuotaBytes = 5 * 1024 ** 3 } = {}) {
   if (!UUID.test(userId)) return { error: 'INVALID_USER' };
   if (!validateClientRequestId(clientRequestId)) return { error: 'INVALID_CLIENT_REQUEST_ID', status: 422 };
   const date = new Date(capturedAt);
@@ -78,6 +78,10 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // Serialize uploads for this account so concurrent requests cannot both
+      // observe the same free quota and exceed it.
+      const account = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      if (account.rowCount === 0) throw new Error('UPLOAD_ACCOUNT_NOT_FOUND');
       // Claim a per-user request ID; a concurrent retry waits for the first transaction.
       await client.query(`INSERT INTO upload_idempotency (user_id, client_request_id)
         VALUES ($1,$2) ON CONFLICT DO NOTHING`, [userId, clientRequestId]);
@@ -96,6 +100,15 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
         await client.query('COMMIT');
         const { checksum_sha256: ignored, ...moment } = existing.rows[0];
         return { moment, replayed: true };
+      }
+      const usage = await client.query(`SELECT COALESCE(SUM(byte_size), 0)::text AS used_bytes
+        FROM media_assets
+        WHERE owner_id = $1 AND deleted_at IS NULL AND status <> 'DELETED'`, [userId]);
+      const usedBytes = BigInt(usage.rows?.[0]?.used_bytes ?? 0);
+      const quotaBytes = BigInt(storageQuotaBytes);
+      if (usedBytes + BigInt(bytes.length) > quotaBytes) {
+        await client.query('COMMIT');
+        return { error: 'STORAGE_QUOTA_EXCEEDED', status: 413, usedBytes: usedBytes.toString(), quotaBytes: quotaBytes.toString() };
       }
       await client.query(`INSERT INTO media_assets (id, owner_id, storage_key, mime_type, byte_size, checksum_sha256, duration_ms, width, height, status, uploaded_at)
         VALUES ($1,$2,$3,'video/mp4',$4,$5,$6,$7,$8,'READY',now())`, [id,userId,key,bytes.length,checksum,checked.durationMs,checked.width,checked.height]);
