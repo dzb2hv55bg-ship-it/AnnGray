@@ -340,6 +340,30 @@ class MomentoApiClient(
         requestWithRetry(if (pinned) "PUT" else "DELETE", path, accessToken)
     }
 
+    /** Current user's reactions for moments attached to a room. */
+    suspend fun listSpaceReactions(accessToken: String, spaceId: String): Map<String, String> = withContext(Dispatchers.IO) {
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/reactions", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        buildMap {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                put(item.getString("moment_id"), item.getString("reaction"))
+            }
+        }
+    }
+
+    /** Replace the authenticated user's reaction on a moment. */
+    suspend fun setMomentReaction(accessToken: String, momentId: String, reaction: String): JSONObject = withContext(Dispatchers.IO) {
+        require(reaction in setOf("HEART", "SMILE", "WOW"))
+        requestWithRetry("PUT", "/v1/moments/${momentId.asUuidPathSegment()}/reaction", accessToken,
+            JSONObject().put("reaction", reaction))
+    }
+
+    /** Remove the authenticated user's reaction from a moment. */
+    suspend fun removeMomentReaction(accessToken: String, momentId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/moments/${momentId.asUuidPathSegment()}/reaction", accessToken)
+    }
+
     /** Lists visible comments for all moments attached to a room. */
     suspend fun listSpaceComments(accessToken: String, spaceId: String, limit: Int = 500): List<RemoteMomentComment> = withContext(Dispatchers.IO) {
         require(limit in 1..500)
