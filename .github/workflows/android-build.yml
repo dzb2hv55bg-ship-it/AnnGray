@@ -57,6 +57,10 @@ jobs:
           ORG_GRADLE_PROJECT_fcmAppId: ${{ vars.FCM_APP_ID }}
           ORG_GRADLE_PROJECT_fcmApiKey: ${{ vars.FCM_API_KEY }}
           ORG_GRADLE_PROJECT_fcmSenderId: ${{ vars.FCM_SENDER_ID }}
+          ORG_GRADLE_PROJECT_rustoreConsoleAppId: ${{ vars.RUSTORE_CONSOLE_APP_ID }}
+          ORG_GRADLE_PROJECT_rustorePlusProductId: ${{ vars.RUSTORE_PRODUCT_PLUS_ID }}
+          ORG_GRADLE_PROJECT_rustoreProProductId: ${{ vars.RUSTORE_PRODUCT_PRO_ID }}
+          ORG_GRADLE_PROJECT_rustoreProMaxProductId: ${{ vars.RUSTORE_PRODUCT_PRO_MAX_ID }}
         run: |
           set -o pipefail
           if [ -n "${ORG_GRADLE_PROJECT_momentoApiBaseUrl:-}" ]; then
