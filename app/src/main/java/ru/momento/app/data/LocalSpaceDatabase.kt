@@ -45,6 +45,10 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         addRoomMomentTable(db)
         addRemoteMapping(db)
         addPublishIntent(db)
+        addRoomIcon(db)
+        addSocial(db)
+        addSocialV2(db)
+        addRemoteTimelineCache(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
