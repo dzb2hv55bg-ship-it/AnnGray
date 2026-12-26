@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -602,7 +603,7 @@ fun MomentoApp() {
                         }
                     }
                 }
-                if (room == null) Text("Комната не найдена") else RoomMomentsScreen(
+                if (room == null) Text("Комната не найдена") else key(accountId, room.id, room.remoteId) { RoomMomentsScreen(
                     room, savedMoments, activeRoomLinks,
                     onRemove = { id -> scope.launch {
                         withContext(Dispatchers.IO) { spacesDatabase.removeMoment(room.id, id) }; refreshRoomLinks(room.id)
@@ -768,7 +769,7 @@ fun MomentoApp() {
                     apiClient = uploadClient,
                     cacheNamespace = accountId,
                     localSpacesDatabase = spacesDatabase
-                )
+                ) }
             }
             Tab.ROOM_PLAYER -> {
                 val room = localSpaces.firstOrNull { it.id == activeRoomId }

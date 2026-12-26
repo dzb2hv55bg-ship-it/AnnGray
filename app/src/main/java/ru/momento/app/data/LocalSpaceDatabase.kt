@@ -110,6 +110,11 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     }
 
     @Synchronized
+    fun clearCachedRemoteMoments(roomId: String) {
+        writableDatabase.delete("remote_room_moments", "room_id=?", arrayOf(roomId))
+    }
+
+    @Synchronized
     fun cachedRemoteMoments(roomId: String, limit: Int = 200): List<CachedRemoteMoment> {
         require(limit in 1..500)
         val result = mutableListOf<CachedRemoteMoment>()
