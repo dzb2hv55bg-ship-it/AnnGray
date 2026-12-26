@@ -25,6 +25,7 @@ import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pi
 import { listMomentComments, listSpaceComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
 import { setMomentReaction, setMomentCustomReaction, removeMomentReaction, listSpaceReactions } from './moment-reactions.js';
 import { listCustomEmojis, createCustomEmoji, deleteCustomEmoji } from './custom-emojis.js';
+import { isPlatformModerator, listEmojiModerationQueue, reviewCustomEmoji } from './custom-emoji-moderation.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -850,6 +851,21 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/v1/subscription/entitlements' && req.method === 'GET') {
       return send(res,200,{entitlement:await getEffectiveEntitlement(pool,userId)});
+    }
+    if (url.pathname === '/v1/moderation/custom-emojis' && req.method === 'GET') {
+      if (!isPlatformModerator(userId)) return send(res,403,{error:'FORBIDDEN'});
+      const limit = boundedInteger(url.searchParams.get('limit') ?? undefined,50,1,100);
+      if (limit === null) return send(res,422,{error:'INVALID_LIMIT'});
+      return send(res,200,await listEmojiModerationQueue(pool,limit));
+    }
+    const emojiReviewMatch = /^\\/v1\\/moderation\\/custom-emojis\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    if (emojiReviewMatch && req.method === 'POST') {
+      if (!isPlatformModerator(userId)) return send(res,403,{error:'FORBIDDEN'});
+      const body = await readJson(req);
+      const result = await reviewCustomEmoji(pool,userId,emojiReviewMatch[1],body.decision,body.reason);
+      const status = result.error === 'INVALID_DECISION' || result.error === 'INVALID_REASON' ? 422 :
+        result.error === 'EMOJI_NOT_PENDING' ? 409 : result.error ? 404 : 200;
+      return send(res,status,result);
     }
     const customEmojiCollection = url.pathname === '/v1/custom-emojis';
     if (customEmojiCollection && req.method === 'GET') {
