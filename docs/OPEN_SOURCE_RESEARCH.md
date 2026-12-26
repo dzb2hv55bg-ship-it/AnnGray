@@ -133,3 +133,11 @@ This register records repositories inspected before implementation. A repository
 - Candidate inspected: https://github.com/zawadz88/android-workmanager-sync-sample — community sync sample; not selected as a reminder implementation because MOMENTO already has a user-visible local alarm scheduler and the sample addresses background data sync rather than exact-time user reminders. No source was imported.
 - Search result: no maintained, license-verified repository with a directly reusable fit for MOMENTO's room-targeted recording reminder UX was selected.
 - Decision: keep the existing Android platform AlarmManager-based scheduler. It already persists one account-scoped reminder stream, supports exact-alarm permission fallback, avoids duplicate deliveries, and can launch directly into a selected room. The feature change only exposes the existing room target selector in the room UI; no dependency was added.
+
+
+## Offline-first room reconciliation
+
+- Research query: Android/Kotlin repositories for offline-first Room/local database synchronization and retry-safe server reconciliation.
+- Candidates returned: CristianPrincipi/Steady-Habit-Tracker, ksuh811998/OfflineNotes, ojasmishra2406/Loopwell, CristianPrincipi/StillNote. None was imported: no verified license/architecture fit was established for MOMENTO's SQLite schema and authenticated Node API.
+- Decision: reuse MOMENTO's existing stable local room UUID as the server `clientRoomId` idempotency key. On authenticated startup, retry local rooms without a remote mapping, then import server memberships into the local room index. This avoids adding a sync dependency or generating duplicate rooms after a network interruption.
+- Validation required: PostgreSQL integration tests and Android compile/behavior checks on the latest branch head. The current implementation imports room metadata only; remote moment timeline/media reconciliation remains a separate unfinished integration.
