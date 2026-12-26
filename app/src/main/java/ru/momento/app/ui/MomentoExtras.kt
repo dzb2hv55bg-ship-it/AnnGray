@@ -176,7 +176,7 @@ object MomentoFilterExporter {
                             composition: androidx.media3.transformer.Composition,
                             exportResult: androidx.media3.transformer.ExportResult
                         ) {
-                            if (continuation.isActive) continuation.resume(Unit)
+                            if (continuation.isActive) continuation.resumeWith(Result.success(Unit))
                         }
 
                         override fun onError(
@@ -184,7 +184,7 @@ object MomentoFilterExporter {
                             exportResult: androidx.media3.transformer.ExportResult,
                             exception: androidx.media3.transformer.ExportException
                         ) {
-                            if (continuation.isActive) continuation.resumeWithException(exception)
+                            if (continuation.isActive) continuation.resumeWith(Result.failure(exception))
                         }
                     }
                     val transformer = androidx.media3.transformer.Transformer.Builder(context)
