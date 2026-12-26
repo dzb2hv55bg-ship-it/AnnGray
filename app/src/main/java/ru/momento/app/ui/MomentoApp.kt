@@ -80,7 +80,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class Tab(val label: String) {
-    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы")
+    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы"), MODERATION("Модерация")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -516,6 +516,19 @@ fun MomentoApp() {
                     }
                 }
             }
+            Tab.MODERATION -> {
+                val token = authSession?.accessToken.orEmpty()
+                if (token.isNotBlank()) SafetyModerationScreen(
+                    accessToken = token,
+                    api = uploadClient,
+                    onBack = { selectedTab = Tab.PROFILE }
+                ) else {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Для модерации нужно войти в аккаунт.")
+                        Button(onClick = { selectedTab = Tab.PROFILE }) { Text("Вернуться в профиль") }
+                    }
+                }
+            }
             Tab.MINE -> {
                 var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
                 var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
@@ -829,6 +842,7 @@ fun MomentoApp() {
                 accessToken = authSession?.accessToken.orEmpty(),
                 api = uploadClient,
                 heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
+                onOpenModeration = { selectedTab = Tab.MODERATION },
                 avatarSection = { VideoAvatarSection(savedMoments) },
                 customEmojiSection = {
                     val token = authSession?.accessToken.orEmpty()
