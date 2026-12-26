@@ -53,6 +53,10 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     var incomingFriendRequests by remember { mutableStateOf<List<FriendRequestItem>>(emptyList()) }
     var outgoingFriendRequests by remember { mutableStateOf<List<FriendRequestItem>>(emptyList()) }
     var peopleResults by remember { mutableStateOf<List<FriendSearchResult>>(emptyList()) }
+    var selectedProfileId by remember { mutableStateOf<String?>(null) }
+    var selectedProfile by remember { mutableStateOf<JSONObject?>(null) }
+    var profileLoading by remember { mutableStateOf(false) }
+    var profileError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(accessToken, refreshKey) {
         loading = true
         error = null
@@ -200,7 +204,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(friends, key = { "friend_${it.userId}" }) { friend ->
-                Text(friend.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+                TextButton(onClick = { selectedProfileId = friend.userId }) { Text(friend.name) }
             }
             item { Text("Входящие запросы в друзья", style = MaterialTheme.typography.titleMedium) }
             if (incomingFriendRequests.isEmpty()) item {
@@ -251,7 +255,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(person.name, style = MaterialTheme.typography.titleSmall)
+                            TextButton(onClick = { selectedProfileId = person.id }) { Text(person.name, style = MaterialTheme.typography.titleSmall) }
                             Text(when (person.relationship) {
                                 "FRIENDS" -> "Уже в друзьях"
                                 "REQUEST_SENT" -> "Запрос отправлен"
@@ -336,6 +340,42 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 }
             }
         }
+    }
+
+    LaunchedEffect(selectedProfileId, accessToken) {
+        val targetId = selectedProfileId ?: return@LaunchedEffect
+        profileLoading = true
+        profileError = null
+        selectedProfile = null
+        try {
+            selectedProfile = api.getUserProfile(accessToken, targetId)
+        } catch (failure: Exception) {
+            profileError = failure.message ?: "Не удалось открыть профиль"
+        } finally { profileLoading = false }
+    }
+    if (selectedProfileId != null) {
+        val profile = selectedProfile
+        AlertDialog(
+            onDismissRequest = { selectedProfileId = null; selectedProfile = null; profileError = null },
+            title = { Text(profile?.optString("displayName").orEmpty().ifBlank { "Профиль MOMENTO" }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (profileLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    profileError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    profile?.let {
+                        val bio = it.optString("bio")
+                        if (bio.isNotBlank()) Text(bio)
+                        val stats = it.optJSONObject("stats")
+                        if (stats != null) {
+                            Text("Моменты: ${stats.optInt("moments")}")
+                            Text("Комнаты: ${stats.optInt("rooms")}")
+                            Text("Подписчики: ${stats.optInt("subscribers")}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedProfileId = null; selectedProfile = null }) { Text("Закрыть") } }
+        )
     }
 }
 
