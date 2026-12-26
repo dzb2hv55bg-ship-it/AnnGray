@@ -44,8 +44,18 @@ internal fun CustomEmojiManager(accessToken: String, apiClient: MomentoApiClient
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val source = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                        ?: throw IllegalArgumentException("Не удалось прочитать изображение")
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    check(bounds.outWidth in 1..32768 && bounds.outHeight in 1..32768 &&
+                        bounds.outWidth.toLong() * bounds.outHeight.toLong() <= 200_000_000L) {
+                        "Недопустимый размер изображения"
+                    }
+                    var sample = 1
+                    while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) sample *= 2
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val source = context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, options)
+                    } ?: throw IllegalArgumentException("Не удалось прочитать изображение")
                     val ratio = minOf(1f, 128f / source.width, 128f / source.height)
                     val scaled = if (ratio < 1f) Bitmap.createScaledBitmap(source,
                         (source.width * ratio).toInt().coerceAtLeast(1),
