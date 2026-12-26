@@ -411,6 +411,10 @@ class MomentoApiClient(
             JSONObject().put("shortcode", shortcode).put("imageData", imageDataUri))
     }
 
+    suspend fun deleteCustomEmoji(accessToken: String, emojiId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/custom-emojis/${emojiId.asUuidPathSegment()}", accessToken)
+    }
+
     /** Download a server-approved custom emoji using the current authenticated session. */
     suspend fun downloadCustomEmojiImage(accessToken: String, emojiId: String): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
         val base = baseUrl.trimEnd('/')
