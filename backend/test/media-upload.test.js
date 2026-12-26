@@ -111,3 +111,63 @@ test('same upload request ID for two accounts never reuses the other account mom
     assert.equal(assets, 2);
   } finally {await rm(dir, {recursive: true, force: true});}
 });
+
+
+test('storage quota is enforced using active media byte totals', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'momento-storage-quota-'));
+  const owner = '123e4567-e89b-42d3-a456-426614174000';
+  const client = {
+    async query(sql) {
+      if (sql.includes('SELECT id FROM users')) return { rowCount: 1, rows: [{ id: owner }] };
+      if (sql.includes('SELECT media_asset_id FROM upload_idempotency')) return { rows: [{ media_asset_id: null }] };
+      if (sql.includes('SUM(byte_size)')) return { rows: [{ used_bytes: '95' }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const pool = { async connect() { return client; } };
+  try {
+    const result = await storeMomentUpload(pool, owner, Buffer.from('123456'), {
+      storageDir: dir,
+      capturedAt: new Date().toISOString(),
+      clientRequestId: '123e4567-e89b-42d3-a456-426614174001',
+      probeFn: async () => probe,
+      maxDurationMs: 5000,
+      storageQuotaBytes: 100,
+    });
+    assert.equal(result.error, 'STORAGE_QUOTA_EXCEEDED');
+    assert.equal(result.status, 413);
+    assert.equal(result.usedBytes, '95');
+    assert.equal(result.quotaBytes, '100');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('storage quota allows an upload exactly up to the plan limit', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'momento-storage-limit-'));
+  const owner = '123e4567-e89b-42d3-a456-426614174000';
+  const requestId = '123e4567-e89b-42d3-a456-426614174001';
+  const client = {
+    async query(sql, params = []) {
+      if (sql.includes('SELECT id FROM users')) return { rowCount: 1, rows: [{ id: owner }] };
+      if (sql.startsWith('SELECT media_asset_id FROM upload_idempotency')) return { rows: [{ media_asset_id: null }] };
+      if (sql.includes('SUM(byte_size)')) return { rows: [{ used_bytes: '94' }] };
+      if (sql.startsWith('INSERT INTO moments')) return { rows: [{ id: '123e4567-e89b-42d3-a456-426614174002', media_asset_id: params[1], captured_at: params[2], duration_ms: params[3] }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const pool = { async connect() { return client; } };
+  try {
+    const result = await storeMomentUpload(pool, owner, Buffer.from('123456'), {
+      storageDir: dir, capturedAt: new Date().toISOString(), clientRequestId: requestId,
+      probeFn: async () => probe, maxDurationMs: 5000, storageQuotaBytes: 100,
+    });
+    assert.ok(result.moment?.id);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
