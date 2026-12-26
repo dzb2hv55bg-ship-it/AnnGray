@@ -298,3 +298,10 @@ Added idempotent video uploads via existing upload_idempotency schema, stable An
 ### Validation status
 - CI failures were inspected and corrected iteratively: backend member-removal test imports/expectations, pinned-moment SQL assertion regex, migration collision with the legacy room_film_clips table, migration runner SQL delimiter, and stale README invariant.
 - The latest branch-head Android and quality-gate runs must be checked before declaring a successful build. Physical-device and live-server tests have not been performed.
+
+
+### Follow-up: private-room sync and offline shared timelines
+- The WorkManager queue now synchronizes explicitly attached moments for private and public rooms. It creates private server rooms when needed, attaches uploaded moment IDs idempotently and keeps public publication behind the explicit publish action.
+- Permanently failed moment uploads no longer get silently re-queued forever by the room attachment loop.
+- The room editor already had a cursor-paged remote timeline and on-demand Media3 playback cache; the account-scoped SQLite room index now persists remote timeline metadata so previously loaded rooms can still display cached entries offline. Video bytes remain cached in app-private storage after playback/download.
+- The initial implementation of a second timeline importer was removed after inspection showed the room screen already owned paging and media caching. The existing path is now the single source of truth.
