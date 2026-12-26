@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validateCommentBody,listMomentComments,createMomentComment,deleteMomentComment,
+  validateCommentBody,listMomentComments,listSpaceComments,createMomentComment,deleteMomentComment,
 } from '../src/moment-comments.js';
 
 const USER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -21,6 +21,29 @@ test('comment body is trimmed and bounded to 500 characters',()=>{
 test('comment listing fails closed for a moment outside the viewer rooms',async()=>{
   const result=await listMomentComments({query:async()=>rows()},USER,MOMENT);
   assert.deepEqual(result,{error:'MOMENT_UNAVAILABLE'});
+});
+
+test('public room viewers can list comments scoped to moments in that room',async()=>{
+  const db={query:async(sql,args)=>{
+    if(sql.includes('FROM spaces s')) return rows([{owner_id:OTHER,is_member:false}]);
+    if(sql.includes('FROM comments c')) {
+      assert.deepEqual(args,[ROOM,USER,500]);
+      return rows([{id:COMMENT,moment_id:MOMENT,author_id:OTHER,display_name:'Участник',body:'Привет'}]);
+    }
+    return rows();
+  }};
+  const result=await listSpaceComments(db,USER,ROOM);
+  assert.equal(result.items.length,1);
+  assert.equal(result.items[0].moment_id,MOMENT);
+});
+
+test('room member without timeline.read cannot list room comments',async()=>{
+  const db={query:async(sql)=>{
+    if(sql.includes('FROM spaces s')) return rows([{owner_id:OTHER,is_member:true}]);
+    if(sql.includes('sr.permissions')) return rows();
+    return rows();
+  }};
+  assert.deepEqual(await listSpaceComments(db,USER,ROOM),{error:'FORBIDDEN'});
 });
 
 test('public room viewers can comment on visible moments',async()=>{
