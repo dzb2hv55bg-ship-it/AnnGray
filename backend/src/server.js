@@ -454,7 +454,7 @@ const server = http.createServer(async (req, res) => {
       createReadStream(path).on('error', () => res.destroy()).pipe(res);
       return;
     }
-    const inviteLanding = /^\\/invite\\/([A-Za-z0-9_-]{40,64})$/.exec(url.pathname);
+    const inviteLanding = /^\/invite\/([A-Za-z0-9_-]{40,64})$/.exec(url.pathname);
     if (req.method === 'GET' && inviteLanding) {
       const token = inviteLanding[1];
       const deepLink = `momento://invite/${token}`;
