@@ -61,3 +61,34 @@ export async function listBlockedUsers(pool, blockerId) {
   );
   return { items: result.rows };
 }
+
+
+export async function listSafetyReports(pool, limit = 50) {
+  const boundedLimit = Number.isInteger(limit) ? Math.min(100, Math.max(1, limit)) : 50;
+  const result = await pool.query(
+    `SELECT r.id,r.reporter_id,reporter.display_name AS reporter_name,r.target_user_id,
+       target_user.display_name AS target_user_name,r.target_space_id,target_space.name AS target_space_name,
+       r.target_moment_id,r.reason,r.details,r.status,r.created_at,r.reviewed_by,r.reviewed_at,r.resolution_note
+      FROM safety_reports r
+      JOIN users reporter ON reporter.id=r.reporter_id
+      LEFT JOIN users target_user ON target_user.id=r.target_user_id
+      LEFT JOIN spaces target_space ON target_space.id=r.target_space_id
+     WHERE r.status='OPEN'
+     ORDER BY r.created_at ASC LIMIT $1`,
+    [boundedLimit],
+  );
+  return { items: result.rows };
+}
+
+export async function reviewSafetyReport(pool, moderatorId, reportId, decision, note = '') {
+  if (typeof reportId !== 'string' || !UUID.test(reportId)) return { error: 'INVALID_REPORT_ID' };
+  if (!['RESOLVED', 'DISMISSED'].includes(decision)) return { error: 'INVALID_REPORT_DECISION' };
+  if (typeof note !== 'string' || [...note].length > 500) return { error: 'INVALID_RESOLUTION_NOTE' };
+  const result = await pool.query(
+    `UPDATE safety_reports SET status=$2,reviewed_by=$3,reviewed_at=now(),resolution_note=$4
+      WHERE id=$1 AND status='OPEN'
+      RETURNING id,status,reviewed_at,resolution_note`,
+    [reportId, decision, moderatorId, note.trim() || null],
+  );
+  return result.rowCount ? { report: result.rows[0] } : { error: 'REPORT_NOT_OPEN' };
+}
