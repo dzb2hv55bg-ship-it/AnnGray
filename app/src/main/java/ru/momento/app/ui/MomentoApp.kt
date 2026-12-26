@@ -812,6 +812,8 @@ fun MomentoApp() {
                 roomCount = localSpaces.size,
                 publicRoomCount = localSpaces.count { it.visibility == "PUBLIC" },
                 accountId = accountId,
+                accessToken = authSession?.accessToken.orEmpty(),
+                api = uploadClient,
                 heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
                 avatarSection = { VideoAvatarSection(savedMoments) },
                 customEmojiSection = {
