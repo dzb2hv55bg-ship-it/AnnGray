@@ -858,7 +858,7 @@ const server = http.createServer(async (req, res) => {
       if (limit === null) return send(res,422,{error:'INVALID_LIMIT'});
       return send(res,200,await listEmojiModerationQueue(pool,limit));
     }
-    const emojiReviewMatch = /^\\/v1\\/moderation\\/custom-emojis\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    const emojiReviewMatch = /^\/v1\/moderation\/custom-emojis\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
     if (emojiReviewMatch && req.method === 'POST') {
       if (!isPlatformModerator(userId)) return send(res,403,{error:'FORBIDDEN'});
       const body = await readJson(req);
