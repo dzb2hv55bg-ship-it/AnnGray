@@ -108,25 +108,26 @@ test('PostgreSQL: paid tier controls upload duration and expiry falls back to Fr
  try {
   await pool.query('INSERT INTO users(id,display_name) VALUES($1,$2)',[user,'Entitlement CI']);
   const free=await getEffectiveEntitlement(pool,user);
-  assert.deepEqual(free,{tier:'FREE',maxDurationMs:2000});
+  assert.deepEqual(free,{tier:'FREE',maxDurationMs:2000,customEmojiLimit:0,canUseCustomEmojis:false,canCreateRoomEmojiPacks:false,storageQuotaBytes:5*1024**3,offlineCacheBytes:256*1024**2,profileThemeLevel:'BASE',filterLevel:'BASE',dayFilmLevel:'BASIC',analyticsLevel:'BASIC',scheduledPublicationLimit:0,roomManagementLevel:'BASIC',familyPlanAvailable:false,familySeatsIncluded:1,animatedAvatarLevel:'NONE',exportQuality:'STANDARD',canExportFullArchive:false});
   const blocked=await storeMomentUpload(pool,user,Buffer.from('free-six-seconds'),makeOpts(6.5,free.maxDurationMs));
   assert.equal(blocked.error,'INVALID_VIDEO_DURATION');
 
   await pool.query(`INSERT INTO user_entitlements(user_id,tier,source,status,started_at,expires_at)
     VALUES($1,'PRO','ADMIN','ACTIVE',now(),now()+interval '30 days')`,[user]);
   const pro=await getEffectiveEntitlement(pool,user);
-  assert.deepEqual(pro,{tier:'PRO',maxDurationMs:7000});
+  assert.deepEqual(pro,{tier:'PRO',maxDurationMs:7000,customEmojiLimit:10,canUseCustomEmojis:true,canCreateRoomEmojiPacks:true,storageQuotaBytes:100*1024**3,offlineCacheBytes:5*1024**3,profileThemeLevel:'PRO',filterLevel:'ALL',dayFilmLevel:'ADVANCED',analyticsLevel:'ADVANCED',scheduledPublicationLimit:50,roomManagementLevel:'ADVANCED',familyPlanAvailable:true,familySeatsIncluded:1,animatedAvatarLevel:'STANDARD',exportQuality:'FULL_HD',canExportFullArchive:false});
   const accepted=await storeMomentUpload(pool,user,Buffer.from('pro-six-seconds'),makeOpts(6.5,pro.maxDurationMs));
   assert.equal(accepted.moment?.duration_ms,6500,JSON.stringify(accepted));
 
   await pool.query(`UPDATE user_entitlements SET tier='PRO_MAX' WHERE user_id=$1`,[user]);
   const proMax=await getEffectiveEntitlement(pool,user);
-  assert.deepEqual(proMax,{tier:'PRO_MAX',maxDurationMs:10000});
+  assert.deepEqual(proMax,{tier:'PRO_MAX',maxDurationMs:10000,customEmojiLimit:25,canUseCustomEmojis:true,canCreateRoomEmojiPacks:true,storageQuotaBytes:500*1024**3,offlineCacheBytes:20*1024**3,profileThemeLevel:'MAX',filterLevel:'ALL',dayFilmLevel:'MAX',analyticsLevel:'FULL',scheduledPublicationLimit:200,roomManagementLevel:'MAX',familyPlanAvailable:true,familySeatsIncluded:5,animatedAvatarLevel:'PREMIUM',exportQuality:'MAX_SOURCE',canExportFullArchive:true});
   const maxAccepted=await storeMomentUpload(pool,user,Buffer.from('max-ten-seconds'),makeOpts(10,proMax.maxDurationMs));
   assert.equal(maxAccepted.moment?.duration_ms,10000,JSON.stringify(maxAccepted));
 
   await pool.query(`UPDATE user_entitlements SET status='EXPIRED', expires_at=now()-interval '1 second' WHERE user_id=$1`,[user]);
-  assert.deepEqual(await getEffectiveEntitlement(pool,user),{tier:'FREE',maxDurationMs:2000});
+  assert.equal((await getEffectiveEntitlement(pool,user)).tier,'FREE');
+  assert.equal((await getEffectiveEntitlement(pool,user)).maxDurationMs,2000);
  } finally {
   await pool.query('DELETE FROM moments WHERE owner_id=$1',[user]).catch(()=>{});
   await pool.query('DELETE FROM upload_idempotency WHERE user_id=$1',[user]).catch(()=>{});
