@@ -470,6 +470,9 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     var error by remember(room.id) { mutableStateOf<String?>(null) }
     val latestIndex = rememberUpdatedState(index)
     val latestLastIndex = rememberUpdatedState(ordered.lastIndex)
+    LaunchedEffect(ordered.size) {
+        index = index.coerceIn(0, (ordered.lastIndex).coerceAtLeast(0))
+    }
     val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
