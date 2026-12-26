@@ -34,7 +34,8 @@ require(apiConfigured || (allowOfflinePreview && !requireLiveAuth && momentoApiB
 val fcmProjectId: String = (project.findProperty("fcmProjectId") as? String).orEmpty()
 val fcmAppId: String = (project.findProperty("fcmAppId") as? String).orEmpty()
 val fcmApiKey: String = (project.findProperty("fcmApiKey") as? String).orEmpty()
-val fcmConfigured = fcmProjectId.isNotBlank() && fcmAppId.isNotBlank() && fcmApiKey.isNotBlank()
+val fcmSenderId: String = providers.gradleProperty("fcmSenderId").orElse(providers.environmentVariable("FCM_SENDER_ID")).getOrElse("")
+val fcmConfigured = fcmProjectId.isNotBlank() && fcmAppId.isNotBlank() && fcmApiKey.isNotBlank() && fcmSenderId.isNotBlank()
 val escapedMomentoApiBaseUrl = momentoApiBaseUrl
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
