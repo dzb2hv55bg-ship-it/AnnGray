@@ -77,7 +77,7 @@ fun RuStoreSubscriptionScreen(
                 val productIds = plans.map { it.productId }.filter { it.isNotBlank() }.map { ProductId(it) }
                 if (productIds.isNotEmpty()) {
                     RuStorePayClient.instance.getProductInteractor().getProducts(productsId = productIds)
-                        .addOnSuccessListener { products -> productPrices = products.associate { it.productId.value to it.amountLabel } }
+                        .addOnSuccessListener { products -> productPrices = products.associate { it.productId.value to it.amountLabel.value } }
                 }
             }
             error = null
