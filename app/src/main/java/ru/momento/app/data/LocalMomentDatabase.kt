@@ -58,6 +58,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         }
         if (oldVersion < 3) addSyncColumns(db)
         if (oldVersion < 4) expandDurationConstraint(db)
+        if (oldVersion < 5) addRemoteMomentIndex(db)
     }
 
     private fun expandDurationConstraint(db: SQLiteDatabase) {
@@ -99,6 +100,10 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
     private fun addSyncColumns(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE moments ADD COLUMN sync_room_id TEXT")
         db.execSQL("ALTER TABLE moments ADD COLUMN sync_phase TEXT NOT NULL DEFAULT 'LOCAL_ONLY'")
+        addRemoteMomentIndex(db)
+    }
+
+    private fun addRemoteMomentIndex(db: SQLiteDatabase) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_moments_remote_id ON moments(remote_moment_id) WHERE remote_moment_id IS NOT NULL")
     }
 
@@ -325,6 +330,6 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 .joinToString("") { "%02x".format(it) }
             return "momento_local_${digest}.db"
         }
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
     }
 }
