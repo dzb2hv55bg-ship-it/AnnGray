@@ -65,6 +65,10 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
   const target = join(dir, key);
   let published = false;
   let committed = false;
+  // A failed COMMIT has an ambiguous outcome: PostgreSQL may have committed
+  // even when the client did not receive confirmation. In that case retain
+  // the file for reconciliation rather than risk a dangling media_assets row.
+  let finalCommitAttempted = false;
   try {
     // Keep staging and final files on the same filesystem: rename is then
     // atomic and cannot fail with EXDEV because tmpdir is a separate mount.
@@ -116,6 +120,7 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
       const moment = await client.query(`INSERT INTO moments (owner_id, media_asset_id, captured_at, duration_ms)
         VALUES ($1,$2,$3,$4) RETURNING id, media_asset_id, captured_at, duration_ms`, [userId,id,date.toISOString(),checked.durationMs]);
       await client.query('UPDATE upload_idempotency SET media_asset_id=$3 WHERE user_id=$1 AND client_request_id=$2', [userId,clientRequestId,id]);
+      finalCommitAttempted = true;
       await client.query('COMMIT');
       committed = true;
       return { moment: moment.rows[0] };
@@ -125,9 +130,9 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
     return { error: 'VIDEO_UPLOAD_FAILED', status: 503 };
   } finally {
     await rm(tmp, {force:true}).catch(()=>{});
-    // Keep files only when both DB inserts committed.
-    // The route's success result is the only indicator of a committed upload.
-    // On validation or DB failure remove the published file.
-    if (published && !committed) await rm(target, {force:true}).catch(()=>{});
+    // Before the final COMMIT, a published file is definitely unreferenced
+    // by this transaction and can be removed. After COMMIT was attempted,
+    // its outcome may be unknown; retain the file for recover-media/reconciliation.
+    if (published && !committed && !finalCommitAttempted) await rm(target, {force:true}).catch(()=>{});
   }
 }
