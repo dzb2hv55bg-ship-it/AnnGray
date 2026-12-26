@@ -160,6 +160,15 @@ fun RoomMomentsScreen(
             downloadingRemoteId = null
         }
     }
+    var customEmojis by remember(room.id, accessToken) { mutableStateOf(emptyList<ru.momento.app.network.RemoteCustomEmoji>()) }
+    var customEmojiError by remember(room.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(room.id, accessToken, apiClient) {
+        if (!accessToken.isNullOrBlank() && apiClient != null) {
+            runCatching { apiClient.listCustomEmojis(accessToken) }
+                .onSuccess { customEmojis = it.filter { emoji -> emoji.moderation == "VISIBLE" } }
+                .onFailure { customEmojiError = it.message ?: "Не удалось загрузить эмодзи" }
+        } else customEmojis = emptyList()
+    }
     var showRoles by remember(room.id) { mutableStateOf(false) }
     var showFilm by remember(room.id) { mutableStateOf(false) }
     var showPins by remember(room.id) { mutableStateOf(false) }
@@ -213,6 +222,22 @@ fun RoomMomentsScreen(
                                     Text(if (active) "$emoji ✓" else emoji)
                                 }
                             }
+                            if (customEmojis.isNotEmpty() && !accessToken.isNullOrBlank() && apiClient != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    customEmojis.take(25).forEach { customEmoji ->
+                                        TextButton(onClick = {
+                                            remoteScope.launch {
+                                                runCatching {
+                                                    apiClient.setMomentCustomReaction(accessToken, link.momentId, customEmoji.id)
+                                                }.onFailure { customEmojiError = it.message ?: "Не удалось поставить реакцию" }
+                                            }
+                                        }) {
+                                            Text(":\u0024{customEmoji.shortcode}:")
+                                        }
+                                    }
+                                }
+                            }
+                            customEmojiError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             val isPinned = pinnedMomentIds.contains(link.momentId)
                             val remoteMomentId = moment.remoteMomentId
                             if (canPinMoments) TextButton(onClick = {
