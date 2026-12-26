@@ -32,8 +32,6 @@ import ru.rustore.sdk.pay.model.ProductPurchaseParams
 import ru.rustore.sdk.pay.model.AppUserId
 import ru.rustore.sdk.pay.model.ProductId
 import ru.rustore.sdk.pay.model.SubscriptionPurchase
-import ru.rustore.sdk.pay.model.purchase.PreferredPurchaseType
-import ru.rustore.sdk.pay.model.theme.SdkTheme
 
 private data class MomentoPlan(
     val tier: String,
@@ -128,11 +126,7 @@ fun RuStoreSubscriptionScreen(
             appUserEmail = null
         )
         RuStorePayClient.instance.getPurchaseInteractor()
-            .purchase(
-                params = params,
-                preferredPurchaseType = PreferredPurchaseType.ONE_STEP,
-                sdkTheme = SdkTheme.LIGHT
-            )
+            .purchase(params = params)
             .addOnSuccessListener { result ->
                 if (result.productType.name != "SUBSCRIPTION") {
                     purchasing = null
