@@ -176,3 +176,33 @@ test('storage quota allows an upload exactly up to the plan limit', async () => 
     assert.ok(result.moment?.id);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('retains the published media file when the final database COMMIT outcome is ambiguous', async () => {
+  const { mkdtemp, readdir, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { randomUUID } = await import('node:crypto');
+  const dir = await mkdtemp(join(tmpdir(), 'momento-ambiguous-commit-'));
+  const owner = randomUUID(), requestId = randomUUID();
+  const client = {
+    async query(sql, params = []) {
+      if (sql.includes('SELECT id FROM users')) return { rowCount: 1, rows: [{ id: owner }] };
+      if (sql.startsWith('SELECT media_asset_id FROM upload_idempotency')) return { rows: [{ media_asset_id: null }] };
+      if (sql.startsWith('INSERT INTO moments')) return { rows: [{ id: randomUUID(), media_asset_id: params[1], captured_at: params[2], duration_ms: params[3] }] };
+      if (sql === 'COMMIT') throw new Error('connection lost while awaiting COMMIT acknowledgement');
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const pool = { async connect() { return client; } };
+  try {
+    const result = await storeMomentUpload(pool, owner, Buffer.from('ambiguous-commit-video'), {
+      storageDir: dir, capturedAt: new Date().toISOString(), clientRequestId: requestId,
+      probeFn: async () => probe, maxDurationMs: 5000,
+    });
+    assert.equal(result.error, 'VIDEO_UPLOAD_FAILED');
+    const files = await readdir(dir);
+    assert.equal(files.length, 1, 'published media must be retained for database reconciliation');
+    assert.match(files[0], /^[0-9a-f-]+\\.mp4$/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
