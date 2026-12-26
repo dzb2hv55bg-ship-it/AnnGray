@@ -302,7 +302,7 @@ fun RoomMomentsScreen(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onInvite) { Text("Пригласить (QR/ссылка)") }
+            Button(onClick = onInvite) { Text("Пригласить по ссылке") }
         }
         if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
