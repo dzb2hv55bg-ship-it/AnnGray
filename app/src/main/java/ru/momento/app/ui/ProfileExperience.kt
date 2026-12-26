@@ -366,25 +366,45 @@ internal fun MomentoProfileIdentityCard(
     }
 }
 
+private data class MomentoProfileAchievement(
+    val title: String,
+    val description: String,
+    val emoji: String,
+    val unlocked: Boolean
+)
+
+private fun buildProfileAchievements(stats: ProfileStats, roomCount: Int, publicRoomCount: Int): List<MomentoProfileAchievement> = listOf(
+    MomentoProfileAchievement("Первый момент", "Сохрани первый момент своей истории.", "🎬", stats.totalMoments >= 1),
+    MomentoProfileAchievement("Десять моментов", "Собери небольшую личную коллекцию.", "🔟", stats.totalMoments >= 10),
+    MomentoProfileAchievement("Первые сутки", "Записывай моменты три дня подряд.", "🔥", stats.bestStreakDays >= 3),
+    MomentoProfileAchievement("Неделя в кадре", "Сохраняй моменты семь дней подряд.", "📅", stats.bestStreakDays >= 7),
+    MomentoProfileAchievement("Месяц воспоминаний", "Собери 30 моментов.", "🌟", stats.totalMoments >= 30),
+    MomentoProfileAchievement("Создатель комнат", "Создай свою первую комнату.", "🏠", roomCount >= 1),
+    MomentoProfileAchievement("Открытый автор", "Опубликуй первую открытую комнату.", "🌍", publicRoomCount >= 1),
+    MomentoProfileAchievement("Активная неделя", "Сохрани пять моментов за неделю.", "⚡", stats.thisWeekMoments >= 5)
+)
+
 @Composable
 private fun MomentoProfileAchievementsCard(stats: ProfileStats, roomCount: Int, publicRoomCount: Int) {
-    val achievements = remember(stats, roomCount, publicRoomCount) { computeAchievements(stats, roomCount, publicRoomCount) }
+    val achievements = remember(stats, roomCount, publicRoomCount) {
+        buildProfileAchievements(stats, roomCount, publicRoomCount)
+    }
     val unlocked = achievements.count { it.unlocked }
     Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Достижения", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Открыто $unlocked из ${achievements.size}",
+            Text("Открыто $unlocked из ${achievements.count()}",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            achievements.forEach { a ->
+            achievements.forEach { achievement ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(if (a.unlocked) a.emoji else "🔒", style = MaterialTheme.typography.headlineSmall)
+                    Text(if (achievement.unlocked) achievement.emoji else "🔒", style = MaterialTheme.typography.headlineSmall)
                     Column(Modifier.weight(1f)) {
-                        Text(a.title, style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (a.unlocked) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (a.unlocked) MaterialTheme.colorScheme.onSurface
+                        Text(achievement.title, style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (achievement.unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (achievement.unlocked) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(a.description, style = MaterialTheme.typography.bodySmall,
+                        Text(achievement.description, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -392,7 +412,6 @@ private fun MomentoProfileAchievementsCard(stats: ProfileStats, roomCount: Int, 
         }
     }
 }
-
 
 @Composable
 internal fun MomentoYearInMoments(moments: List<LocalMoment>) {
