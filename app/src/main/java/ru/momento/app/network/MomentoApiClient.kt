@@ -28,6 +28,7 @@ data class RemoteSpace(
 )
 
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
+data class RemoteCustomEmojiLibrary(val items: List<RemoteCustomEmoji>, val limit: Int, val used: Int)
 data class RemoteCustomEmoji(
     val id: String,
     val shortcode: String,
@@ -361,10 +362,10 @@ class MomentoApiClient(
     }
 
     /** Approved custom emojis visible to the authenticated user plus owned pending submissions. */
-    suspend fun listCustomEmojis(accessToken: String): List<RemoteCustomEmoji> = withContext(Dispatchers.IO) {
+    suspend fun listCustomEmojis(accessToken: String): RemoteCustomEmojiLibrary = withContext(Dispatchers.IO) {
         val response = requestWithRetry("GET", "/v1/custom-emojis", accessToken)
         val items = response.optJSONArray("items") ?: JSONArray()
-        buildList(items.length()) {
+        val parsed = buildList(items.length()) {
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
                 add(RemoteCustomEmoji(
@@ -377,6 +378,14 @@ class MomentoApiClient(
                 ))
             }
         }
+        RemoteCustomEmojiLibrary(parsed, response.optInt("limit", 0), response.optInt("used", 0))
+    }
+
+    suspend fun createCustomEmoji(accessToken: String, shortcode: String, imageDataUri: String): JSONObject = withContext(Dispatchers.IO) {
+        require(shortcode.matches(Regex("[a-zA-Z0-9_]{2,32}")))
+        require(imageDataUri.length <= 350_000)
+        requestWithRetry("POST", "/v1/custom-emojis", accessToken,
+            JSONObject().put("shortcode", shortcode).put("imageData", imageDataUri))
     }
 
     /** Download a server-approved custom emoji using the current authenticated session. */
