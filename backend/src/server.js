@@ -15,7 +15,7 @@ import { validateUploadHeaders, readVideoBytes, storeMomentUpload } from './medi
 import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
 import { createCapsule, listCapsules, cancelCapsule } from './capsules.js';
 import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, reserveOtpChallenge, assertOtpChallengePurpose } from './auth-otp.js';
-import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom, discoverAuthors } from './live-vlogs.js';
+import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom, discoverAuthors, setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
 import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
@@ -763,6 +763,18 @@ const server = http.createServer(async (req, res) => {
         sendFcmPush(process.env.FCM_ACCESS_TOKEN, tokens, 'MOMENTO', 'Новый момент в комнате, на которую ты подписан', 'momento://room/' + attach[1]).catch(() => {});
       }
       return send(res,result.error?403:201,result);
+    }
+    const roomNotify = /^\\/v1\\/spaces\\/([0-9a-f-]{36})\\/subscription$/i.exec(url.pathname);
+    if (req.method === 'PATCH' && roomNotify && isUuid(roomNotify[1])) {
+      const body = await readJson(req);
+      const result = await setRoomSubscriptionNotifications(pool, userId, roomNotify[1], body.notify);
+      return send(res, result.error ? 404 : 200, result);
+    }
+    const authorNotify = /^\\/v1\\/authors\\/([0-9a-f-]{36})\\/subscription$/i.exec(url.pathname);
+    if (req.method === 'PATCH' && authorNotify && isUuid(authorNotify[1])) {
+      const body = await readJson(req);
+      const result = await setAuthorSubscriptionNotifications(pool, userId, authorNotify[1], body.notify);
+      return send(res, result.error ? 404 : 200, result);
     }
     const roomFollow = /^\/v1\/spaces\/([0-9a-f-]{36})\/subscription$/i.exec(url.pathname);
     if (roomFollow && isUuid(roomFollow[1]) && ['PUT','DELETE'].includes(req.method)) {
