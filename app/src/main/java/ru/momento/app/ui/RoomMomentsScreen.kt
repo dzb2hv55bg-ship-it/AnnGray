@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -162,10 +164,23 @@ fun RoomMomentsScreen(
     }
     var customEmojis by remember(room.id, accessToken) { mutableStateOf(emptyList<ru.momento.app.network.RemoteCustomEmoji>()) }
     var customEmojiError by remember(room.id) { mutableStateOf<String?>(null) }
+    var customEmojiBitmaps by remember(room.id) { mutableStateOf<Map<String, android.graphics.Bitmap>>(emptyMap()) }
     LaunchedEffect(room.id, accessToken, apiClient) {
         if (!accessToken.isNullOrBlank() && apiClient != null) {
             runCatching { apiClient.listCustomEmojis(accessToken) }
-                .onSuccess { customEmojis = it.filter { emoji -> emoji.moderation == "VISIBLE" } }
+                .onSuccess { visible ->
+                    customEmojis = visible.filter { emoji -> emoji.moderation == "VISIBLE" }
+                    val token = accessToken
+                    val client = apiClient
+                    if (!token.isNullOrBlank() && client != null) {
+                        val loaded = linkedMapOf<String, android.graphics.Bitmap>()
+                        customEmojis.take(25).forEach { emoji ->
+                            runCatching { client.downloadCustomEmojiImage(token, emoji.id) }
+                                .getOrNull()?.let { loaded[emoji.id] = it }
+                        }
+                        customEmojiBitmaps = loaded
+                    }
+                }
                 .onFailure { customEmojiError = it.message ?: "Не удалось загрузить эмодзи" }
         } else customEmojis = emptyList()
     }
@@ -232,7 +247,10 @@ fun RoomMomentsScreen(
                                                 }.onFailure { customEmojiError = it.message ?: "Не удалось поставить реакцию" }
                                             }
                                         }) {
-                                            Text(":" + customEmoji.shortcode + ":")
+                                            customEmojiBitmaps[customEmoji.id]?.let { bitmap ->
+                                                Image(bitmap.asImageBitmap(), contentDescription = customEmoji.shortcode,
+                                                    modifier = Modifier.size(24.dp))
+                                            } ?: Text(":" + customEmoji.shortcode + ":")
                                         }
                                     }
                                 }
