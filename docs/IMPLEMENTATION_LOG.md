@@ -262,6 +262,21 @@ Android `MomentoApiClient.uploadMoment` streams a local MP4 using fixed-length H
 Added idempotent video uploads via existing upload_idempotency schema, stable Android request ID parameter, replay checks and regression tests.
 
 
+
+## 0.55.x — shared room timeline playback (in progress)
+
+### Added to source
+- The Android room screen now requests the authenticated server room timeline and supports refreshing and cursor-based loading of additional pages.
+- Server moments created by other room members are shown separately from moments already present in the local room index.
+- Remote MP4 playback downloads into an app-private cache partitioned by local account and room; cached clips can be replayed without another download.
+- The player uses the existing Media3/ExoPlayer implementation and MOMENTO's current screen styling.
+- The offline-first architecture reference was reviewed and recorded: Android Now in Android, Apache-2.0, exact upstream commit `2982e63cb691ad49cd009aab43dc206fee6699c2`. No source code was copied.
+
+### Remaining limitations
+- The remote timeline metadata is currently held in Compose state, not persisted in the local database. A fresh offline launch cannot reconstruct the remote list until a successful server sync.
+- Remote clips are cached after explicit playback/download; there is not yet a background prefetch policy, cache quota/eviction policy, or account-deletion cache cleanup.
+- Multi-device comments, reactions and chat still need their server-backed Android integration; local room chat/comments are not proof of cross-device synchronization.
+
 ## 0.54.x — room collaboration, invitation and deployment preparation (in progress)
 
 ### Added to source
