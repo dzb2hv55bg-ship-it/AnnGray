@@ -86,7 +86,11 @@ fun RuStoreSubscriptionScreen(
         message = null
         val params = ProductPurchaseParams(
             productId = ProductId(plan.productId),
-            appUserId = AppUserId(accountId)
+            quantity = null,
+            orderId = null,
+            developerPayload = null,
+            appUserId = AppUserId(accountId),
+            appUserEmail = null
         )
         RuStorePayClient.instance.getPurchaseInteractor()
             .purchase(
