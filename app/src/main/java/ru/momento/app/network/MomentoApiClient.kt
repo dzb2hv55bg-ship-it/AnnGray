@@ -195,6 +195,16 @@ class MomentoApiClient(
         requestWithRetry("GET", "/v1/me/subscriptions", accessToken)
     }
 
+    suspend fun setRoomNotifications(accessToken: String, roomId: String, enabled: Boolean): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("PATCH", "/v1/spaces/${roomId.asUuidPathSegment()}/subscription", accessToken,
+            JSONObject().put("notify", enabled))
+    }
+
+    suspend fun setAuthorNotifications(accessToken: String, authorId: String, enabled: Boolean): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("PATCH", "/v1/authors/${authorId.asUuidPathSegment()}/subscription", accessToken,
+            JSONObject().put("notify", enabled))
+    }
+
     suspend fun getSubscriptionUpdates(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/subscription-updates", accessToken)
     }
