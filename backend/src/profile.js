@@ -50,11 +50,11 @@ export async function getUserProfile(pool, viewerId, targetId = viewerId) {
          WHERE f.user_low=LEAST($1::uuid,u.id) AND f.user_high=GREATEST($1::uuid,u.id)) AS is_friend,
        EXISTS(SELECT 1 FROM user_blocks b
          WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)) AS blocked,
-       (SELECT count(*)::int FROM moments m WHERE m.owner_id=u.id AND m.deleted_at IS NULL
+       (SELECT count(*)::int FROM moments m WHERE m.owner_id=u.id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
           AND (u.id=$1 OR EXISTS(SELECT 1 FROM moment_audiences ma JOIN spaces s ON s.id=ma.space_id
-               WHERE ma.moment_id=m.id AND s.visibility='PUBLIC' AND s.archived_at IS NULL))) AS moment_count,
+               WHERE ma.moment_id=m.id AND s.visibility='PUBLIC' AND s.published_at IS NOT NULL AND s.archived_at IS NULL))) AS moment_count,
        (SELECT count(*)::int FROM spaces s WHERE s.owner_id=u.id AND s.archived_at IS NULL
-          AND (u.id=$1 OR s.visibility='PUBLIC')) AS room_count,
+          AND (u.id=$1 OR (s.visibility='PUBLIC' AND s.published_at IS NOT NULL))) AS room_count,
        (SELECT count(*)::int FROM author_subscriptions a WHERE a.author_id=u.id) AS subscriber_count
       FROM users u WHERE u.id=$2 AND u.deleted_at IS NULL`,
     [viewerId, targetId],
