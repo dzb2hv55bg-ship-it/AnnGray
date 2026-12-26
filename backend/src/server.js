@@ -454,6 +454,29 @@ const server = http.createServer(async (req, res) => {
       createReadStream(path).on('error', () => res.destroy()).pipe(res);
       return;
     }
+    const inviteLanding = /^\\/invite\\/([A-Za-z0-9_-]{40,64})$/.exec(url.pathname);
+    if (req.method === 'GET' && inviteLanding) {
+      const token = inviteLanding[1];
+      const deepLink = `momento://invite/${token}`;
+      const html = `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Приглашение в MOMENTO</title>
+<style>body{font-family:system-ui,sans-serif;max-width:34rem;margin:12vh auto;padding:1.5rem;color:#242424;background:#faf8f4}main{background:white;border-radius:24px;padding:2rem;box-shadow:0 8px 32px #0001}a{display:inline-block;background:#315b9b;color:white;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:600}.code{overflow-wrap:anywhere;background:#f0eee9;padding:12px;border-radius:12px}</style></head>
+<body><main><h1>Тебя пригласили в комнату MOMENTO</h1><p>Открой приглашение в приложении, чтобы присоединиться к комнате.</p>
+<p><a href="${deepLink}">Открыть в MOMENTO</a></p><p>Если приложение ещё не установлено, установи его и затем открой эту ссылку снова.</p>
+<p>Код приглашения:</p><p class="code">${token}</p></main></body></html>`;
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-length': Buffer.byteLength(html),
+        'cache-control': 'no-store',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        'referrer-policy': 'no-referrer',
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'DENY',
+      });
+      res.end(html);
+      return;
+    }
     const userId = await authenticate(req);
     if (!userId) return send(res, 401, { error: 'UNAUTHENTICATED' });
     if (req.method === 'POST' && url.pathname === '/v1/auth/link/otp/request') {
