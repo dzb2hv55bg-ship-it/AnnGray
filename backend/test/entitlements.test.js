@@ -6,18 +6,34 @@ test('plan limits include the subscription emoji allowances without changing vid
   assert.deepEqual(getPlanLimits('FREE'), {
     tier:'FREE', maxDurationMs:2000, customEmojiLimit:0,
     canUseCustomEmojis:false, canCreateRoomEmojiPacks:false,
+    storageQuotaBytes:5*1024**3, offlineCacheBytes:256*1024**2,
+    profileThemeLevel:'BASE', filterLevel:'BASE', dayFilmLevel:'BASIC', analyticsLevel:'BASIC',
+    scheduledPublicationLimit:0, roomManagementLevel:'BASIC', familyPlanAvailable:false,
+    familySeatsIncluded:1, animatedAvatarLevel:'NONE', exportQuality:'STANDARD', canExportFullArchive:false,
   });
   assert.deepEqual(getPlanLimits('PLUS'), {
     tier:'PLUS', maxDurationMs:5000, customEmojiLimit:5,
     canUseCustomEmojis:true, canCreateRoomEmojiPacks:true,
+    storageQuotaBytes:25*1024**3, offlineCacheBytes:1024**3,
+    profileThemeLevel:'PLUS', filterLevel:'PLUS', dayFilmLevel:'STYLES', analyticsLevel:'BASIC',
+    scheduledPublicationLimit:0, roomManagementLevel:'PLUS', familyPlanAvailable:false,
+    familySeatsIncluded:1, animatedAvatarLevel:'NONE', exportQuality:'HIGH', canExportFullArchive:false,
   });
   assert.deepEqual(getPlanLimits('PRO'), {
     tier:'PRO', maxDurationMs:7000, customEmojiLimit:10,
     canUseCustomEmojis:true, canCreateRoomEmojiPacks:true,
+    storageQuotaBytes:100*1024**3, offlineCacheBytes:5*1024**3,
+    profileThemeLevel:'PRO', filterLevel:'ALL', dayFilmLevel:'ADVANCED', analyticsLevel:'ADVANCED',
+    scheduledPublicationLimit:50, roomManagementLevel:'ADVANCED', familyPlanAvailable:true,
+    familySeatsIncluded:1, animatedAvatarLevel:'STANDARD', exportQuality:'FULL_HD', canExportFullArchive:false,
   });
   assert.deepEqual(getPlanLimits('PRO_MAX'), {
     tier:'PRO_MAX', maxDurationMs:10000, customEmojiLimit:25,
     canUseCustomEmojis:true, canCreateRoomEmojiPacks:true,
+    storageQuotaBytes:500*1024**3, offlineCacheBytes:20*1024**3,
+    profileThemeLevel:'MAX', filterLevel:'ALL', dayFilmLevel:'MAX', analyticsLevel:'FULL',
+    scheduledPublicationLimit:200, roomManagementLevel:'MAX', familyPlanAvailable:true,
+    familySeatsIncluded:5, animatedAvatarLevel:'PREMIUM', exportQuality:'MAX_SOURCE', canExportFullArchive:true,
   });
   assert.deepEqual(getPlanLimits('CLIENT_SENT_FAKE_TIER'), getPlanLimits('FREE'));
 });
