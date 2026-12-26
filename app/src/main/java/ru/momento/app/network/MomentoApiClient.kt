@@ -15,7 +15,7 @@ import java.util.TimeZone
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Server room DTO. Local-only rooms remain in LocalSpaceDatabase until sync is explicitly implemented. */
+/** Server room DTO. Room metadata is reconciled locally; remote video metadata and bytes are cached on demand. */
 data class RemoteSpace(
     val id: String,
     val name: String,
