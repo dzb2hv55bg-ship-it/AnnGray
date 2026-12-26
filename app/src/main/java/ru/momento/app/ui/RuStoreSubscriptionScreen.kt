@@ -31,6 +31,7 @@ import ru.rustore.sdk.pay.RuStorePayClient
 import ru.rustore.sdk.pay.model.ProductPurchaseParams
 import ru.rustore.sdk.pay.model.AppUserId
 import ru.rustore.sdk.pay.model.ProductId
+import ru.rustore.sdk.pay.model.SubscriptionPurchase
 import ru.rustore.sdk.pay.model.purchase.PreferredPurchaseType
 import ru.rustore.sdk.pay.model.theme.SdkTheme
 
@@ -77,6 +78,40 @@ fun RuStoreSubscriptionScreen(
         } catch (failure: Exception) {
             error = failure.message ?: "Не удалось загрузить текущий тариф"
         } finally { loading = false }
+    }
+
+    fun restorePurchases() {
+        if (purchasing != null || !BuildConfig.RUSTORE_CONFIGURED) return
+        purchasing = "RESTORE"
+        error = null
+        message = null
+        RuStorePayClient.instance.getPurchaseInteractor().getPurchases()
+            .addOnSuccessListener { purchases ->
+                val validProducts = plans.map { it.productId }.filter { it.isNotBlank() }.toSet()
+                val subscription = purchases.filterIsInstance<SubscriptionPurchase>()
+                    .filter { it.productId.value in validProducts && it.status.name !in setOf("CANCELLED", "EXPIRED", "TERMINATED", "CLOSED", "REJECTED") }
+                    .maxByOrNull { it.expirationDate }
+                if (subscription == null) {
+                    purchasing = null
+                    message = "Активных покупок MOMENTO в RuStore не найдено."
+                } else {
+                    scope.launch {
+                        try {
+                            api.validateRustoreSubscription(accessToken, subscription.productId.value, subscription.purchaseId.value)
+                            val entitlement = api.getMyEntitlement(accessToken)
+                            currentTier = entitlement.optString("tier", "FREE")
+                            expiresAt = entitlement.optString("expiresAt")
+                            message = "Подписка восстановлена и повторно проверена сервером."
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Не удалось восстановить подписку через сервер"
+                        } finally { purchasing = null }
+                    }
+                }
+            }
+            .addOnFailureListener { failure ->
+                purchasing = null
+                error = failure.message ?: "RuStore не смог получить список покупок"
+            }
     }
 
     fun startPurchase(plan: MomentoPlan) {
@@ -153,6 +188,7 @@ fun RuStoreSubscriptionScreen(
         }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        TextButton(enabled = BuildConfig.RUSTORE_CONFIGURED && accessToken.isNotBlank() && purchasing == null, onClick = { restorePurchases() }, modifier = Modifier.fillMaxWidth()) { Text(if (purchasing == "RESTORE") "Проверяю покупки…" else "Восстановить покупки") }
         if (!BuildConfig.RUSTORE_CONFIGURED) {
             Text(
                 "Оплата пока не активирована: нужно зарегистрировать MOMENTO в RuStore Console, создать три товара-подписки и добавить Console ID и product ID в защищённые настройки сборки. До этого аккаунты остаются на бесплатном тарифе.",
