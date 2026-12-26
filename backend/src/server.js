@@ -22,6 +22,7 @@ import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRo
 import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
 import { removeSpaceMember } from './space-management.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
+import { listMomentComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -812,6 +813,29 @@ const server = http.createServer(async (req, res) => {
       if (result.error === 'INVALID_DECISION') return send(res, 422, { error: result.error });
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
+    }
+    const momentCommentsMatch = /^\\/v1\\/moments\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/comments$/i.exec(url.pathname);
+    if (momentCommentsMatch && req.method === 'GET') {
+      const limit = boundedInteger(url.searchParams.get('limit') ?? undefined, 100, 1, 100);
+      if (limit === null) return send(res, 422, { error: 'INVALID_LIMIT' });
+      const result = await listMomentComments(pool,userId,momentCommentsMatch[1],limit);
+      if (result.error) return send(res, result.error === 'FORBIDDEN' ? 403 : 404, { error: result.error });
+      return send(res, 200, result);
+    }
+    if (momentCommentsMatch && req.method === 'POST') {
+      const body = await readJson(req);
+      const result = await createMomentComment(pool,userId,momentCommentsMatch[1],body.body);
+      if (result.error) {
+        const status = result.error === 'INVALID_COMMENT' ? 422 : result.error === 'FORBIDDEN' ? 403 : 404;
+        return send(res,status,{error:result.error});
+      }
+      return send(res,201,result);
+    }
+    const commentMatch = /^\\/v1\\/comments\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    if (req.method === 'DELETE' && commentMatch) {
+      const result = await deleteMomentComment(pool,userId,commentMatch[1]);
+      if (result.error) return send(res,result.error === 'FORBIDDEN' ? 403 : 404,{error:result.error});
+      return send(res,200,result);
     }
     const timelineMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/moments$/i.exec(url.pathname);
     if (req.method === 'GET' && timelineMatch) {
