@@ -15,7 +15,7 @@ import { validateUploadHeaders, readVideoBytes, storeMomentUpload } from './medi
 import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
 import { createCapsule, listCapsules, cancelCapsule } from './capsules.js';
 import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, reserveOtpChallenge, assertOtpChallengePurpose } from './auth-otp.js';
-import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom } from './live-vlogs.js';
+import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom, discoverAuthors } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
 import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
@@ -630,6 +630,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/v1/spaces') {
       return send(res, 200, { items: await listSpaces(pool, userId) });
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/discovery/authors') {
+      const query = url.searchParams.get('q') ?? '';
+      if (query.length > 120) return send(res, 422, { error: 'INVALID_QUERY' });
+      return send(res, 200, await discoverAuthors(pool, userId, query, 30));
     }
     if (req.method === 'GET' && url.pathname === '/v1/discovery/spaces') {
       const query = url.searchParams.get('q') ?? '';
