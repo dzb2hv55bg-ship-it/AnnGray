@@ -291,9 +291,6 @@ fun MomentoApp() {
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
     var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(initialRoom) }
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
-    var roomTimelineCursor by remember(accountId) { mutableStateOf<ru.momento.app.network.TimelineCursor?>(null) }
-    var roomTimelineHasMore by remember(accountId) { mutableStateOf(false) }
-    var roomTimelineLoading by remember(accountId) { mutableStateOf(false) }
     var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
     var roomChat by remember(accountId) { mutableStateOf(emptyList<Pair<String, Long>>()) }
     var roomPinned by remember(accountId) { mutableStateOf(emptyList<String>()) }
@@ -310,42 +307,6 @@ fun MomentoApp() {
             }
             roomCapsules = withContext(Dispatchers.IO) { spacesDatabase.capsulesFor(roomId) }
         }
-    }
-    suspend fun syncRemoteRoomPage(
-        roomId: String,
-        remoteRoomId: String,
-        accessToken: String,
-        cursor: ru.momento.app.network.TimelineCursor?
-    ): ru.momento.app.network.TimelineCursor? {
-        val page = uploadClient.getSpaceTimeline(accessToken, remoteRoomId, cursor, 20)
-        var cachedMoments = withContext(Dispatchers.IO) { database.getMoments() }
-        val linkedIds = withContext(Dispatchers.IO) {
-            spacesDatabase.momentsForRoom(roomId).map { it.momentId }.toMutableSet()
-        }
-        page.items.asReversed().forEach { remote ->
-            val localMoment = cachedMoments.firstOrNull { it.remoteMomentId == remote.id } ?: run {
-                val rawTimestamp = remote.capturedAt.replace(' ', 'T')
-                val normalizedTimestamp = rawTimestamp.replace(Regex("([+-][0-9]{2})$")) { "${it.value}:00" }
-                val capturedAt = java.time.OffsetDateTime.parse(normalizedTimestamp).toInstant().toEpochMilli()
-                val target = java.io.File(context.filesDir, "moments/remote_${remote.id}.mp4")
-                target.parentFile?.mkdirs()
-                if (target.exists()) target.delete()
-                val downloaded = uploadClient.downloadMomentVideo(accessToken, remote.id, target)
-                val imported = withContext(Dispatchers.IO) {
-                    database.importRemoteMoment(downloaded, remote.durationMs.toLong(), capturedAt, remote.id)
-                }
-                cachedMoments = cachedMoments + imported
-                imported
-            }
-            if (linkedIds.add(localMoment.id)) {
-                withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, localMoment.id) }
-            }
-        }
-        val latest = withContext(Dispatchers.IO) { database.getMoments() }
-        savedMoments.clear()
-        savedMoments.addAll(latest)
-        refreshRoomLinks(roomId)
-        return page.nextCursor
     }
     fun openRoom(roomId: String) {
         activeRoomId = roomId
@@ -449,47 +410,6 @@ fun MomentoApp() {
         ru.momento.app.data.RoomAlarmScheduler.reconcile(
             context, rooms.filter { it.status != "COMPLETED" && it.status != "DELETED" }.map { it.id }.toSet()
         )
-    }
-    val activeRemoteRoomId = localSpaces.firstOrNull { it.id == activeRoomId }?.remoteId
-    LaunchedEffect(activeRoomId, activeRemoteRoomId, authSession?.accessToken, localMode) {
-        roomTimelineCursor = null
-        roomTimelineHasMore = false
-        val roomId = activeRoomId ?: return@LaunchedEffect
-        val remoteRoomId = activeRemoteRoomId ?: return@LaunchedEffect
-        val token = authSession?.accessToken ?: return@LaunchedEffect
-        if (localMode) return@LaunchedEffect
-        runCatching { syncRemoteRoomPage(roomId, remoteRoomId, token, null) }
-            .onSuccess { next ->
-                roomTimelineCursor = next
-                roomTimelineHasMore = next != null
-            }
-            .onFailure { error ->
-                archiveError = "Не удалось синхронизировать видеоленту комнаты: ${error.message ?: "ошибка сети"}"
-            }
-    }
-
-    LaunchedEffect(activeRoomId, activeRoomLinks, authSession?.accessToken, localMode) {
-        val room = localSpaces.firstOrNull { it.id == activeRoomId } ?: return@LaunchedEffect
-        val token = authSession?.accessToken
-        val remoteRoomId = room.remoteId
-        if (localMode || token.isNullOrBlank() || remoteRoomId.isNullOrBlank()) return@LaunchedEffect
-        val localIdByRemoteId = activeRoomLinks.mapNotNull { link ->
-            val remoteId = savedMoments.firstOrNull { it.id == link.momentId }?.remoteMomentId
-            remoteId?.let { it to link.momentId }
-        }.toMap()
-        if (localIdByRemoteId.isEmpty()) return@LaunchedEffect
-        runCatching { withContext(Dispatchers.IO) { uploadClient.listSpaceComments(token, remoteRoomId) } }
-            .onSuccess { remoteComments ->
-                val grouped = remoteComments.groupBy { localIdByRemoteId[it.momentId] }
-                    .filterKeys { it != null }
-                    .mapKeys { it.key!! }
-                    .mapValues { (_, items) -> items.map { "${it.displayName}: ${it.body}" } }
-                val syncedLocalIds = localIdByRemoteId.values.toSet()
-                roomComments = roomComments + syncedLocalIds.associateWith { grouped[it] ?: emptyList() }
-            }
-            .onFailure { failure ->
-                archiveError = "Не удалось загрузить комментарии комнаты: ${failure.message ?: "ошибка сервера"}"
-            }
     }
     // WorkManager writes to SQLite outside Compose state. Refresh only while the
     // archive is visible and uploads are pending; otherwise the UI can show
