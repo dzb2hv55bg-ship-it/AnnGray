@@ -16,7 +16,7 @@ This is a deployable service foundation, **not yet a public production launch**.
 
 The Android client now reconciles local/server room metadata and can issue/share server-backed invitations; invite links open an Android deep link and accept membership. Remote moment timeline/media reconciliation is still incomplete. See the repository implementation log and PR checks for the exact current state.
 
-## Local development
+Authentication schema history includes `002_auth_channels.sql`, `003_auth_session_hardening.sql` and `004_auth_provider_nonce.sql`; apply all numbered migrations in order with the migration runner.\n\n## Local development
 
 Requirements: Node.js 22+, Docker Engine/Compose, and (for upload validation) FFmpeg/ffprobe.
 
