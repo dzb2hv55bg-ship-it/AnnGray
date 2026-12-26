@@ -18,6 +18,7 @@ import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, 
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom, discoverAuthors, setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
+import { activateRustoreSubscription } from './rustore-payments.js';
 import { searchPeople, listFriendGraph, sendFriendRequest, respondFriendRequest, cancelFriendRequest } from './friend-graph.js';
 import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
 import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
@@ -577,6 +578,23 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200,{...baseHeaders,'content-length':info.size});
       createReadStream(path).on('error',()=>res.destroy()).pipe(res);
       return;
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/me/subscriptions/rustore/validate') {
+      const body = await readJson(req);
+      if (typeof body.productId !== 'string' || typeof body.purchaseId !== 'string') {
+        return send(res, 422, { error: 'INVALID_PURCHASE' });
+      }
+      try {
+        const result = await activateRustoreSubscription(pool, userId, body.productId, body.purchaseId);
+        const status = result.error === 'PURCHASE_NOT_FOUND' ? 404
+          : result.error === 'UNKNOWN_PRODUCT' || result.error === 'INVALID_PURCHASE_ID' ? 422
+          : result.error === 'PURCHASE_ACCOUNT_MISMATCH' || result.error === 'PURCHASE_ALREADY_CLAIMED' ? 409
+          : result.error ? 402 : 200;
+        return send(res, status, result);
+      } catch (error) {
+        console.error('RuStore subscription validation failed:', error.message);
+        return send(res, 503, { error: 'PAYMENT_VALIDATION_UNAVAILABLE' });
+      }
     }
     if (req.method === 'GET' && url.pathname === '/v1/me/entitlement') {
       const entitlement = await getEffectiveEntitlement(pool, userId);
