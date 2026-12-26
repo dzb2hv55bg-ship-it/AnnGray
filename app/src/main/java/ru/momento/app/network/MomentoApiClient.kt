@@ -27,6 +27,7 @@ data class RemoteSpace(
     val createdAt: String
 )
 
+data class RemoteAuthor(val id: String, val displayName: String, val publicRoomCount: Int)
 data class CreatedInvite(val inviteId: String, val inviteUrl: String, val expiresAt: String)
 data class RemoteCustomEmojiLibrary(val items: List<RemoteCustomEmoji>, val limit: Int, val used: Int)
 data class RemoteReactionCount(val reaction: String?, val customEmojiId: String?, val shortcode: String?, val count: Int)
@@ -196,6 +197,23 @@ class MomentoApiClient(
 
     suspend fun getSubscriptionUpdates(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/subscription-updates", accessToken)
+    }
+
+    suspend fun discoverAuthors(accessToken: String, query: String = ""): List<RemoteAuthor> = withContext(Dispatchers.IO) {
+        require(query.length <= 120) { "Слишком длинный поисковый запрос" }
+        val encoded = java.net.URLEncoder.encode(query, Charsets.UTF_8.name())
+        val response = requestWithRetry("GET", "/v1/discovery/authors?q=$encoded", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(RemoteAuthor(
+                    id = item.getString("id"),
+                    displayName = item.optString("display_name", "Автор MOMENTO"),
+                    publicRoomCount = item.optInt("public_room_count", 0)
+                ))
+            }
+        }
     }
 
     suspend fun setRoomFollow(accessToken: String, roomId: String, follow: Boolean): JSONObject = withContext(Dispatchers.IO) {
