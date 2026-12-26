@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 source = (Path(__file__).resolve().parents[1] / 'app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt').read_text()
 assert 'DATABASE_VERSION = 9' in source
+assert 'db.setForeignKeyConstraintsEnabled(true)' in source
 assert 'if (oldVersion < 4) addRemoteMapping(db)' in source
 assert 'if (oldVersion < 5) addPublishIntent(db)' in source
 assert 'if (oldVersion < 6) addRoomIcon(db)' in source
