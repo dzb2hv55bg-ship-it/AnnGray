@@ -82,6 +82,8 @@ test('push recipients include opted-in room and author followers, excluding publ
   assert.match(captured.sql, /author_subscriptions aus[\s\S]*aus.notify = TRUE/);
   assert.match(captured.sql, /pt.user_id <> \$2::uuid/);
   assert.match(captured.sql, /user_blocks/);
+  assert.match(captured.sql, /room.visibility = 'PUBLIC'/);
+  assert.match(captured.sql, /room.published_at IS NOT NULL/);
   assert.deepEqual(tokens, ['device-token-1', 'device-token-2']);
 });
 
