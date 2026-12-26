@@ -311,6 +311,7 @@ Added idempotent video uploads via existing upload_idempotency schema, stable An
 
 ### Implemented in source
 - Backend media uploads stage temporary files inside the configured media directory, keeping staging and final paths on the same filesystem for atomic rename.
+- The backend flushes the staged video file before rename and flushes the media directory entry before attempting the PostgreSQL commit, reducing the power-loss window on supported Linux filesystems.
 - Backend cleanup now distinguishes failures before the final database commit from an ambiguous final COMMIT result. If the final commit was attempted but its acknowledgement was lost, the published media file is retained for reconciliation instead of risking deletion of a file already referenced by PostgreSQL.
 - Added a regression test for the ambiguous-COMMIT retention behavior.
 - Added a conservative backend media recovery command. It defaults to dry-run, only considers MOMENTO-named temporary files and UUID MP4 objects older than 24 hours, checks database references, and requires an explicit `--apply` flag before deletion.
