@@ -42,8 +42,12 @@ export function validateVideoProbe(probe, maxDurationMs = 10000) {
   if (video.length !== 1 || streams.some(x => !['video', 'audio'].includes(x.codec_type))) return { error: 'INVALID_VIDEO_STREAMS' };
   if (!['h264', 'hevc', 'av1'].includes(video[0].codec_name)) return { error: 'UNSUPPORTED_VIDEO_CODEC' };
   const duration = Number(probe?.format?.duration);
-  const durationMs = Math.round(duration * 1000);
-  if (!Number.isFinite(duration) || !isDurationAllowed(durationMs, maxDurationMs)) return { error: 'INVALID_VIDEO_DURATION' };
+  const exactDurationMs = duration * 1000;
+  const durationMs = Math.round(exactDurationMs);
+  // Enforce the entitlement against the unrounded ffprobe duration. Rounding
+  // first would let a clip slightly over the tier limit pass validation.
+  if (!Number.isFinite(duration) || exactDurationMs < 2000 || exactDurationMs > maxDurationMs ||
+      !isDurationAllowed(durationMs, maxDurationMs)) return { error: 'INVALID_VIDEO_DURATION' };
   const width = Number(video[0].width), height = Number(video[0].height);
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) return { error: 'INVALID_VIDEO_DIMENSIONS' };
   return { durationMs, width, height };
