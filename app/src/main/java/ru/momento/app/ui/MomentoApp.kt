@@ -336,7 +336,7 @@ fun MomentoApp() {
             activeRoomId = localRoom.id
             selectedTab = Tab.MINE
             pendingInviteToken = null
-            archiveError = "Ты присоединился к комнате «${localRoom.name}». Её серверная лента будет доступна после синхронизации моментов."
+            archiveError = "Ты присоединился к комнате «${localRoom.name}». Сейчас синхронизированы сведения о комнате; общая видеолента ещё не подключена."
         }.onFailure { error ->
             pendingInviteToken = null
             archiveError = "Не удалось принять приглашение: ${error.message ?: "ссылка недействительна или срок истёк"}"
