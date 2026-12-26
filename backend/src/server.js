@@ -599,7 +599,7 @@ const server = http.createServer(async (req, res) => {
       );
       return updated.rowCount ? send(res, 200, { profile: updated.rows[0] }) : send(res, 404, { error: 'PROFILE_NOT_FOUND' });
     }
-    const publicProfile = /^\\/v1\\/users\\/([0-9a-f-]{36})\\/profile$/i.exec(url.pathname);
+    const publicProfile = /^\/v1\/users\/([0-9a-f-]{36})\/profile$/i.exec(url.pathname);
     if (req.method === 'GET' && publicProfile && isUuid(publicProfile[1])) {
       const result = await getUserProfile(pool, userId, publicProfile[1]);
       return send(res, result.error ? (result.error === 'PROFILE_PRIVATE' ? 403 : 404) : 200, result);
