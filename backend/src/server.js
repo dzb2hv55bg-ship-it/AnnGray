@@ -18,6 +18,7 @@ import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, 
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom, discoverAuthors, setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from './live-vlogs.js';
 import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
+import { searchPeople, listFriendGraph, sendFriendRequest, respondFriendRequest, cancelFriendRequest } from './friend-graph.js';
 import { validateSpaceRoleInput, listSpaceRoles, listSpaceMembers, createSpaceRole, updateSpaceRole, deleteSpaceRole, assignSpaceRole } from './space-permissions.js';
 import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.js';
 import { removeSpaceMember } from './space-management.js';
@@ -635,6 +636,30 @@ const server = http.createServer(async (req, res) => {
       const query = url.searchParams.get('q') ?? '';
       if (query.length > 120) return send(res, 422, { error: 'INVALID_QUERY' });
       return send(res, 200, await discoverAuthors(pool, userId, query, 30));
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/discovery/people') {
+      const query = url.searchParams.get('q') ?? '';
+      if (query.length > 120) return send(res, 422, { error: 'INVALID_QUERY' });
+      return send(res, 200, await searchPeople(pool, userId, query, 30));
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/me/friends') {
+      return send(res, 200, await listFriendGraph(pool, userId));
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/me/friend-requests') {
+      const body = await readJson(req);
+      const result = await sendFriendRequest(pool, userId, body.recipientId);
+      return send(res, result.error ? 409 : 201, result);
+    }
+    const friendRequestRespond = /^\\/v1\\/me\\/friend-requests\\/([0-9a-f-]{36})\\/respond$/i.exec(url.pathname);
+    if (req.method === 'POST' && friendRequestRespond && isUuid(friendRequestRespond[1])) {
+      const body = await readJson(req);
+      const result = await respondFriendRequest(pool, userId, friendRequestRespond[1], body.action);
+      return send(res, result.error ? 409 : 200, result);
+    }
+    const friendRequestCancel = /^\\/v1\\/me\\/friend-requests\\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (req.method === 'DELETE' && friendRequestCancel && isUuid(friendRequestCancel[1])) {
+      const result = await cancelFriendRequest(pool, userId, friendRequestCancel[1]);
+      return send(res, result.error ? 404 : 200, result);
     }
     if (req.method === 'GET' && url.pathname === '/v1/discovery/spaces') {
       const query = url.searchParams.get('q') ?? '';
