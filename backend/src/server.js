@@ -846,13 +846,13 @@ const server = http.createServer(async (req, res) => {
       if (result.error) return send(res,result.error === 'FORBIDDEN' ? 403 : 404,{error:result.error});
       return send(res,200,result);
     }
-    const spaceReactionsMatch = /^\\/v1\\/spaces\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/reactions$/i.exec(url.pathname);
+    const spaceReactionsMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/reactions$/i.exec(url.pathname);
     if (req.method === 'GET' && spaceReactionsMatch) {
       const result = await listSpaceReactions(pool,userId,spaceReactionsMatch[1]);
       if (result.error) return send(res,403,{error:result.error});
       return send(res,200,result);
     }
-    const momentReactionMatch = /^\\/v1\\/moments\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/reaction$/i.exec(url.pathname);
+    const momentReactionMatch = /^\/v1\/moments\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/reaction$/i.exec(url.pathname);
     if (momentReactionMatch && req.method === 'PUT') {
       const body = await readJson(req);
       const result = await setMomentReaction(pool,userId,momentReactionMatch[1],body.reaction);
