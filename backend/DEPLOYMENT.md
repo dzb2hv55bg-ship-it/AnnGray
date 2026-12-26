@@ -66,10 +66,13 @@ Do not publish the service to real users until those launch gates and the Androi
 
 ## Verified CI baseline (2026-12-26)
 
-- Commit `428453db207206c17482cdd653559f7ec43fcfac` passed backend tests/syntax checks, PostgreSQL integration/migration tests, secret scanning and production Docker image build.
-- The Android debug workflow passed unit tests, lint, APK compilation and archive/DEX validation; artifact `MOMENTO-debug-apk` was uploaded.
-- Important: because `MOMENTO_API_URL` was unset for that run, the uploaded APK is an offline preview build, not a live-server/authentication build. Set the GitHub Actions repository variable only after the HTTPS API endpoint is deployed, then rebuild and test the live-auth APK.
-- CI success validates build and automated tests, not live provider sign-in, email/SMS delivery, external object storage, production backups, legal compliance or operational readiness.
+- Commit `0e88bbbb22a9d0d516a592859ee162de285a5378` passed the MOMENTO quality gates, backend tests, PostgreSQL integration/migration tests, secret scanning and production Docker image build.
+- The same commit passed Android unit tests/lint, the HTTPS API configuration gate, debug APK compilation, and APK archive/DEX validation. Artifact `MOMENTO-debug-apk` was uploaded by workflow run [51963372611](https://github.com/dzb2hv55bg-ship-it/AnnGray/actions/runs/51963372611).
+- The artifact includes the RuStore purchase UI, server-backed profile/privacy, global and per-subscription push preferences, safety reporting/blocking, and room/moment report actions.
+- The build validates the HTTPS API base URL configuration; it does **not** prove that the API is reachable, that OTP/OAuth works end-to-end, or that a real RuStore purchase succeeds.
+- Subsequent backend-only profile-statistics hardening and additional Android encryption tests are being re-verified on the newer branch head. Use the latest green Actions run, not this earlier artifact, as the final release candidate.
+- CI success does not validate production object storage, off-host backups, real provider delivery, moderator operations, legal compliance or real-device behavior.
+
 
 ## Conservative media-file recovery
 
