@@ -1,54 +1,67 @@
-# MOMENTO Android — development build
+# MOMENTO
 
-This repository is the first implementation scaffold, not a finished or installable release.
+MOMENTO is an Android-first short-video diary built around rooms: personal rooms, shared rooms and public rooms. The Android client uses Kotlin and Jetpack Compose; the backend uses Node.js and PostgreSQL.
 
-Политика конфиденциальности: https://momento-privacy-rokh7fa3.agent.mira.tg
+**Repository status:** active implementation and deployment preparation. This is not a public release. CI and end-to-end checks must be green before installing on a phone; live provider, storage and server checks require the production-like server environment.
 
-## Current contents
-- Kotlin + Jetpack Compose Android app shell.
-- Five core destinations: Home, Archive, Record, Rooms, Profile.
-- Focused MVP scope document.
-- Initial PostgreSQL schema for users, rooms, memberships, media, moments, audience grants, comments, reactions, blocks, reports and moderation.
-- Five-channel MOMENTO authentication: Google Credential Manager, Yandex ID Android SDK, official VK ID Android SDK, email OTP and phone OTP; provider apps and delivery vendors still need configuration.
-- Initial authenticated Node.js API foundation for server-side room creation/listing, invite issuance/redemption and member-only room timelines (see `backend/README.md`).
-- Domain model with a hard 5-second duration invariant.
-- CameraX preview and video recording screen; requests camera permission contextually.
-- Recording automatically stops after five seconds and writes MP4 output to app-private storage.
-- A durable local SQLite index stores clip metadata and restores the archive after app restart.
-- Local room creation and a persistent “My rooms” list are implemented in a separate SQLite database.
-- Added an authenticated Android HTTP client for server room operations and MOMENTO authentication; API requests require a MOMENTO session and HTTPS base URL.
-- The camera checks the measured MP4 duration and rejects files longer than five seconds.
+## Product rules currently encoded
 
-## Current implementation caveats
-- Audio is not recorded in this first camera pass; microphone permission is not requested.
-- Local metadata currently uses Android SQLite directly; Room migration is deferred until a reproducible Gradle build is available.
-- Authentication source integration is present, but production activation is not complete: Yandex/Google/VK app credentials, deployed backend, PostgreSQL migrations, SMTP/SMS vendor configuration and real-device/provider sandbox verification remain outstanding.
-- Google, Yandex and VK sign-in buttons are connected to their Android SDKs. Email/phone OTP screens are connected to the backend. The app stores MOMENTO tokens encrypted with Android Keystore and refreshes on startup.
-- Backend supports provider identity provisioning, OTP sign-in, MOMENTO refresh/logout, one-time Google nonce validation, and explicit account linking. Auto-merging accounts by matching email is not allowed.
-- Profile UI supports linking all five sign-in channels to the current MOMENTO account; email/phone require OTP and social providers require fresh provider authorization.
-- Upload states are persisted, but there is no upload worker or deployed production backend yet.
-- The Android UI still uses local-only rooms; the new API client is a transport layer and is not wired into screens yet. The backend source now contains server-side room/invite/timeline endpoints, but it is not deployed or connected to the app; the UI correctly continues to communicate local-only status.
-- Camera behavior has not yet been verified on physical Android devices or by a successful Gradle build in this environment.
+- Video moments only; no photo posts or long-form uploads.
+- Maximum duration is server-authoritative: Free 2 seconds, Plus 5 seconds, Pro 7 seconds, Pro Max 10 seconds.
+- Rooms support custom roles and server-enforced permissions, invite lifecycle, room timelines, pinned moments and revisioned shared-film projects.
+- The approved visual direction and warm MOMENTO palette remain the product design baseline.
 
-## Build environment
-The development container used to prepare this scaffold has JDK 21 but does **not** have Android SDK, Gradle, or an Android emulator installed. Therefore no APK has been built and no device tests have been run here. Open the project in a current Android Studio with Android SDK API 37 and a Gradle version compatible with the configured Android Gradle Plugin, then sync/build. Re-check plugin/library compatibility in that environment before treating this dependency set as production-ready.
+## Repository layout
 
-## Important next work
-- Add microphone permission and optional audio recording; verify the user experience when microphone access is denied.
-- Add a persistent upload queue and WorkManager only after the backend upload contract is deployed.
-- Implement server-backed room creation, invite links/codes, membership and the chronological shared room timeline.
-- Deploy and harden the backend service, complete account/age onboarding and connect the Android client; then add private object storage.
-- Add tests for duration validation, process death, offline recovery, authorization and duplicate uploads.
+- `app/` — Android application (Kotlin, Jetpack Compose, CameraX, Media3).
+- `backend/` — Node.js API, PostgreSQL migrations, upload validation and deployment assets.
+- `docs/` — product decisions, implementation history, open-source research and engineering notes.
+- `.github/workflows/` — Android APK build and backend/database quality gates.
 
-See `docs/IMPLEMENTATION_LOG.md` for what is implemented versus pending, and `docs/THIRD_PARTY_REFERENCES.md` for GitHub reference projects and license rules.
+## Development and verification
 
+Backend:
+```bash
+cd backend
+npm install --no-audit --no-fund
+npm test
+npm run check
+```
 
-Текущая версия Android-каркаса: 0.16.0. Backend API foundation: 0.16.0. См. `docs/IMPLEMENTATION_LOG.md` для журнала изменений и ограничений проверки.
+Android:
+- Use JDK 17 and Android SDK platform 37.
+- Restore the official Gradle Wrapper JAR with `bash scripts/restore_gradle_wrapper.sh`.
+- A live-auth APK build requires a public HTTPS API URL:
+  `./gradlew clean assembleDebug -PmomentoApiBaseUrl=https://YOUR_API_HOST -PmomentoRequireLiveAuth=true`
+- The offline preview build is intentionally non-production and must not be used to test real sign-in or server features.
 
+Run GitHub Actions for the exact branch head and inspect the artifacts/logs before treating a build as successful.
 
-Authentication architecture: see `docs/AUTHENTICATION_DESIGN.md`. Migrations `002_auth_channels.sql`, `003_auth_session_hardening.sql` and `004_auth_provider_nonce.sql` must be applied after `001_initial_schema.sql` in order on a fresh or properly migrated database.
+## Server deployment preparation
 
+The backend now includes:
+- A production Node container with FFmpeg/ffprobe and an unprivileged runtime user.
+- A PostgreSQL migration runner with advisory locking and SHA-256 migration checksums.
+- A production Compose stack with private PostgreSQL/API networking and Caddy HTTPS ingress.
+- A production environment template and deployment guide.
 
-### 0.13.0 — provider sign-in and OTP adapters
+Start with [backend/DEPLOYMENT.md](backend/DEPLOYMENT.md). The Compose stack is a deployment template; it does not prove Russian data residency or create backups/object storage. The selected VPS, database volumes, video storage and backups must all be verified to be in Russia before real user data is processed.
 
-Added MOMENTO-owned short-lived access tokens, opaque refresh-token rotation, server-side session checks, logout/revocation, current-user endpoint, and refresh replay-family revocation. Migration `003_auth_session_hardening.sql` adds rotation lineage. This is the session foundation only: the configured upstream OIDC bridge still supports one issuer, and provider-specific Yandex/Google/VK plus email/phone delivery integrations remain outstanding.
+## Important launch gates still open
+
+- Green CI for the latest commit, real Android APK build and device QA.
+- Complete server-backed Compose integration for rooms, invites, membership, timelines, playback, uploads and offline sync.
+- Real Google/Yandex/VK credentials and working email/SMS delivery services.
+- Russian object storage, lifecycle/retention, quotas, off-host backups and restore testing.
+- Payment provider and server-side purchase verification; client claims must never grant paid entitlements.
+- Production rate limiting, anti-abuse, moderation, observability and incident response.
+- Complete account deletion/export workflows and legal/privacy/age-policy review.
+
+Do not expose MOMENTO to public users until these gates have been closed and the end-to-end system has been tested on the chosen Russian server.
+
+## Engineering references
+
+- [Backend API and deployment notes](backend/README.md)
+- [Product decisions](docs/PRODUCT_DECISIONS_2026-12-26.md)
+- [Open-source research and attribution register](docs/OPEN_SOURCE_RESEARCH.md)
+- [Implementation log](docs/IMPLEMENTATION_LOG.md)
