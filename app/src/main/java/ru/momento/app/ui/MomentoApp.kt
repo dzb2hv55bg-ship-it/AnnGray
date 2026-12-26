@@ -318,8 +318,31 @@ fun MomentoApp() {
         savedMoments.clear()
         savedMoments.addAll(records)
     }
-    LaunchedEffect(spacesDatabase) {
-        val rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+    LaunchedEffect(spacesDatabase, authSession?.accessToken, localMode) {
+        var rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+        val token = authSession?.accessToken
+        if (!localMode && !token.isNullOrBlank()) {
+            // Local room IDs are stable idempotency keys; a retry after network loss
+            // returns the same server room instead of creating duplicates.
+            rooms.filter { it.remoteId.isNullOrBlank() }.forEach { localRoom ->
+                runCatching {
+                    uploadClient.createSyncedRoom(
+                        token, localRoom.id, localRoom.name, localRoom.description,
+                        if (localRoom.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"
+                    )
+                }.onSuccess { remoteId ->
+                    withContext(Dispatchers.IO) { spacesDatabase.saveRemoteId(localRoom.id, remoteId) }
+                }
+            }
+            runCatching { uploadClient.listSpaces(token) }.onSuccess { remoteRooms ->
+                remoteRooms.forEach { remote ->
+                    withContext(Dispatchers.IO) {
+                        spacesDatabase.importRemoteRoom(remote.id, remote.name, remote.description, remote.visibility)
+                    }
+                }
+            }
+            rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+        }
         localSpaces.clear()
         localSpaces.addAll(rooms)
         if (activeRoomId == null || rooms.none { it.id == activeRoomId }) {
