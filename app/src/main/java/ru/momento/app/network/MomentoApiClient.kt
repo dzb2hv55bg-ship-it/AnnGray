@@ -205,6 +205,29 @@ class MomentoApiClient(
             JSONObject().put("notify", enabled))
     }
 
+    suspend fun searchPeople(accessToken: String, query: String = ""): JSONObject = withContext(Dispatchers.IO) {
+        require(query.length <= 120) { "Слишком длинный поисковый запрос" }
+        val encoded = java.net.URLEncoder.encode(query, Charsets.UTF_8.name())
+        requestWithRetry("GET", "/v1/discovery/people?q=$encoded", accessToken)
+    }
+
+    suspend fun getFriendGraph(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/me/friends", accessToken)
+    }
+
+    suspend fun sendFriendRequest(accessToken: String, recipientId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("POST", "/v1/me/friend-requests", accessToken, JSONObject().put("recipientId", recipientId.asUuidPathSegment()))
+    }
+
+    suspend fun respondFriendRequest(accessToken: String, requestId: String, accept: Boolean): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("POST", "/v1/me/friend-requests/${requestId.asUuidPathSegment()}/respond", accessToken,
+            JSONObject().put("action", if (accept) "ACCEPT" else "DECLINE"))
+    }
+
+    suspend fun cancelFriendRequest(accessToken: String, requestId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/me/friend-requests/${requestId.asUuidPathSegment()}", accessToken)
+    }
+
     suspend fun getSubscriptionUpdates(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/subscription-updates", accessToken)
     }
