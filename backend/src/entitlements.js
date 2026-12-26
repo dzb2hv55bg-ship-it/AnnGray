@@ -1,16 +1,40 @@
 export const MOMENTO_PLANS = Object.freeze({
-  FREE: Object.freeze({ tier: 'FREE', maxDurationMs: 2000 }),
-  PLUS: Object.freeze({ tier: 'PLUS', maxDurationMs: 5000 }),
-  PRO: Object.freeze({ tier: 'PRO', maxDurationMs: 7000 }),
-  PRO_MAX: Object.freeze({ tier: 'PRO_MAX', maxDurationMs: 10000 }),
+  FREE: Object.freeze({
+    tier: 'FREE',
+    maxDurationMs: 2000,
+    customEmojiLimit: 0,
+    canUseCustomEmojis: false,
+    canCreateRoomEmojiPacks: false,
+  }),
+  PLUS: Object.freeze({
+    tier: 'PLUS',
+    maxDurationMs: 5000,
+    customEmojiLimit: 10,
+    canUseCustomEmojis: true,
+    canCreateRoomEmojiPacks: true,
+  }),
+  PRO: Object.freeze({
+    tier: 'PRO',
+    maxDurationMs: 7000,
+    customEmojiLimit: 50,
+    canUseCustomEmojis: true,
+    canCreateRoomEmojiPacks: true,
+  }),
+  PRO_MAX: Object.freeze({
+    tier: 'PRO_MAX',
+    maxDurationMs: 10000,
+    customEmojiLimit: 100,
+    canUseCustomEmojis: true,
+    canCreateRoomEmojiPacks: true,
+  }),
 });
 
 export function getPlanLimits(tier) {
   return MOMENTO_PLANS[tier] ?? MOMENTO_PLANS.FREE;
 }
 
-// Only the server-side entitlement record can unlock a paid duration.
-// No client-supplied plan or duration value is accepted here.
+// Only the server-side entitlement record can unlock paid features.
+// No client-supplied plan, duration, or emoji allowance is accepted here.
 export async function getEffectiveEntitlement(pool, userId) {
   const result = await pool.query(
     `SELECT tier FROM user_entitlements
@@ -23,7 +47,7 @@ export async function getEffectiveEntitlement(pool, userId) {
   );
   const tier = result.rows?.[0]?.tier;
   const limits = getPlanLimits(tier);
-  return { tier: limits.tier, maxDurationMs: limits.maxDurationMs };
+  return { ...limits };
 }
 
 export function isDurationAllowed(durationMs, maxDurationMs) {
