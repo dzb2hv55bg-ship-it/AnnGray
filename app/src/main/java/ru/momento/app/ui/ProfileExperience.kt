@@ -64,7 +64,7 @@ internal fun ProfileExperience(
         item { authSection() }
         item { reminderCard() }
         item { reminderSettings() }
-        item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current) }
+        item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
         item { MomentoSectionTitle("Мои материалы") }
         item { OutlinedButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
         item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
