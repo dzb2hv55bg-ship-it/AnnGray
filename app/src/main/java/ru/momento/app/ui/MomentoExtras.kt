@@ -19,6 +19,24 @@ import java.time.ZoneId
 /** Feature set from the competitive report: hourly gentle reminders, quiet hours,
  *  granular notification settings, day/week export in 9:16. */
 
+/**
+ * Atomically publishes a completed file on the same filesystem.
+ * The previous destination remains intact if the rename itself fails.
+ */
+internal fun publishMomentoFileAtomically(staged: File, destination: File) {
+    require(staged.isFile && staged.length() > 0L) { "Staged media file is missing or empty" }
+    val parent = destination.absoluteFile.parentFile
+        ?: throw java.io.IOException("Destination directory is unavailable")
+    require(staged.absoluteFile.parentFile == parent) { "Staged media must share the destination directory" }
+    java.io.RandomAccessFile(staged, "rw").use { it.fd.sync() }
+    android.system.Os.rename(staged.absolutePath, destination.absolutePath)
+    // Directory fsync is best-effort: some Android filesystems do not support it.
+    runCatching {
+        val directory = android.system.Os.open(parent.absolutePath, android.system.OsConstants.O_RDONLY, 0)
+        try { android.system.Os.fsync(directory) } finally { android.system.Os.close(directory) }
+    }
+}
+
 object MomentoReminderPrefs {
     private const val PREFS = "momento_reminder_prefs"
 
@@ -142,9 +160,10 @@ object MomentoFilterExporter {
         require(input.isFile && input.length() > 0L) { "Source video is missing or empty" }
 
         val output = File(input.parentFile, input.nameWithoutExtension + "_f.mp4")
-        if (output.exists() && !output.delete()) {
-            throw java.io.IOException("Cannot replace previous filtered video")
-        }
+        val staging = File(
+            output.parentFile,
+            ".${output.nameWithoutExtension}.${java.util.UUID.randomUUID()}.pending.mp4"
+        )
 
         try {
             val effects = androidx.media3.effect.Presentation.createForHeight(1280)
@@ -197,7 +216,7 @@ object MomentoFilterExporter {
                             }
                         }
                         try {
-                            transformer.start(composition, output.absolutePath)
+                            transformer.start(composition, staging.absolutePath)
                         } catch (exception: Exception) {
                             if (continuation.isActive) continuation.resumeWith(Result.failure(exception))
                         }
@@ -205,12 +224,13 @@ object MomentoFilterExporter {
                 }
             }
 
-            if (!output.isFile || output.length() == 0L) {
+            if (!staging.isFile || staging.length() == 0L) {
                 throw java.io.IOException("Media3 completed without producing a valid video")
             }
+            publishMomentoFileAtomically(staging, output)
             output
         } catch (exception: Exception) {
-            output.delete()
+            staging.delete()
             throw exception
         }
     }
