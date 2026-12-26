@@ -88,6 +88,11 @@ private enum class Tab(val label: String) {
 fun MomentoApp() {
     val launchActivity = LocalContext.current as? android.app.Activity
     val initialRoom = launchActivity?.intent?.getStringExtra("record_room_id")
+    val initialInviteToken = launchActivity?.intent?.data
+        ?.takeIf { it.scheme == "momento" && it.host == "invite" }?.lastPathSegment
+    var pendingInviteToken by rememberSaveable {
+        mutableStateOf(initialInviteToken?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{40,64}")) })
+    }
     var selectedTab by rememberSaveable { mutableStateOf(if (initialRoom != null) Tab.RECORD else Tab.SPACES) }
     var archiveError by rememberSaveable { mutableStateOf<String?>(null) }
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -307,6 +312,35 @@ fun MomentoApp() {
         activeRoomId = roomId
         refreshRoomLinks(roomId)
         selectedTab = Tab.ROOM_DETAIL
+    }
+    LaunchedEffect(authSession?.accessToken, pendingInviteToken, localMode, spacesDatabase) {
+        val inviteToken = pendingInviteToken ?: return@LaunchedEffect
+        val accessToken = authSession?.accessToken
+        if (accessToken.isNullOrBlank() || localMode) {
+            archiveError = "Тебя пригласили в комнату. Войди в MOMENTO с аккаунтом, чтобы принять приглашение."
+            return@LaunchedEffect
+        }
+        val joined = runCatching {
+            val remoteId = withContext(Dispatchers.IO) { uploadClient.acceptInvite(accessToken, inviteToken) }
+            val remote = withContext(Dispatchers.IO) { uploadClient.listSpaces(accessToken) }
+                .firstOrNull { it.id == remoteId }
+                ?: throw IllegalStateException("Комната присоединена, но не появилась в списке сервера")
+            withContext(Dispatchers.IO) {
+                spacesDatabase.importRemoteRoom(remote.id, remote.name, remote.description, remote.visibility)
+            }
+        }
+        joined.onSuccess { localRoom ->
+            val rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+            localSpaces.clear()
+            localSpaces.addAll(rooms)
+            activeRoomId = localRoom.id
+            selectedTab = Tab.MINE
+            pendingInviteToken = null
+            archiveError = "Ты присоединился к комнате «${localRoom.name}». Её серверная лента будет доступна после синхронизации моментов."
+        }.onFailure { error ->
+            pendingInviteToken = null
+            archiveError = "Не удалось принять приглашение: ${error.message ?: "ссылка недействительна или срок истёк"}"
+        }
     }
     // Resume only owner-approved QUEUED uploads; no automatic publication to rooms.
     LaunchedEffect(database, accountId) {
