@@ -142,6 +142,8 @@ fun CameraScreen(
     fun startRecording() {
         if (isBusy) return
         val capture = videoCapture ?: return
+        // Freeze the selected filter for this capture; UI state may change before Finalize.
+        val filterForRecording = selectedFilter
         val directory = File(context.filesDir, "moments_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(verifiedOwnerId).removeSuffix(".db")}").apply { mkdirs() }
         if (!directory.isDirectory || StatFs(directory.absolutePath).availableBytes < 30L * 1024 * 1024) {
             errorMessage = "Недостаточно места для записи момента."
@@ -185,8 +187,8 @@ fun CameraScreen(
                                 // discover the final name after CameraX has finalized the file.
                                 cameraWorkScope.launch {
                                     try {
-                                        val savedFile = if (selectedFilter != MomentoFilter.NONE) {
-                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, finalOutput, selectedFilter)
+                                        val savedFile = if (filterForRecording != MomentoFilter.NONE) {
+                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, finalOutput, filterForRecording)
                                         } else finalOutput
                                         onSaved(savedFile, duration)
                                     } catch (e: Exception) {
