@@ -23,7 +23,8 @@ This document distinguishes code present in the repository from external launch 
 - Production API Docker image build is included in quality gates.
 - Android CI runs unit tests/lint, debug APK compilation, and APK/DEX archive checks.
 - A complete Android debug APK build succeeded for commit `82fba2994f4bddf49eb2563990efffce0813d9e2`; artifact `MOMENTO-debug-apk` was uploaded by workflow run 51962354614.
-- Later commits add account-wide push settings and room/moment report UI; their current CI runs must be green before treating the latest branch as the verified APK baseline.
+- A newer complete Android debug APK build succeeded for commit `0e88bbbb22a9d0d516a592859ee162de285a5378`; artifact `MOMENTO-debug-apk` was uploaded by workflow run [51963372611](https://github.com/dzb2hv55bg-ship-it/AnnGray/actions/runs/51963372611). This build includes global push preferences and room/moment report actions.
+- The latest branch adds further backend profile-statistics hardening and Android encryption tests; wait for its own CI run before calling that exact HEAD the verified APK baseline.
 
 ## Still requires external setup or real-world validation
 
