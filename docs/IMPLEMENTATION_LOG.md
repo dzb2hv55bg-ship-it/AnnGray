@@ -260,3 +260,26 @@ Android `MomentoApiClient.uploadMoment` streams a local MP4 using fixed-length H
 
 ## 0.30.0
 Added idempotent video uploads via existing upload_idempotency schema, stable Android request ID parameter, replay checks and regression tests.
+
+
+## 0.54.x — room collaboration, invitation and deployment preparation (in progress)
+
+### Added to source
+- Server-authoritative entitlement lookup and video upload duration enforcement: Free 2 s, Plus 5 s, Pro 7 s, Pro Max 10 s.
+- Per-room custom roles and permission checks, protected owner role, member removal, pinned moments and revisioned shared-film project schema/API.
+- Android room reminder target selection using the existing local alarm scheduler.
+- Authenticated local/server room reconciliation using stable local room UUIDs as server idempotency keys; remote room metadata is imported into the offline room index.
+- Server-backed room creation and invite issuance from Android, with the native share sheet instead of a fake local invitation code.
+- Basic HTTPS invite landing page and Android custom-scheme invite deep-link registration/acceptance.
+- Production Dockerfile, Compose stack (PostgreSQL/API/Caddy), checksum-tracked migration runner, environment template and deployment guide.
+
+### Important limitations
+- The invite acceptance flow joins the account and imports room metadata, but remote moment timeline/media download and offline timeline reconciliation are not yet complete.
+- Shared film UI/schema exists, but actual multi-device render/export and licensed music delivery need further integration and validation.
+- The API media adapter currently uses a persistent local Docker volume. Russian object storage, lifecycle/retention, quota policy, off-host backups and restore drills are not configured.
+- OAuth app credentials, email/SMS delivery services, payment verification, production rate limits/abuse controls, moderation operations and legal/privacy/age-policy review remain launch gates.
+- The production Compose template does not prove that the selected VPS, database, video storage or backups are located in Russia.
+
+### Validation status
+- CI failures were inspected and corrected iteratively: backend member-removal test imports/expectations, pinned-moment SQL assertion regex, migration collision with the legacy room_film_clips table, migration runner SQL delimiter, and stale README invariant.
+- The latest branch-head Android and quality-gate runs must be checked before declaring a successful build. Physical-device and live-server tests have not been performed.
