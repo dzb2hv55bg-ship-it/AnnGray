@@ -411,6 +411,46 @@ fun MomentoApp() {
             context, rooms.filter { it.status != "COMPLETED" && it.status != "DELETED" }.map { it.id }.toSet()
         )
     }
+    val activeRemoteRoomId = localSpaces.firstOrNull { it.id == activeRoomId }?.remoteId
+    LaunchedEffect(activeRoomId, activeRemoteRoomId, authSession?.accessToken, localMode) {
+        val roomId = activeRoomId ?: return@LaunchedEffect
+        val remoteRoomId = activeRemoteRoomId ?: return@LaunchedEffect
+        val token = authSession?.accessToken ?: return@LaunchedEffect
+        if (localMode) return@LaunchedEffect
+        runCatching {
+            val page = uploadClient.getSpaceTimeline(token, remoteRoomId, limit = 20)
+            var cachedMoments = withContext(Dispatchers.IO) { database.getMoments() }
+            val linkedIds = withContext(Dispatchers.IO) {
+                spacesDatabase.momentsForRoom(roomId).map { it.momentId }.toMutableSet()
+            }
+            page.items.asReversed().forEach { remote ->
+                var local = cachedMoments.firstOrNull { it.remoteMomentId == remote.id }
+                if (local == null) {
+                    val rawTimestamp = remote.capturedAt.replace(' ', 'T')
+                    val normalizedTimestamp = rawTimestamp.replace(Regex("([+-][0-9]{2})$")) { "${it.value}:00" }
+                    val capturedAt = java.time.OffsetDateTime.parse(normalizedTimestamp).toInstant().toEpochMilli()
+                    val target = java.io.File(context.filesDir, "moments/remote_${remote.id}.mp4")
+                    target.parentFile?.mkdirs()
+                    val downloaded = uploadClient.downloadMomentVideo(token, remote.id, target)
+                    local = withContext(Dispatchers.IO) {
+                        database.importRemoteMoment(downloaded, remote.durationMs.toLong(), capturedAt, remote.id)
+                    }
+                    cachedMoments = cachedMoments + local
+                }
+                if (linkedIds.add(local.id)) {
+                    withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, local.id) }
+                }
+            }
+        }.onSuccess {
+            val latest = withContext(Dispatchers.IO) { database.getMoments() }
+            savedMoments.clear()
+            savedMoments.addAll(latest)
+            refreshRoomLinks(roomId)
+        }.onFailure { error ->
+            archiveError = "Не удалось синхронизировать видеоленту комнаты: ${error.message ?: "ошибка сети"}"
+        }
+    }
+
     // WorkManager writes to SQLite outside Compose state. Refresh only while the
     // archive is visible and uploads are pending; otherwise the UI can show
     // "Отправляется" forever after the background worker has finished.
