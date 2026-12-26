@@ -291,7 +291,6 @@ fun MomentoApp() {
     var roomPinned by remember(accountId) { mutableStateOf(emptyList<String>()) }
     var roomComments by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
     var roomCapsules by remember(accountId) { mutableStateOf(emptyList<Triple<String, String, Long>>()) }
-    var inviteCode by remember(accountId) { mutableStateOf<String?>(null) }
     fun refreshRoomLinks(roomId: String) {
         scope.launch {
             activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) }
@@ -407,11 +406,27 @@ fun MomentoApp() {
                         val result = runCatching {
                             withContext(Dispatchers.IO) { spacesDatabase.createRoom(name, description, visibility, topic, icon) }
                         }
-                        result.onSuccess {
-                            localSpaces.add(0, it)
-                            activeRoomId = it.id
+                        result.onSuccess { localRoom ->
+                            localSpaces.add(0, localRoom)
+                            activeRoomId = localRoom.id
                             archiveError = null
                             selectedTab = Tab.MINE
+                            val token = authSession?.accessToken
+                            if (token != null && !localMode) {
+                                runCatching {
+                                    val remoteId = uploadClient.createSyncedRoom(
+                                        token, localRoom.id, localRoom.name, localRoom.description,
+                                        if (localRoom.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"
+                                    )
+                                    withContext(Dispatchers.IO) { spacesDatabase.saveRemoteId(localRoom.id, remoteId) }
+                                    localSpaces.clear()
+                                    localSpaces.addAll(withContext(Dispatchers.IO) { spacesDatabase.getSpaces() })
+                                }.onSuccess {
+                                    archiveError = "Комната создана и синхронизирована с сервером."
+                                }.onFailure { error ->
+                                    archiveError = "Комната сохранена на устройстве, но синхронизация с сервером не удалась: ${error.message ?: "ошибка сети"}. Повтори её позже."
+                                }
+                            }
                         }.onFailure { archiveError = "Не удалось сохранить комнату: ${it.message ?: "ошибка базы данных"}" }
                     }
                 },
@@ -475,8 +490,31 @@ fun MomentoApp() {
                         }
                     } },
                     onInvite = { scope.launch {
-                        inviteCode = withContext(Dispatchers.IO) { spacesDatabase.createInvite(room.id, "LINK") }
-                        archiveError = "Код приглашения: $inviteCode (QR-экран появится после подключения сервера)"
+                        val token = authSession?.accessToken
+                        if (token.isNullOrBlank() || localMode) {
+                            archiveError = "Для настоящей ссылки-приглашения войди в аккаунт и подключись к серверу. Локальный код не создаётся, чтобы не выдавать неработающую ссылку."
+                        } else {
+                            runCatching {
+                                val remoteId = room.remoteId ?: uploadClient.createSyncedRoom(
+                                    token, room.id, room.name, room.description,
+                                    if (room.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"
+                                ).also { createdId ->
+                                    withContext(Dispatchers.IO) { spacesDatabase.saveRemoteId(room.id, createdId) }
+                                    localSpaces.clear()
+                                    localSpaces.addAll(withContext(Dispatchers.IO) { spacesDatabase.getSpaces() })
+                                }
+                                uploadClient.createInvite(token, remoteId).inviteUrl
+                            }.onSuccess { inviteUrl ->
+                                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, inviteUrl)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(share, "Пригласить в MOMENTO"))
+                                archiveError = "Ссылка-приглашение создана. Её можно отправить участникам комнаты."
+                            }.onFailure { error ->
+                                archiveError = "Не удалось создать ссылку: ${error.message ?: "ошибка сервера"}"
+                            }
+                        }
                     } },
                     onCapsule = { momentId -> scope.launch {
                         val openAt = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
