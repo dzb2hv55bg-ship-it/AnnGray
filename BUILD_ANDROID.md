@@ -43,6 +43,16 @@ Set `MOMENTO_API_URL` in your shell to the deployed HTTPS API base URL, without 
 
 This validates the form of the URL, not server reachability or delivery. Test receiving and confirming a code separately by email and SMS. Without the URL, a normal debug build can be used to preview the signed-out UI only; it cannot sign in or sync.
 
+## Push notification configuration
+
+To enable Firebase Cloud Messaging in a live APK, configure these GitHub Actions repository variables:
+- `FCM_PROJECT_ID`
+- `FCM_APP_ID`
+- `FCM_API_KEY`
+- `FCM_SENDER_ID` (the numeric Firebase project number)
+
+The Android build deliberately disables FCM initialization when any of these values is missing. The backend separately needs the matching `FCM_PROJECT_ID` and a valid `FCM_ACCESS_TOKEN` with Firebase Cloud Messaging API permission. The token is an OAuth access token and must be refreshed when it expires; do not treat it as a permanent service-account credential.
+
 ## Release signing
 ```bash
 keytool -genkeypair -v -keystore momento-release.jks -alias momento -keyalg RSA -keysize 3072 -validity 10000
