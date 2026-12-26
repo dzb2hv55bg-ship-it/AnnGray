@@ -46,6 +46,8 @@ private val roomPermissionOptions = listOf(
     "moments.add" to "Добавлять свои моменты",
     "timeline.read" to "Просматривать ленту и закреплённые моменты",
     "timeline.pin" to "Закреплять важные моменты",
+    "comments.create" to "Писать комментарии",
+    "comments.moderate" to "Удалять комментарии участников",
     "film.view" to "Просматривать общий фильм комнаты",
     "film.edit" to "Совместно монтировать фильм комнаты"
 )
