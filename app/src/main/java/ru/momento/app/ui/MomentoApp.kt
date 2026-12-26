@@ -620,7 +620,8 @@ fun MomentoApp() {
                     remoteRoomId = room.remoteId,
                     accessToken = authSession?.accessToken,
                     apiClient = uploadClient,
-                    cacheNamespace = accountId
+                    cacheNamespace = accountId,
+                    localSpacesDatabase = spacesDatabase
                 )
             }
             Tab.ROOM_PLAYER -> {
