@@ -17,7 +17,7 @@ import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
 import { createCapsule, listCapsules, cancelCapsule } from './capsules.js';
 import { normalizeContact, hashContact, encryptContact, deliverOtp, isValidOtp, reserveOtpChallenge, assertOtpChallengePurpose } from './auth-otp.js';
 import { isUuid, publishRoom, attachMoment, setRoomSubscription, setAuthorSubscription, getSubscriptions, getSubscriptionUpdates, getPublicRoom, discoverAuthors, setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from './live-vlogs.js';
-import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush } from './push-notifications.js';
+import { validatePushToken, upsertPushToken, deletePushToken, roomSubscriberTokens, sendFcmPush, getPushNotificationsEnabled, setPushNotificationsEnabled } from './push-notifications.js';
 import { getEffectiveEntitlement } from './entitlements.js';
 import { activateRustoreSubscription } from './rustore-payments.js';
 import { searchPeople, listFriendGraph, sendFriendRequest, respondFriendRequest, cancelFriendRequest } from './friend-graph.js';
@@ -838,6 +838,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && publish && isUuid(publish[1])) {
       const result=await publishRoom(pool,userId,publish[1]);
       return send(res,result.error?403:200,result);
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/me/push-settings') {
+      return send(res, 200, await getPushNotificationsEnabled(pool, userId));
+    }
+    if (req.method === 'PUT' && url.pathname === '/v1/me/push-settings') {
+      const body = await readJson(req);
+      const result = await setPushNotificationsEnabled(pool, userId, body.enabled);
+      return send(res, result.error ? (result.error === 'USER_NOT_FOUND' ? 404 : 422) : 200, result);
     }
     if (req.method === 'PUT' && url.pathname === '/v1/me/push-token') {
       const body=await readJson(req);
