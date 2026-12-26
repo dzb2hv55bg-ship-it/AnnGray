@@ -70,7 +70,7 @@ test('subscriber feeds and room details scope reads to viewer and publication',a
  assert.ok(sql.some(q=>q.includes('author_subscriptions') && q.includes('user_blocks')));
 });
 
-import { roomSubscriberTokens, validatePushToken, sendFcmPush, getFcmAccessToken } from '../src/push-notifications.js';
+import { roomSubscriberTokens, validatePushToken, sendFcmPush, getFcmAccessToken, getPushNotificationsEnabled, setPushNotificationsEnabled } from '../src/push-notifications.js';
 import { setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from '../src/live-vlogs.js';
 
 test('push recipients include opted-in room and author followers, excluding publisher and blocked users', async () => {
@@ -84,6 +84,7 @@ test('push recipients include opted-in room and author followers, excluding publ
   assert.match(captured.sql, /author_subscriptions aus[\s\S]*aus.notify = TRUE/);
   assert.match(captured.sql, /pt.user_id <> \$2::uuid/);
   assert.match(captured.sql, /user_blocks/);
+  assert.match(captured.sql, /push_notifications_enabled = TRUE/);
   assert.match(captured.sql, /room.visibility = 'PUBLIC'/);
   assert.match(captured.sql, /room.published_at IS NOT NULL/);
   assert.deepEqual(tokens, ['device-token-1', 'device-token-2']);
@@ -154,4 +155,16 @@ test('FCM service-account OAuth exchanges and caches short-lived access tokens',
     if (previous.key === undefined) delete process.env.FCM_PRIVATE_KEY; else process.env.FCM_PRIVATE_KEY = previous.key;
     if (previous.token === undefined) delete process.env.FCM_ACCESS_TOKEN; else process.env.FCM_ACCESS_TOKEN = previous.token;
   }
+});
+
+test('global push preference is server-backed and rejects non-boolean values', async () => {
+  const calls = [];
+  const db = { query: async (sql, params) => {
+    calls.push({ sql, params });
+    return { rowCount: 1, rows: [{ enabled: params?.[1] ?? true }] };
+  } };
+  assert.deepEqual(await getPushNotificationsEnabled(db, B), { enabled: true });
+  assert.deepEqual(await setPushNotificationsEnabled(db, B, false), { enabled: false });
+  assert.deepEqual(calls.map(call => call.params), [[B], [B, false]]);
+  assert.equal((await setPushNotificationsEnabled(db, B, 'false')).error, 'INVALID_NOTIFY_PREFERENCE');
 });
