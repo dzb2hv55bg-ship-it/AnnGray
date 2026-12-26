@@ -190,3 +190,20 @@ assert "onSave(name.trim(), description.trim(), visibility, topic, icon)" in roo
 assert 'LaunchedEffect(database, selectedTab)' in ui
 assert 'database.getMoments()' in ui
 assert 'latest != savedMoments.toList()' in ui
+
+
+# Private/shared rooms must synchronize explicit moment attachments without publishing publicly.
+assert "rooms.momentsForRoom(room.id).isNotEmpty()" in worker
+assert 'if (room.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"' in worker
+assert "client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)" in worker
+assert "database.setRoomSyncPhase(local.id,\"DONE\")" in worker
+
+# Shared timeline metadata survives restarts; video bytes are cached on demand.
+spaces_db = (ROOT / "app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt").read_text()
+room_screen = (ROOT / "app/src/main/java/ru/momento/app/ui/RoomMomentsScreen.kt").read_text()
+assert "CREATE TABLE IF NOT EXISTS remote_room_moments" in spaces_db
+assert "cachedRemoteMoments(room.id)" in room_screen
+assert "cacheRemoteMoments(room.id" in room_screen
+assert "downloadMomentVideo(token, moment.id, cacheFile)" in room_screen
+assert "remoteCursor" in room_screen
+assert "DATABASE_VERSION = 9" in spaces_db
