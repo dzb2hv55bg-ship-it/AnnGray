@@ -69,6 +69,7 @@ test('subscriber feeds and room details scope reads to viewer and publication',a
 });
 
 import { roomSubscriberTokens, validatePushToken, sendFcmPush } from '../src/push-notifications.js';
+import { setRoomSubscriptionNotifications, setAuthorSubscriptionNotifications } from '../src/live-vlogs.js';
 
 test('push recipients include opted-in room and author followers, excluding publisher and blocked users', async () => {
   let captured;
@@ -100,4 +101,16 @@ test('FCM delivery safely no-ops when project credentials or recipients are miss
     if (previous === undefined) delete process.env.FCM_PROJECT_ID;
     else process.env.FCM_PROJECT_ID = previous;
   }
+});
+
+test('notification preference changes update only an existing room or author subscription', async () => {
+  const calls = [];
+  const db = { query: async (sql, params) => {
+    calls.push({ sql, params });
+    return result([{ notify: params[2] }]);
+  } };
+  assert.deepEqual(await setRoomSubscriptionNotifications(db, B, ROOM, false), { notify: false });
+  assert.deepEqual(await setAuthorSubscriptionNotifications(db, B, A, true), { notify: true });
+  assert.deepEqual(calls.map(x => x.params), [[B, ROOM, false], [B, A, true]]);
+  assert.equal((await setRoomSubscriptionNotifications(db, B, ROOM, 'false')).error, 'INVALID_NOTIFY_PREFERENCE');
 });
