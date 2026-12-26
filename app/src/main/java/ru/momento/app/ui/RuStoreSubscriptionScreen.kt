@@ -29,8 +29,8 @@ import ru.momento.app.BuildConfig
 import ru.momento.app.network.MomentoApiClient
 import ru.rustore.sdk.pay.RuStorePayClient
 import ru.rustore.sdk.pay.model.ProductPurchaseParams
-import ru.rustore.sdk.pay.model.SubscriptionPurchase
-import ru.rustore.sdk.pay.model.purchase.ProductPurchaseResult
+import ru.rustore.sdk.pay.model.AppUserId
+import ru.rustore.sdk.pay.model.ProductId
 import ru.rustore.sdk.pay.model.purchase.PreferredPurchaseType
 import ru.rustore.sdk.pay.model.theme.SdkTheme
 
@@ -85,10 +85,8 @@ fun RuStoreSubscriptionScreen(
         error = null
         message = null
         val params = ProductPurchaseParams(
-            productId = plan.productId,
-            quantity = 1,
-            orderId = java.util.UUID.randomUUID().toString(),
-            appUserId = accountId
+            productId = ProductId(plan.productId),
+            appUserId = AppUserId(accountId)
         )
         RuStorePayClient.instance.getPurchaseInteractor()
             .purchase(
@@ -97,30 +95,24 @@ fun RuStoreSubscriptionScreen(
                 sdkTheme = SdkTheme.LIGHT
             )
             .addOnSuccessListener { result ->
-                when (result) {
-                    is ProductPurchaseResult.Success -> {
-                        RuStorePayClient.instance.getPurchaseInteractor().getPurchases()
-                            .addOnSuccessListener { purchases ->
-                                val subscription = purchases.filterIsInstance<SubscriptionPurchase>()
-                                    .firstOrNull { it.invoiceId == result.invoiceId && it.productId == plan.productId }
-                                if (subscription == null) {
-                                    purchasing = null
-                                    error = "Покупка завершена, но RuStore пока не вернул запись подписки. Попробуй восстановить покупки позже."
-                                } else {
-                                    scope.launch {
-                                        try {
-                                            api.validateRustoreSubscription(accessToken, plan.productId, subscription.purchaseId)
-                                            val entitlement = api.getMyEntitlement(accessToken)
-                                            currentTier = entitlement.optString("tier", "FREE")
-                                            expiresAt = entitlement.optString("expiresAt")
-                                            message = "Покупка проверена сервером. Тариф активирован."
-                                        } catch (failure: Exception) {
-                                            error = failure.message ?: "Платёж прошёл, но серверная проверка не завершилась. Повтори восстановление позже."
-                                        } finally { purchasing = null }
-                                    }
-                                }
-                            }
-                            .addOnFailureListener { failure ->
+                if (result.productType.name != "SUBSCRIPTION") {
+                    purchasing = null
+                    error = "В RuStore Console для этого товара выбран неверный тип. Нужна подписка."
+                } else {
+                    scope.launch {
+                        try {
+                            api.validateRustoreSubscription(accessToken, result.productId.value, result.purchaseId.value)
+                            val entitlement = api.getMyEntitlement(accessToken)
+                            currentTier = entitlement.optString("tier", "FREE")
+                            expiresAt = entitlement.optString("expiresAt")
+                            message = "Покупка проверена сервером. Тариф активирован."
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Платёж прошёл, но серверная проверка не завершилась. Повтори восстановление позже."
+                        } finally { purchasing = null }
+                    }
+                }
+            }
+            .addOnFailureListener { failure ->
                                 purchasing = null
                                 error = failure.message ?: "Не удалось получить подтверждение покупки из RuStore"
                             }
