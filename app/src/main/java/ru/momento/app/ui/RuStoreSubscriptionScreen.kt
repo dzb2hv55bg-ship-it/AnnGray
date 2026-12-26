@@ -54,6 +54,7 @@ fun RuStoreSubscriptionScreen(
     var purchasing by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var productPrices by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val plans = remember {
         listOf(
@@ -72,6 +73,13 @@ fun RuStoreSubscriptionScreen(
             val entitlement = api.getMyEntitlement(accessToken)
             currentTier = entitlement.optString("tier", "FREE")
             expiresAt = entitlement.optString("expiresAt")
+            if (BuildConfig.RUSTORE_CONFIGURED) {
+                val productIds = plans.map { it.productId }.filter { it.isNotBlank() }.map { ProductId(it) }
+                if (productIds.isNotEmpty()) {
+                    RuStorePayClient.instance.getProductInteractor().getProducts(productsId = productIds)
+                        .addOnSuccessListener { products -> productPrices = products.associate { it.productId.value to it.amountLabel } }
+                }
+            }
             error = null
         } catch (failure: Exception) {
             error = failure.message ?: "Не удалось загрузить текущий тариф"
@@ -184,6 +192,7 @@ fun RuStoreSubscriptionScreen(
                             if (currentTier == plan.tier) Text("Активен", color = MaterialTheme.colorScheme.primary)
                         }
                         plan.highlights.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                        productPrices[plan.productId]?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
                         Button(
                             enabled = BuildConfig.RUSTORE_CONFIGURED && accessToken.isNotBlank() &&
                                 purchasing == null && currentTier != plan.tier,
