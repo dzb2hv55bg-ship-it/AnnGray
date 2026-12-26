@@ -93,7 +93,7 @@ fun MomentoApp() {
     var pendingInviteToken by rememberSaveable {
         mutableStateOf(initialInviteToken?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{40,64}")) })
     }
-    var selectedTab by rememberSaveable { mutableStateOf(if (initialRoom != null) Tab.RECORD else Tab.SPACES) }
+    var selectedTab by rememberSaveable { mutableStateOf(Tab.SPACES) }
     var archiveError by rememberSaveable { mutableStateOf<String?>(null) }
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -289,7 +289,8 @@ fun MomentoApp() {
     var uploadingMomentId by remember(accountId) { mutableStateOf<String?>(null) }
     val localSpaces = remember(accountId) { mutableStateListOf<LocalSpace>() }
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
-    var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(initialRoom) }
+    var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(null) }
+    var pendingNotificationRoom by rememberSaveable { mutableStateOf(initialRoom) }
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
     var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
     var roomReactionCounts by remember(accountId) { mutableStateOf(emptyMap<String, List<ru.momento.app.network.RemoteReactionCount>>()) }
@@ -330,6 +331,15 @@ fun MomentoApp() {
     fun openRoom(roomId: String) {
         activeRoomId = roomId
         refreshRoomLinks(roomId)
+        selectedTab = Tab.ROOM_DETAIL
+    }
+    LaunchedEffect(pendingNotificationRoom, localSpaces.map { it.id to it.remoteId }) {
+        val requestedRoom = pendingNotificationRoom ?: return@LaunchedEffect
+        val room = localSpaces.firstOrNull { it.id == requestedRoom || it.remoteId == requestedRoom }
+            ?: return@LaunchedEffect
+        pendingNotificationRoom = null
+        activeRoomId = room.id
+        refreshRoomLinks(room.id)
         selectedTab = Tab.ROOM_DETAIL
     }
     LaunchedEffect(authSession?.accessToken, pendingInviteToken, localMode, spacesDatabase) {
