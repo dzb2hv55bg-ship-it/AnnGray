@@ -173,6 +173,30 @@ class MomentoApiClient(
         const val MAX_UPLOAD_BYTES = 25L * 1024 * 1024
         val UUID_REGEX = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")
     }
+    suspend fun getMyProfile(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/me/profile", accessToken).optJSONObject("profile") ?: JSONObject()
+    }
+
+    suspend fun updateMyProfile(
+        accessToken: String,
+        displayName: String,
+        bio: String,
+        profileVisibility: String,
+        dmPolicy: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(displayName.length in 1..60 && bio.length <= 160)
+        require(profileVisibility in setOf("PUBLIC", "FRIENDS", "PRIVATE"))
+        require(dmPolicy in setOf("EVERYONE", "FRIENDS", "NOBODY"))
+        requestWithRetry("PATCH", "/v1/me/profile", accessToken,
+            JSONObject().put("displayName", displayName).put("bio", bio)
+                .put("profileVisibility", profileVisibility).put("dmPolicy", dmPolicy))
+    }
+
+    suspend fun getUserProfile(accessToken: String, userId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/users/${userId.asUuidPathSegment()}/profile", accessToken)
+            .optJSONObject("profile") ?: JSONObject()
+    }
+
     suspend fun validateRustoreSubscription(accessToken: String, productId: String, purchaseId: String): JSONObject = withContext(Dispatchers.IO) {
         require(productId.length in 1..128)
         require(UUID_REGEX.matches(purchaseId))
