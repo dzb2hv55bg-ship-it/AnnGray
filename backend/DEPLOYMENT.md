@@ -37,7 +37,7 @@ Provider IDs and any signing material belong in the appropriate protected reposi
 
 ## Dependency reproducibility
 
-The backend currently has no committed npm lockfile, so the Docker build uses `npm install` and resolves compatible transitive versions at image-build time. Before production launch, generate and commit `backend/package-lock.json`, review the dependency tree, then switch the image build to `npm ci`. Do not treat the current image as a permanently reproducible release until that is done.
+The backend has a committed `package-lock.json`. CI installs the exact dependency graph with `npm ci`, and the production Dockerfile also uses `npm ci --omit=dev`. Keep `package.json` and `package-lock.json` in sync; dependency changes must update both files and pass the lockfile workflow. The dependency graph is reproducible at the npm-lockfile level, although the base Node image and operating-system packages should be pinned/digested before a long-lived production release.
 
 ## Updates and migrations
 
@@ -56,3 +56,11 @@ The current media adapter writes files to `MOMENTO_MEDIA_DIR`. Before public lau
 Production sign-in still requires actual Google/Yandex/VK app registration and working email/SMS delivery credentials. Payment verification, subscriptions, push credentials, moderation operations, rate limiting, observability, incident response, privacy/legal review and the final age policy are not made production-ready by this Compose stack.
 
 Do not publish the service to real users until those launch gates and the Android/server integration tests have passed.
+
+
+## Verified CI baseline (2026-12-26)
+
+- Commit `428453db207206c17482cdd653559f7ec43fcfac` passed backend tests/syntax checks, PostgreSQL integration/migration tests, secret scanning and production Docker image build.
+- The Android debug workflow passed unit tests, lint, APK compilation and archive/DEX validation; artifact `MOMENTO-debug-apk` was uploaded.
+- Important: because `MOMENTO_API_URL` was unset for that run, the uploaded APK is an offline preview build, not a live-server/authentication build. Set the GitHub Actions repository variable only after the HTTPS API endpoint is deployed, then rebuild and test the live-auth APK.
+- CI success validates build and automated tests, not live provider sign-in, email/SMS delivery, external object storage, production backups, legal compliance or operational readiness.
