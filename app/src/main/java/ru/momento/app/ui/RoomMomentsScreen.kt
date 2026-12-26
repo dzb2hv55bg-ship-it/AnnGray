@@ -264,7 +264,7 @@ fun RoomMomentsScreen(
                 }
             }
             remoteError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            val localRemoteIds = moments.mapNotNull { it.remoteMomentId }.toSet()
+            val localRemoteIds = links.mapNotNull { link -> moments.firstOrNull { it.id == link.momentId }?.remoteMomentId }.toSet()
             val remoteOnlyMoments = remoteTimeline.filterNot { it.id in localRemoteIds }
             if (remoteOnlyMoments.isEmpty() && !remoteLoading) {
                 Text("Новых серверных моментов пока нет.", style = MaterialTheme.typography.bodySmall,
