@@ -1,4 +1,5 @@
 import { hasSpacePermission } from './space-permissions.js';
+import { getEffectiveEntitlement } from './entitlements.js';
 
 const ALLOWED_REACTIONS = new Set(['HEART', 'SMILE', 'WOW']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -51,6 +52,25 @@ export async function setMomentReaction(pool, userId, momentId, reactionInput) {
   return { reaction: result.rows[0] };
 }
 
+export async function setMomentCustomReaction(pool,userId,momentId,emojiId) {
+  if(!UUID.test(momentId)||!UUID.test(emojiId)) return {error:'MOMENT_UNAVAILABLE'};
+  const entitlement=await getEffectiveEntitlement(pool,userId);
+  if(!entitlement.canUseCustomEmojis) return {error:'SUBSCRIPTION_REQUIRED'};
+  const room=await accessibleRoomForMoment(pool,userId,momentId);
+  if(!room) return {error:'MOMENT_UNAVAILABLE'};
+  if(room.is_member&&room.owner_id!==userId&&
+      !await hasSpacePermission(pool,userId,room.space_id,'timeline.read')) return {error:'FORBIDDEN'};
+  const emoji=await pool.query(`SELECT id FROM custom_emojis
+    WHERE id=$1 AND owner_id=$2 AND space_id IS NULL AND moderation='VISIBLE' AND deleted_at IS NULL`,
+    [emojiId,userId]);
+  if(!emoji.rowCount) return {error:'EMOJI_UNAVAILABLE'};
+  const result=await pool.query(`INSERT INTO reactions(moment_id,user_id,reaction,custom_emoji_id)
+    VALUES($1,$2,NULL,$3)
+    ON CONFLICT(moment_id,user_id) DO UPDATE SET reaction=NULL,custom_emoji_id=EXCLUDED.custom_emoji_id,created_at=now()
+    RETURNING moment_id,custom_emoji_id`,[momentId,userId,emojiId]);
+  return {reaction:result.rows[0]};
+}
+
 export async function removeMomentReaction(pool, userId, momentId) {
   if (!UUID.test(momentId)) return { error: 'MOMENT_UNAVAILABLE' };
   const room = await accessibleRoomForMoment(pool,userId,momentId);
@@ -80,7 +100,7 @@ export async function listSpaceReactions(pool, userId, spaceId) {
   if (room.rows[0].is_member && room.rows[0].owner_id !== userId &&
       !await hasSpacePermission(pool,userId,spaceId,'timeline.read')) return { error: 'FORBIDDEN' };
   const result = await pool.query(
-    `SELECT r.moment_id,r.reaction
+    `SELECT r.moment_id,r.reaction,r.custom_emoji_id
        FROM reactions r
        JOIN moment_audiences ma ON ma.moment_id=r.moment_id AND ma.space_id=$1
        JOIN moments m ON m.id=r.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
