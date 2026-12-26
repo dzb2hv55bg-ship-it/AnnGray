@@ -57,45 +57,13 @@ function inspectPng(bytes) {
   for(let y=0;y<header.height;y++) if(raw[y*(rowBytes+1)]>4) return null;
   return {width:header.width,height:header.height};
 }
-function inspectWebp(bytes) {
-  if(bytes.length<30||bytes.toString('ascii',0,4)!=='RIFF'||
-    bytes.toString('ascii',8,12)!=='WEBP'||bytes.readUInt32LE(4)!==bytes.length-8) return null;
-  let offset=12,canvas=null,frame=null,extended=false;
-  while(offset+8<=bytes.length) {
-    const type=bytes.toString('ascii',offset,offset+4),size=bytes.readUInt32LE(offset+4);
-    const begin=offset+8,end=begin+size+(size&1);
-    if(end>bytes.length) return null;
-    const chunk=bytes.subarray(begin,begin+size);
-    // RIFF chunks with odd payload lengths carry one zero padding byte.
-    if((size&1)&&bytes[end-1]!==0) return null;
-    if(type==='ANIM'||type==='ANMF') return null;
-    if(type==='VP8X') {
-      if(extended||size!==10||(chunk[0]&0x02)!==0) return null;
-      extended=true;
-      canvas={width:1+chunk.readUIntLE(4,3),height:1+chunk.readUIntLE(7,3)};
-    } else if(type==='VP8 '&&size>=10&&chunk[3]===0x9d&&chunk[4]===0x01&&chunk[5]===0x2a) {
-      if(frame) return null;
-      frame={width:chunk.readUInt16LE(6)&0x3fff,height:chunk.readUInt16LE(8)&0x3fff};
-    } else if(type==='VP8L'&&size>=5&&chunk[0]===0x2f) {
-      if(frame) return null;
-      const bits=chunk.readUInt32LE(1);
-      frame={width:(bits&0x3fff)+1,height:((bits>>>14)&0x3fff)+1};
-    }
-    offset=end;
-  }
-  if(offset!==bytes.length||!frame) return null;
-  const dimensions=canvas??frame;
-  if(!dimensions.width||!dimensions.height||dimensions.width>128||dimensions.height>128) return null;
-  if(canvas&&(frame.width>canvas.width||frame.height>canvas.height)) return null;
-  return dimensions;
-}
 export function inspectCustomEmojiImage(input) {
   if(typeof input!=='string'||input.length>Math.ceil(MAX_BYTES*4/3)+40) return {error:'INVALID_EMOJI_IMAGE'};
   const match=/^data:(image\/(?:png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
   if(!match) return {error:'UNSUPPORTED_EMOJI_FORMAT'};
   const bytes=Buffer.from(match[2],'base64');
   if(!bytes.length||bytes.length>MAX_BYTES||bytes.toString('base64')!==match[2]) return {error:'INVALID_EMOJI_IMAGE'};
-  const dimensions=match[1]==='image/png'?inspectPng(bytes):inspectWebp(bytes);
+  const dimensions=inspectPng(bytes);
   if(!dimensions) return {error:'INVALID_EMOJI_IMAGE'};
   return {bytes,mimeType:match[1],...dimensions};
 }
