@@ -1,81 +1,69 @@
-# MOMENTO API foundation (0.12.0)
+# MOMENTO backend
 
-This is an initial server implementation, not a deployed service or production-ready backend.
+Node.js 22+ API, PostgreSQL 17 schema, and local MP4 validation/storage adapter.
 
-## Implemented routes
+This is a deployable service foundation, **not yet a public production launch**. Production activation still depends on a Russian-located hosting/storage decision, real provider credentials and mail/SMS delivery, tested backup/restore, security and legal review, and live Android/API verification.
 
-- `GET /health` — process and PostgreSQL health.
-- `POST /v1/auth/session`, `POST /v1/auth/refresh`, `POST /v1/auth/logout`, `GET /v1/auth/me` — MOMENTO session lifecycle.
-- `GET /v1/spaces` — rooms of the authenticated user.
-- `GET /v1/discovery/spaces?q=...` — public room catalogue only; private and archived rooms are excluded.
-- `POST /v1/spaces/{spaceId}/join` — direct join for `OPEN` public rooms or create a pending request for `APPROVAL` rooms. `INVITE_ONLY` rooms reject catalogue joins.
-- `GET /v1/spaces/{spaceId}/join-requests` — pending requests for owner/admin/moderator.
-- `POST /v1/spaces/{spaceId}/join-requests/{requestId}/review` — approve/reject; approval rechecks age compatibility and blocks against room members.
-- `POST /v1/spaces` — create a room and owner membership in one transaction.
-- `POST /v1/spaces/{spaceId}/invites` — issue a cryptographically random invite; only its SHA-256 hash is stored; raw token is returned once. Owners, admins and moderators may create invites.
-- `DELETE /v1/spaces/{spaceId}/invites/{inviteId}` — revoke an invite. Only owners and admins may revoke it.
-- `POST /v1/invites/{token}/accept` — transactionally validate expiry/revocation/use limit, check block relations and age profiles, and add membership.
-- `GET /v1/spaces/{spaceId}/moments` — member-only chronological timeline, restricted to visible moments and ready media.
+## Main API capabilities in source
 
-## Local setup
+- MOMENTO-owned access/refresh sessions, refresh rotation and logout/revocation.
+- Google, Yandex and VK provider token validation adapters; email/phone OTP delivery adapters.
+- Authenticated room creation/listing, public discovery, join policies and approval requests.
+- Cryptographically random invite creation, acceptance and revocation.
+- Room timelines, custom roles/permissions, member removal, pinned moments and revisioned shared-film projects.
+- Server-authoritative video duration entitlements: Free 2 s, Plus 5 s, Pro 7 s, Pro Max 10 s.
+- Upload validation via FFmpeg/ffprobe and an on-disk media adapter.
 
-1. Install Node.js 22+ and Docker Compose.
-2. Start PostgreSQL: `docker compose up -d postgres` from this directory.
-3. Apply the migration from repository root:
+The Android client now reconciles local/server room metadata and can issue/share server-backed invitations; invite links open an Android deep link and accept membership. Remote moment timeline/media reconciliation is still incomplete. See the repository implementation log and PR checks for the exact current state.
 
-   `psql "postgresql://momento:momento_local_only@localhost:5432/momento" -f db/migrations/001_initial_schema.sql`
+Authentication schema history includes `002_auth_channels.sql`, `003_auth_session_hardening.sql` and `004_auth_provider_nonce.sql`; apply all numbered migrations in order with the migration runner.\n\n## Local development
 
-4. Copy `.env.example` to `.env`. Configure `PUBLIC_APP_URL`. Generate independent random values for `MOMENTO_JWT_SECRET` and `REFRESH_TOKEN_PEPPER`; never reuse the same secret or put either in the Android app. `JWT_ISSUER`, `JWT_AUDIENCE` and `JWT_JWKS_URL` are optional and only enable the legacy upstream OIDC bridge.
-5. Apply `db/migrations/001_initial_schema.sql`, `db/migrations/002_auth_channels.sql`, `db/migrations/003_auth_session_hardening.sql` and `db/migrations/004_auth_provider_nonce.sql` in order (the first migration is shown above). Export the variables from `.env` in your shell (the API intentionally does not load `.env` implicitly), then run `npm install`, `npm test`, `npm run check`, `npm start`.
+Requirements: Node.js 22+, Docker Engine/Compose, and (for upload validation) FFmpeg/ffprobe.
 
-### Authentication (0.13.0)
+1. Start PostgreSQL: `docker compose up -d postgres`.
+2. Copy `.env.example` to `.env`; configure independent secrets and provider/delivery settings as needed. The API does not auto-load `.env`; export variables in the shell or use a local env loader.
+3. Apply the numbered migrations to a fresh development database:
+   `DATABASE_URL="$DATABASE_URL" npm run migrate`
+4. Run checks:
+   `npm install --no-audit --no-fund`
+   `npm test`
+   `npm run check`
+5. Set `MOMENTO_MEDIA_DIR` to a writable persistent directory, then run `npm start`.
 
-Provider endpoints:
-- `POST /v1/auth/providers/google/nonce` issues a one-time five-minute nonce required by Google ID token sign-in.
-- `POST /v1/auth/providers/google` with `{ "idToken": "...", "deviceLabel": "Android" }`.
-- `POST /v1/auth/providers/yandex` with `{ "accessToken": "...", "deviceLabel": "Android" }`.
-- `POST /v1/auth/providers/vk` with `{ "accessToken": "...", "deviceLabel": "Android" }`.
-- `POST /v1/auth/otp/request` with `{ "contactType": "EMAIL|PHONE", "value": "..." }`.
-- `POST /v1/auth/otp/verify` with `{ "challengeId": "...", "code": "123456" }`.
-- `POST /v1/auth/link/otp/request` and `/verify` — link a verified email/phone to the currently authenticated MOMENTO account.
-- `POST /v1/auth/link/providers/{google|yandex|vk}` — link a provider identity from an active MOMENTO session after validating the provider token.
+The schema history includes `003_auth_session_hardening.sql` (refresh-token/session hardening) and the later numbered migrations through `020_push_notification_preferences.sql`. Review the SQL files in `db/migrations/` in order before applying them to any database with existing data.
 
-All successful channels create the same MOMENTO session format. Google ID tokens are validated against Google's signing keys and the configured server client ID. Yandex and VK access tokens are resolved by calling their profile APIs from the backend. Email/SMS codes are short-lived, HMAC-hashed and rate-limited; contact values are AES-256-GCM encrypted and indexed by a separate HMAC.
+The migration runner applies each numbered SQL file in a transaction, records its SHA-256 checksum, uses a PostgreSQL advisory lock, skips unchanged applied migrations, and stops if an applied migration's checksum has changed. It is safe to re-run on the same database. It is intended for a fresh database or a database whose schema history has been explicitly reconciled; do not point it at an existing production database without a reviewed migration plan.
 
-Set provider configuration on the backend only:
-`GOOGLE_SERVER_CLIENT_ID`, `YANDEX_CLIENT_ID`, `VK_CLIENT_ID`.
-OTP security keys: `OTP_HMAC_SECRET`, `CONTACT_HASH_SECRET`, `CONTACT_ENCRYPTION_KEY` (base64 for exactly 32 random bytes).
-Delivery adapters: `EMAIL_DELIVERY_URL`, `EMAIL_DELIVERY_API_KEY`, `SMS_DELIVERY_URL`, `SMS_DELIVERY_API_KEY`. The URLs must be HTTPS and accept the JSON contract documented in `.env.example`.
+## Production deployment preparation
 
-The Android sign-in screen is wired to the Google, Yandex and VK SDKs and to the OTP endpoints. Live sign-in still requires provider app registrations, matching client IDs, a deployed API and real email/SMS delivery credentials.
+See [DEPLOYMENT.md](DEPLOYMENT.md), [compose.production.yaml](compose.production.yaml), [Dockerfile](Dockerfile), and [.env.production.example](.env.production.example).
 
-### Authentication lifecycle (0.11.0)
+The Compose stack contains PostgreSQL, the API, a one-shot migration runner and Caddy HTTPS ingress. PostgreSQL and API ports are not published to the public host; Caddy is the public ingress. The API container includes FFmpeg and runs as the unprivileged Node user.
 
-- `POST /v1/auth/session` accepts a bearer token from the one upstream OIDC issuer configured by `JWT_ISSUER`, `JWT_AUDIENCE` and `JWT_JWKS_URL`. It provisions/maps the external `(issuer, subject)` identity and returns MOMENTO-owned tokens.
-- Protected API calls use only MOMENTO access tokens (HS256, 15-minute lifetime). The API checks the associated session row on each request, so logout/revocation takes effect immediately.
-- `POST /v1/auth/refresh` accepts `{ "refreshToken": "..." }`, rotates it transactionally, and invalidates the previous token. Reuse of a rotated token revokes active descendants in that rotation chain.
-- `POST /v1/auth/logout` revokes a session by its refresh token, including when the short-lived access token has expired. `GET /v1/auth/me` returns the current account summary.
-- Refresh tokens are random opaque values; only a peppered HMAC is stored in PostgreSQL. Keep the pepper and JWT secret in a managed secret store in production.
+The current media adapter stores videos on a Docker volume. That volume is persistent across container recreation but is **not** replicated object storage or a backup. Before launch, configure an approved Russian storage provider, private access, backup and tested restoration. Verify all storage and backup regions contractually.
 
-**Production activation is not complete:** dedicated Google, Yandex, VK and OTP routes are implemented, but they have not been verified against real registered apps, a live PostgreSQL deployment or actual mail/SMS vendors. Configure provider apps and delivery services, run migrations 001–004 and complete the production QA checklist before enabling public sign-in.
+## Required production configuration
 
-## Important safety and deployment gaps
+- `DATABASE_URL`
+- `PUBLIC_APP_URL` (public HTTPS host; the API serves a basic `/invite/{token}` landing page that opens the Android `momento://invite/{token}` deep link)
+- `MOMENTO_JWT_SECRET`, `MOMENTO_JWT_ISSUER`, `MOMENTO_JWT_AUDIENCE`
+- `REFRESH_TOKEN_PEPPER`
+- For RuStore Pay subscriptions: `RUSTORE_API_KEY_ID`, `RUSTORE_API_PRIVATE_KEY`, `RUSTORE_PACKAGE_NAME`, `RUSTORE_PRODUCT_PLUS_ID`, `RUSTORE_PRODUCT_PRO_ID`, `RUSTORE_PRODUCT_PRO_MAX_ID`, and `RUSTORE_USE_SANDBOX`.
+- `MOMENTO_MEDIA_DIR`
+- For Firebase Cloud Messaging: `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY` (service-account credentials); optionally `FCM_ACCESS_TOKEN` as a short-lived fallback.
+- For moderator access to the report queue: `MOMENTO_MODERATOR_USER_IDS` (comma-separated MOMENTO user UUIDs).
+- For email/phone OTP: `OTP_HMAC_SECRET`, `CONTACT_HASH_SECRET`, `CONTACT_ENCRYPTION_KEY`, and working HTTPS email/SMS delivery adapters.
+- For social sign-in: real Google/Yandex/VK app registrations and server-side credentials.
 
-- No development-header or anonymous authentication bypass exists. Dedicated provider routes validate provider-issued tokens; the legacy upstream OIDC bridge is optional.
-- Account onboarding must create and verify `user_age_profiles`; invite acceptance fails closed when the joining account has no age profile. The current same-age-band restriction is a conservative technical placeholder, **not** a final child-safety or legal policy.
-- Rate limiting, abuse detection, invite brute-force controls, audit events, moderation workflows, request tracing and production secrets management remain to be added before public exposure.
-- `PUBLIC_APP_URL` must point to an app-controlled invite landing page. The API does not host a web invite page.
-- The Android room transport remains HTTPS-only and is not yet wired into the room Compose screens. The authentication transport is wired into the sign-in screen.
-- No media upload/storage route is implemented in this increment. No public video URLs are generated.
-- The API does not yet implement idempotency-key persistence despite the broader API contract. Clients must not blindly retry non-idempotent create operations until that layer is added.
-- Configure TLS at the ingress/reverse proxy, restrict database network access, and use managed secrets in deployment.
+Never put server secrets in the Android app or source control. The Android build requires a public HTTPS API base URL for a live-auth build.
 
-The SQL migration is the source of truth for the current schema. Apply it to a disposable local database first; do not run it against production data without a reviewed migration plan.
+## Not launch-ready yet
 
+- Complete Android server-backed room flow, remote moment timeline/media reconciliation, sync/retry/offline conflict handling and media playback/download integration.
+- Russian object storage, lifecycle/retention, quota policy, off-host backups and restore drills.
+- Live provider/OTP delivery verification and complete account deletion/data export workflows.
+- RuStore Pay SDK and server-side V5 subscription validation are implemented. Live activation still requires the RuStore Console application/products, API key and a sandbox/production purchase test. Paid entitlements are never granted from client claims.
+- Production rate limiting, anti-abuse automation, staffed moderation operations and response SLAs, monitoring/alerting, audit/incident procedures.
+- Final legal/privacy/age-policy review and app-store readiness.
 
-### Authentication hardening (0.13.0)
-
-- OTP challenge reservation now takes a PostgreSQL advisory transaction lock per normalized contact before checking the resend/hourly counters and inserting the challenge. Concurrent requests for the same contact can no longer both pass the pre-insert rate-limit check.
-- Provider upstream throttling and transient HTTP statuses (408, 425, 429 and 5xx) are reported as temporary provider unavailability rather than invalid credentials.
-- The Android app schedules MOMENTO refresh before the access token expires while the app process is alive. Transient network/server errors are retried; a definitive 401 clears the invalid session.
-- This release still requires PostgreSQL integration tests, a real Android Gradle build, provider app credentials and live provider/delivery checks.
+Do not expose the API to public users until these gates and the end-to-end Android/server checks are complete.

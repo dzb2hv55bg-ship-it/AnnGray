@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.momento.app.data.LocalSpace
 
-/** Camera-first local home; never presents drafts as remotely published content. */
+/** Rooms-first home with a quick camera action; local drafts are never presented as published content. */
 @Composable
 fun LiveHomeScreen(
     rooms: List<LocalSpace>,
@@ -54,8 +54,8 @@ fun LiveHomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Твой момент — сейчас", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Живые истории по 2–5 секунд", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Комнаты", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Живые мини-влоги, истории и события", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -63,7 +63,7 @@ fun LiveHomeScreen(
                 MomentoPulsingRecordButton(isRecording = false, onClick = onRecord)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Записать момент", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("2–5 секунд — и воспоминание сохранено", style = MaterialTheme.typography.bodySmall,
+                    Text("Короткий видеомомент — и воспоминание сохранено", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -74,8 +74,8 @@ fun LiveHomeScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onMine) { Text("Мои комнаты") }
-                OutlinedButton(onClick = onCreate) { Text("+ Создать") }
+                Button(onClick = onCreate, shape = RoundedCornerShape(50)) { Text("＋ Создать комнату") }
+                OutlinedButton(onClick = onMine, shape = RoundedCornerShape(50)) { Text("Мои комнаты") }
             }
         }
         item {
@@ -101,7 +101,7 @@ fun LiveHomeScreen(
                 }
             }
         }
-        item { Text("Мои истории", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        item { Text("Твои комнаты", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         if (rooms.isNotEmpty()) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(rooms, key = { it.id }) { room ->
@@ -132,12 +132,14 @@ fun LiveHomeScreen(
             )
         }
         items(rooms.take(5), key = { it.id }) { room ->
-            Card(modifier = Modifier.fillMaxWidth().clickable { onOpen(room.id) }, shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(room.name, style = MaterialTheme.typography.titleMedium)
-                    Text(if (room.visibility == "PRIVATE") "Личная история · на устройстве" else "Комната · на устройстве", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            MomentoRoomTile(
+                title = room.name,
+                description = room.description,
+                metadata = "${room.topic} · ${if (room.visibility == "PUBLIC") "Открытая" else if (room.visibility == "LINK") "По ссылке" else "Личная"}",
+                onClick = { onOpen(room.id) },
+                footer = if (room.status == "PUBLISHED") "Опубликована" else "Черновик · хранится на устройстве",
+                iconEmoji = room.iconEmoji
+            )
         }
     }
     }

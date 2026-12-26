@@ -34,7 +34,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 id TEXT NOT NULL PRIMARY KEY,
                 local_path TEXT NOT NULL UNIQUE,
                 captured_at_ms INTEGER NOT NULL,
-                duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 5000),
+                duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
                 byte_size INTEGER NOT NULL CHECK(byte_size > 0),
                 upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
                 upload_request_id TEXT UNIQUE,
@@ -57,6 +57,43 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
             db.execSQL("UPDATE moments SET upload_state = 'FAILED' WHERE upload_state = 'UPLOADING'")
         }
         if (oldVersion < 3) addSyncColumns(db)
+        if (oldVersion < 4) expandDurationConstraint(db)
+    }
+
+    private fun expandDurationConstraint(db: SQLiteDatabase) {
+        // SQLite cannot alter a CHECK constraint in place. Rebuild the table while
+        // preserving every indexed moment and all pending upload/sync metadata.
+        db.execSQL(
+            """CREATE TABLE moments_new (
+                id TEXT NOT NULL PRIMARY KEY,
+                local_path TEXT NOT NULL UNIQUE,
+                captured_at_ms INTEGER NOT NULL,
+                duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
+                byte_size INTEGER NOT NULL CHECK(byte_size > 0),
+                upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
+                upload_request_id TEXT,
+                remote_moment_id TEXT,
+                created_at_ms INTEGER NOT NULL,
+                sync_room_id TEXT,
+                sync_phase TEXT NOT NULL DEFAULT 'LOCAL_ONLY'
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """INSERT INTO moments_new (
+                id, local_path, captured_at_ms, duration_ms, byte_size,
+                upload_state, upload_request_id, remote_moment_id, created_at_ms,
+                sync_room_id, sync_phase
+            )
+            SELECT id, local_path, captured_at_ms, duration_ms, byte_size,
+                upload_state, upload_request_id, remote_moment_id, created_at_ms,
+                sync_room_id, sync_phase
+            FROM moments""".trimIndent()
+        )
+        db.execSQL("DROP TABLE moments")
+        db.execSQL("ALTER TABLE moments_new RENAME TO moments")
+        db.execSQL("CREATE INDEX index_moments_captured_at ON moments(captured_at_ms DESC)")
+        db.execSQL("CREATE INDEX index_moments_upload_state ON moments(upload_state)")
+        db.execSQL("CREATE UNIQUE INDEX index_moments_request_id ON moments(upload_request_id)")
     }
 
     private fun addSyncColumns(db: SQLiteDatabase) {
@@ -90,7 +127,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
     @Synchronized
     fun insertMoment(file: File, durationMillis: Long, capturedAtMillis: Long = System.currentTimeMillis()): LocalMoment {
         require(file.exists() && file.isFile && file.length() > 0L) { "Video file is missing or empty" }
-        require(durationMillis in MIN_DURATION_MS..MAX_DURATION_MS) { "Moment duration must not exceed 5 seconds" }
+        require(durationMillis in MIN_DURATION_MS..MAX_DURATION_MS) { "Moment duration must be between 2 and 10 seconds" }
         val values = ContentValues().apply {
             put("id", UUID.randomUUID().toString())
             put("local_path", file.absolutePath)
@@ -126,14 +163,38 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
             while (cursor.moveToNext()) indexed += cursor.getString(0)
         }
         var recovered = 0
-        directory.listFiles()?.filter { it.isFile && it.name.matches(Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")) && it.absolutePath !in indexed }
-            ?.forEach { file ->
-                if (file.length() == 0L) return@forEach
-                val retriever = android.media.MediaMetadataRetriever()
-                val duration = try {
-                    retriever.setDataSource(file.absolutePath)
-                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
+        val files = directory.listFiles().orEmpty()
+        val pendingPattern = Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.pending")
+        val finalPattern = Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")
+        val staleAfterMs = 24L * 60L * 60L * 1000L
+        fun readDuration(file: File): Long? {
+            if (!file.isFile || file.length() == 0L) return null
+            val retriever = android.media.MediaMetadataRetriever()
+            return try {
+                retriever.setDataSource(file.absolutePath)
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            } catch (_: Exception) { null } finally { runCatching { retriever.release() } }
+        }
+
+        // CameraX writes to .pending until Finalize. A process can die after the
+        // container is finalized but before the atomic rename, so validate and
+        // promote recoverable pending files instead of deleting them on sight.
+        files.filter { it.isFile && pendingPattern.matches(it.name) }.forEach { pending ->
+            val duration = readDuration(pending)
+            val finalFile = File(directory, pending.name.removeSuffix(".pending") + ".mp4")
+            if (duration != null && duration in MIN_DURATION_MS..MAX_DURATION_MS &&
+                !finalFile.exists() && pending.renameTo(finalFile)) {
+                if (runCatching { insertMoment(finalFile, duration, finalFile.lastModified()) }.isSuccess) recovered++
+            } else if (System.currentTimeMillis() - pending.lastModified() >= staleAfterMs) {
+                // Invalid/incomplete recordings are retained for a grace period
+                // to avoid deleting a file during transient metadata-read failures.
+                pending.delete()
+            }
+        }
+
+        files.filter { it.isFile && finalPattern.matches(it.name) && it.absolutePath !in indexed }
+            .forEach { file ->
+                val duration = readDuration(file)
                 if (duration != null && duration in MIN_DURATION_MS..MAX_DURATION_MS) {
                     // Never remove the file if indexing fails; it can be retried on next launch.
                     if (runCatching { insertMoment(file, duration, file.lastModified()) }.isSuccess) recovered++
@@ -148,14 +209,17 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         val staleIds = mutableListOf<String>()
         readableDatabase.query(
             "moments",
-            arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id"),
+            arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id", "sync_room_id"),
             null, null, null, null, "captured_at_ms DESC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val path = cursor.getString(1)
                 // Remove stale index entries if the user or OS removed a local file.
                 if (!File(path).isFile) {
-                    staleIds += cursor.getString(0)
+                    // Preserve remote identity and room-sync metadata even if the
+                    // local bytes were removed; otherwise a later sync pass could
+                    // lose the only mapping needed to attach an already-uploaded clip.
+                    if (cursor.isNull(7) && cursor.isNull(8)) staleIds += cursor.getString(0)
                     continue
                 }
                 result += LocalMoment(
@@ -228,6 +292,28 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         check(updated == 1) { "Upload completion mismatch" }
     }
 
+    /** Sync lookup retains metadata even when the local video file is missing. */
+    @Synchronized
+    fun getMomentForSync(momentId: String): LocalMoment? {
+        return readableDatabase.query(
+            "moments",
+            arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id"),
+            "id = ?", arrayOf(momentId), null, null, null
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            LocalMoment(
+                id = cursor.getString(0),
+                localPath = cursor.getString(1),
+                capturedAtMillis = cursor.getLong(2),
+                durationMillis = cursor.getLong(3),
+                byteSize = cursor.getLong(4),
+                uploadState = cursor.getString(5),
+                uploadRequestId = if (cursor.isNull(6)) null else cursor.getString(6),
+                remoteMomentId = if (cursor.isNull(7)) null else cursor.getString(7)
+            )
+        }
+    }
+
     /** Recover interrupted uploads without creating a new idempotency key. */
     @Synchronized
     fun recoverInterruptedUploads() {
@@ -247,7 +333,7 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
 
     companion object {
         const val MIN_DURATION_MS = 2_000L
-        const val MAX_DURATION_MS = 5_000L
+        const val MAX_DURATION_MS = 10_000L
         const val UPLOAD_LOCAL_ONLY = "LOCAL_ONLY"
         const val UPLOAD_QUEUED = "QUEUED"
         const val UPLOAD_UPLOADING = "UPLOADING"
@@ -264,6 +350,6 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
                 .joinToString("") { "%02x".format(it) }
             return "momento_local_${digest}.db"
         }
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
     }
 }

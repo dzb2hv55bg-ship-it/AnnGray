@@ -1,3 +1,4 @@
+import { hasSpacePermission } from './space-permissions.js';
 import { createInviteToken, hashInviteToken } from './security.js';
 
 const SPACE_KINDS = new Set(['CIRCLE', 'INTEREST_ROOM']);
@@ -40,7 +41,8 @@ export async function createSpace(pool, userId, input, clientRoomId = null) {
     );
     const space = result.rows[0];
     await client.query(
-      `INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'OWNER')`,
+      `INSERT INTO space_members (space_id, user_id, role, role_id)
+       SELECT $1,$2,'OWNER',id FROM space_roles WHERE space_id=$1 AND role_key='OWNER'`,
       [space.id, userId],
     );
     if (clientRoomId) await client.query(`INSERT INTO room_creation_keys(user_id,client_room_id,space_id) VALUES($1,$2,$3)`,[userId,clientRoomId,space.id]);
@@ -76,12 +78,10 @@ export async function createInvite(pool, userId, spaceId, expiresInHours, maxUse
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const membership = await client.query(
-      `SELECT sm.role FROM space_members sm JOIN spaces s ON s.id = sm.space_id
-        WHERE sm.space_id = $1 AND sm.user_id = $2 AND s.archived_at IS NULL FOR SHARE OF sm`,
-      [spaceId, userId],
-    );
-    if (!membership.rowCount || !['OWNER', 'ADMIN', 'MODERATOR'].includes(membership.rows[0].role)) {
+    const roomLock=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!roomLock.rowCount){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const allowed = await hasSpacePermission(client,userId,spaceId,'members.invite');
+    if (!allowed) {
       await client.query('ROLLBACK');
       return { error: 'FORBIDDEN' };
     }
@@ -105,13 +105,10 @@ export async function revokeInvite(pool, userId, spaceId, inviteId) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const permission = await client.query(
-      `SELECT sm.role FROM space_members sm JOIN spaces s ON s.id = sm.space_id
-        WHERE sm.space_id = $1 AND sm.user_id = $2 AND s.archived_at IS NULL
-        FOR SHARE OF sm`,
-      [spaceId, userId],
-    );
-    if (!permission.rowCount || !['OWNER', 'ADMIN'].includes(permission.rows[0].role)) {
+    const roomLock=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!roomLock.rowCount){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const allowed = await hasSpacePermission(client,userId,spaceId,'invites.manage');
+    if (!allowed) {
       await client.query('ROLLBACK');
       return { error: 'FORBIDDEN' };
     }
@@ -177,7 +174,8 @@ export async function acceptInvite(pool, userId, token) {
     }
 
     const membershipInsert = await client.query(
-      `INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'MEMBER')
+      `INSERT INTO space_members (space_id, user_id, role, role_id)
+       SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'
        ON CONFLICT (space_id, user_id) DO NOTHING`,
       [invite.space_id, userId],
     );
@@ -288,7 +286,9 @@ export async function joinPublicSpace(pool, userId, spaceId) {
       await client.query('ROLLBACK');
       return { error: 'JOIN_POLICY_UNAVAILABLE' };
     }
-    await client.query(`INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'MEMBER') ON CONFLICT DO NOTHING`, [spaceId, userId]);
+    await client.query(`INSERT INTO space_members (space_id, user_id, role, role_id)
+       SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'
+       ON CONFLICT DO NOTHING`, [spaceId, userId]);
     await client.query('COMMIT');
     return { spaceId, joined: true, alreadyMember: false };
   } catch (error) {
@@ -300,11 +300,7 @@ export async function joinPublicSpace(pool, userId, spaceId) {
 }
 
 export async function listJoinRequests(pool, userId, spaceId) {
-  const permission = await pool.query(
-    `SELECT 1 FROM space_members WHERE space_id = $1 AND user_id = $2 AND role IN ('OWNER', 'ADMIN', 'MODERATOR')`,
-    [spaceId, userId],
-  );
-  if (!permission.rowCount) return { error: 'FORBIDDEN' };
+  if (!await hasSpacePermission(pool,userId,spaceId,'members.review')) return { error: 'FORBIDDEN' };
   const result = await pool.query(
     `SELECT jr.id, jr.user_id, u.display_name, jr.status, jr.created_at
        FROM join_requests jr JOIN users u ON u.id = jr.user_id
@@ -319,11 +315,10 @@ export async function reviewJoinRequest(pool, userId, spaceId, requestId, decisi
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const permission = await client.query(
-      `SELECT role FROM space_members WHERE space_id = $1 AND user_id = $2 AND role IN ('OWNER', 'ADMIN', 'MODERATOR') FOR SHARE`,
-      [spaceId, userId],
-    );
-    if (!permission.rowCount) {
+    const roomLock=await client.query('SELECT id FROM spaces WHERE id=$1 AND archived_at IS NULL FOR UPDATE',[spaceId]);
+    if(!roomLock.rowCount){await client.query('ROLLBACK');return {error:'FORBIDDEN'};}
+    const allowed = await hasSpacePermission(client,userId,spaceId,'members.review');
+    if (!allowed) {
       await client.query('ROLLBACK');
       return { error: 'FORBIDDEN' };
     }
@@ -352,7 +347,9 @@ export async function reviewJoinRequest(pool, userId, spaceId, requestId, decisi
         await client.query('ROLLBACK');
         return age;
       }
-      await client.query(`INSERT INTO space_members (space_id, user_id, role) VALUES ($1, $2, 'MEMBER') ON CONFLICT DO NOTHING`, [spaceId, applicantId]);
+      await client.query(`INSERT INTO space_members (space_id, user_id, role, role_id)
+       SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'
+       ON CONFLICT DO NOTHING`, [spaceId, applicantId]);
     }
     await client.query(`UPDATE join_requests SET status = $3 WHERE id = $1 AND space_id = $2`, [requestId, spaceId, decision]);
     await client.query('COMMIT');
@@ -377,7 +374,9 @@ export function validateTimelineCursor(before, beforeId) {
 
 export async function getRoomTimeline(pool, userId, spaceId, before, beforeId, limit) {
   const member = await pool.query(
-    `SELECT 1 FROM spaces s WHERE s.id=$1 AND s.archived_at IS NULL AND
+    `SELECT s.owner_id,
+       EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2) AS is_member
+       FROM spaces s WHERE s.id=$1 AND s.archived_at IS NULL AND
        (EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2)
         OR (s.visibility='PUBLIC' AND s.published_at IS NOT NULL))
        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
@@ -385,6 +384,8 @@ export async function getRoomTimeline(pool, userId, spaceId, before, beforeId, l
          (b.blocker_id=s.owner_id AND b.blocked_id=$2))`, [spaceId, userId],
   );
   if (!member.rowCount) return { error: 'FORBIDDEN' };
+  if (member.rows[0].is_member && member.rows[0].owner_id !== userId &&
+      !await hasSpacePermission(pool,userId,spaceId,'timeline.read')) return { error: 'FORBIDDEN' };
   const result = await pool.query(
     `SELECT mo.id, mo.owner_id, mo.captured_at::text AS captured_at, mo.duration_ms, mo.caption,
             u.display_name

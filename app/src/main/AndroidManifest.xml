@@ -12,12 +12,31 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Momento">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+        <meta-data android:name="console_app_id_value" android:value="@string/rustore_console_app_id" />
+        <meta-data android:name="sdk_pay_scheme_value" android:value="@string/rustore_pay_scheme" />
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="ru.momento.app.OPEN_ROOM" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="momento" android:host="invite" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="momento-pay" />
             </intent-filter>
         </activity>
         <receiver android:name=".data.RoomAlarmReceiver" android:exported="false" />

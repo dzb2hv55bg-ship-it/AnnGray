@@ -15,7 +15,9 @@ camera = (ROOT / "app/src/main/java/ru/momento/app/ui/CameraScreen.kt").read_tex
 database = (ROOT / "app/src/main/java/ru/momento/app/data/LocalMomentDatabase.kt").read_text()
 spaces = (ROOT / "app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt").read_text()
 ui = (ROOT / "app/src/main/java/ru/momento/app/ui/MomentoApp.kt").read_text()
-assert "duration in 2_000L..5_000L" in camera
+assert "duration in 2_000L..effectiveMaxDurationMs" in camera
+assert "maxDurationMs: Long = 2000L" in camera
+assert "MAX_DURATION_MS = 10_000L" in database
 assert "durationMillis in MIN_DURATION_MS..MAX_DURATION_MS" in database
 assert "CREATE TABLE moments" in database
 assert "CREATE TABLE spaces" in spaces
@@ -99,20 +101,20 @@ conn.executescript("""CREATE TABLE moments (
     id TEXT NOT NULL PRIMARY KEY,
     local_path TEXT NOT NULL UNIQUE,
     captured_at_ms INTEGER NOT NULL,
-    duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 5000),
+    duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
     byte_size INTEGER NOT NULL CHECK(byte_size > 0),
     upload_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY',
     created_at_ms INTEGER NOT NULL
 );
 CREATE INDEX index_moments_captured_at ON moments(captured_at_ms DESC);
 CREATE INDEX index_moments_upload_state ON moments(upload_state);""")
-conn.execute("INSERT INTO moments VALUES (?,?,?,?,?,?,?)", ("ok", "/tmp/ok.mp4", 1, 5000, 1, "LOCAL_ONLY", 1))
+conn.execute("INSERT INTO moments VALUES (?,?,?,?,?,?,?)", ("ok", "/tmp/ok.mp4", 1, 10000, 1, "LOCAL_ONLY", 1))
 try:
-    conn.execute("INSERT INTO moments VALUES (?,?,?,?,?,?,?)", ("bad", "/tmp/bad.mp4", 2, 5001, 1, "LOCAL_ONLY", 2))
+    conn.execute("INSERT INTO moments VALUES (?,?,?,?,?,?,?)", ("bad", "/tmp/bad.mp4", 2, 10001, 1, "LOCAL_ONLY", 2))
 except sqlite3.IntegrityError:
     pass
 else:
-    raise AssertionError("SQLite accepted a moment longer than five seconds")
+    raise AssertionError("SQLite accepted a moment longer than ten seconds")
 
 conn_spaces = sqlite3.connect(":memory:")
 conn_spaces.executescript("""CREATE TABLE spaces (
@@ -130,7 +132,7 @@ except sqlite3.IntegrityError:
 else:
     raise AssertionError("SQLite accepted an empty room name")
 
-print("MOMENTO checks passed: Android structure, 5-second policy, local DBs, backend auth routes, provider adapters syntax and backend unit tests.")
+print("MOMENTO checks passed: Android structure, 10-second schema ceiling with server tier limits, local DBs, backend auth routes, provider adapters syntax and backend unit tests.")
 print("Note: this does not replace Android Gradle compilation or physical-device tests.")
 
 # Avatar must remain an opt-in local preview with no implicit upload.
@@ -188,3 +190,32 @@ assert "onSave(name.trim(), description.trim(), visibility, topic, icon)" in roo
 assert 'LaunchedEffect(database, selectedTab)' in ui
 assert 'database.getMoments()' in ui
 assert 'latest != savedMoments.toList()' in ui
+
+
+# Private/shared rooms must synchronize explicit moment attachments without publishing publicly.
+assert "rooms.momentsForRoom(room.id).isNotEmpty()" in worker
+assert "room.remoteId.isNullOrBlank()" in worker
+assert "needsRoomMetadataSync" in ui
+assert 'if (room.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"' in worker
+assert "client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)" in worker
+assert "database.setRoomSyncPhase(local.id,\"DONE\")" in worker
+
+# Shared timeline metadata survives restarts; video bytes are cached on demand.
+spaces_db = (ROOT / "app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt").read_text()
+room_screen = (ROOT / "app/src/main/java/ru/momento/app/ui/RoomMomentsScreen.kt").read_text()
+assert "CREATE TABLE IF NOT EXISTS remote_room_moments" in spaces_db
+assert "cachedRemoteMoments(room.id)" in room_screen
+assert "cacheRemoteMoments(room.id" in room_screen
+assert "downloadMomentVideo(token, moment.id, cacheFile)" in room_screen
+assert "remoteCursor" in room_screen
+assert "DATABASE_VERSION = 9" in spaces_db
+
+
+# Camera crash-safety: only finalized clips may enter archive recovery.
+assert 'moment_$stamp.pending' in camera
+assert 'moment_$stamp.mp4' in camera
+assert 'output.renameTo(finalOutput)' in camera
+assert 'FileOutputOptions.Builder(output)' in camera
+assert 'moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\\\.pending' in database
+assert 'moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\\\.mp4' in database
+assert 'output.renameTo(finalOutput)' in camera

@@ -260,3 +260,66 @@ Android `MomentoApiClient.uploadMoment` streams a local MP4 using fixed-length H
 
 ## 0.30.0
 Added idempotent video uploads via existing upload_idempotency schema, stable Android request ID parameter, replay checks and regression tests.
+
+
+
+## 0.55.x — shared room timeline playback (in progress)
+
+### Added to source
+- The Android room screen now requests the authenticated server room timeline and supports refreshing and cursor-based loading of additional pages.
+- Server moments created by other room members are shown separately from moments already present in the local room index.
+- Remote MP4 playback downloads into an app-private cache partitioned by local account and room; cached clips can be replayed without another download.
+- The player uses the existing Media3/ExoPlayer implementation and MOMENTO's current screen styling.
+- The offline-first architecture reference was reviewed and recorded: Android Now in Android, Apache-2.0, exact upstream commit `2982e63cb691ad49cd009aab43dc206fee6699c2`. No source code was copied.
+
+### Remaining limitations
+- Remote timeline metadata is now persisted in the account-scoped local room database and restored before attempting network refresh. First-page refresh replaces stale cached rows; subsequent pages append/upsert.
+- Remote clips are cached after explicit playback/download; there is not yet a background prefetch policy, cache quota/eviction policy, or account-deletion cache cleanup.
+- Multi-device comments, reactions and chat still need their server-backed Android integration; local room chat/comments are not proof of cross-device synchronization.
+
+## 0.54.x — room collaboration, invitation and deployment preparation (in progress)
+
+### Added to source
+- Server-authoritative entitlement lookup and video upload duration enforcement: Free 2 s, Plus 5 s, Pro 7 s, Pro Max 10 s.
+- Per-room custom roles and permission checks, protected owner role, member removal, pinned moments and revisioned shared-film project schema/API.
+- Android room reminder target selection using the existing local alarm scheduler.
+- Authenticated local/server room reconciliation using stable local room UUIDs as server idempotency keys; remote room metadata is imported into the offline room index.
+- Server-backed room creation and invite issuance from Android, with the native share sheet instead of a fake local invitation code.
+- Basic HTTPS invite landing page and Android custom-scheme invite deep-link registration/acceptance.
+- Production Dockerfile, Compose stack (PostgreSQL/API/Caddy), checksum-tracked migration runner, environment template and deployment guide.
+
+### Important limitations
+- The invite acceptance flow joins the account and imports room metadata, but remote moment timeline/media download and offline timeline reconciliation are not yet complete.
+- Shared film UI/schema exists, but actual multi-device render/export and licensed music delivery need further integration and validation.
+- The API media adapter currently uses a persistent local Docker volume. Russian object storage, lifecycle/retention, quota policy, off-host backups and restore drills are not configured.
+- OAuth app credentials, email/SMS delivery services, payment verification, production rate limits/abuse controls, moderation operations and legal/privacy/age-policy review remain launch gates.
+- The production Compose template does not prove that the selected VPS, database, video storage or backups are located in Russia.
+
+### Validation status
+- CI failures were inspected and corrected iteratively: backend member-removal test imports/expectations, pinned-moment SQL assertion regex, migration collision with the legacy room_film_clips table, migration runner SQL delimiter, and stale README invariant.
+- The latest branch-head Android and quality-gate runs must be checked before declaring a successful build. Physical-device and live-server tests have not been performed.
+
+
+### Follow-up: private-room sync and offline shared timelines
+- The WorkManager queue now synchronizes explicitly attached moments for private and public rooms. It creates private server rooms when needed, attaches uploaded moment IDs idempotently and keeps public publication behind the explicit publish action.
+- Permanently failed moment uploads no longer get silently re-queued forever by the room attachment loop.
+- The room editor already had a cursor-paged remote timeline and on-demand Media3 playback cache; the account-scoped SQLite room index now persists remote timeline metadata so previously loaded rooms can still display cached entries offline. Video bytes remain cached in app-private storage after playback/download.
+- The initial implementation of a second timeline importer was removed after inspection showed the room screen already owned paging and media caching. The existing path is now the single source of truth.
+
+
+## 0.56.x — crash-safe media finalization and storage reconciliation (in progress)
+
+### Implemented in source
+- Backend media uploads stage temporary files inside the configured media directory, keeping staging and final paths on the same filesystem for atomic rename.
+- The backend flushes the staged video file before rename and flushes the media directory entry before attempting the PostgreSQL commit, reducing the power-loss window on supported Linux filesystems.
+- Backend cleanup now distinguishes failures before the final database commit from an ambiguous final COMMIT result. If the final commit was attempted but its acknowledgement was lost, the published media file is retained for reconciliation instead of risking deletion of a file already referenced by PostgreSQL.
+- Added a regression test for the ambiguous-COMMIT retention behavior.
+- Added a conservative backend media recovery command. It defaults to dry-run, only considers MOMENTO-named temporary files and UUID MP4 objects older than 24 hours, checks database references, and requires an explicit `--apply` flag before deletion.
+- Android local capture recovery now attempts to validate and promote finalized CameraX clips left with a `.pending` extension after process death. Invalid pending files receive a 24-hour grace period before cleanup; recoverable clips are indexed without discarding the original bytes if indexing fails.
+- Local archive cleanup now preserves database rows that still carry a remote moment ID or room-sync link when local bytes are missing. The room worker reads those sync records independently of the local archive listing and marks a missing, not-yet-uploaded source as failed instead of retrying it indefinitely.
+
+### Validation status
+- Changes are committed to the working branch.
+- GitHub Actions runs for the latest working-branch commits were not returned by the workflow-run lookup; CI success is therefore not confirmed for this increment.
+- The Android recovery path has not yet been compiled or exercised on a physical device in this increment.
+- The backend recovery command has not been run against a deployed PostgreSQL/media volume. Its first production use must be dry-run only, followed by manual review before any `--apply` execution.

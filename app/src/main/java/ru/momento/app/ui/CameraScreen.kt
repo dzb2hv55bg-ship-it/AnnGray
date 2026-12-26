@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import android.os.StatFs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -52,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +74,7 @@ fun CameraScreen(
     roomNames: List<Pair<String, String>> = emptyList(),
     verifiedOwnerId: String,
     selectedRoomId: String? = null,
+    maxDurationMs: Long = 2000L,
     onRoomSelected: (String) -> Unit = {},
     onSaved: (File, Long) -> Unit,
     onClose: () -> Unit
@@ -79,6 +82,9 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+    val cameraWorkScope = rememberCoroutineScope()
+    val maxDurationSeconds = (maxDurationMs / 1000L).toInt().coerceIn(2, 10)
+    val effectiveMaxDurationMs = maxDurationSeconds * 1000L
     var hasCameraPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -100,7 +106,7 @@ fun CameraScreen(
     var startedAt by remember { mutableStateOf(0L) }
     var activeOutput by remember { mutableStateOf<File?>(null) }
     val cancelledPaths = remember { mutableSetOf<String>() }
-    var secondsLeft by remember { mutableIntStateOf(5) }
+    var secondsLeft by remember { mutableIntStateOf(2) }
     var secondsElapsed by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf(MomentoFilter.NONE) }
@@ -131,22 +137,27 @@ fun CameraScreen(
 
     var countdown by remember { mutableIntStateOf(0) }
     var gridVisible by remember { mutableStateOf(true) }
-    var holdToRecord by remember { mutableStateOf(true) }
+    var countdownEnabled by remember { mutableStateOf(true) }
     var pendingAutoStart by remember { mutableStateOf(false) }
     fun startRecording() {
         if (isBusy) return
         val capture = videoCapture ?: return
+        // Freeze the selected filter for this capture; UI state may change before Finalize.
+        val filterForRecording = selectedFilter
         val directory = File(context.filesDir, "moments_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(verifiedOwnerId).removeSuffix(".db")}").apply { mkdirs() }
         if (!directory.isDirectory || StatFs(directory.absolutePath).availableBytes < 30L * 1024 * 1024) {
             errorMessage = "Недостаточно места для записи момента."
             return
         }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-        val output = File(directory, "moment_$stamp.mp4")
+        // CameraX writes to a non-recoverable staging name. Only a successfully
+        // finalized and duration-checked recording is atomically promoted to .mp4.
+        val output = File(directory, "moment_$stamp.pending")
+        val finalOutput = File(directory, "moment_$stamp.mp4")
         val options = FileOutputOptions.Builder(output).build()
         errorMessage = null
         secondsElapsed = 0
-        secondsLeft = 5
+        secondsLeft = maxDurationSeconds
         isBusy = true
         activeOutput = output
         try {
@@ -158,11 +169,11 @@ fun CameraScreen(
                     is VideoRecordEvent.Finalize -> {
                         isRecording = false
                         recording = null
-                        isBusy = false
                         activeOutput = null
                         if (cancelledPaths.remove(output.absolutePath)) {
                             output.delete()
                             errorMessage = "Запись отменена"
+                            isBusy = false
                         } else if (!event.hasError() && output.exists() && output.length() > 0L) {
                             val retriever = MediaMetadataRetriever()
                             val duration = try {
@@ -170,21 +181,36 @@ fun CameraScreen(
                                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                             } catch (_: Exception) { null }
                             finally { try { retriever.release() } catch (_: Exception) { } }
-                            if (duration != null && duration in 2_000L..5_000L) {
-                                try {
-                                    val finalFile = if (selectedFilter != MomentoFilter.NONE) {
-                                        kotlinx.coroutines.runBlocking { ru.momento.app.ui.MomentoFilterExporter.apply(context, output, selectedFilter) }
-                                    } else output
-                                    onSaved(finalFile, duration)
+                            if (duration != null && duration in 2_000L..effectiveMaxDurationMs &&
+                                !finalOutput.exists() && output.renameTo(finalOutput)) {
+                                // The same-directory rename is atomic: crash recovery can only
+                                // discover the final name after CameraX has finalized the file.
+                                cameraWorkScope.launch {
+                                    try {
+                                        val savedFile = if (filterForRecording != MomentoFilter.NONE) {
+                                            ru.momento.app.ui.MomentoFilterExporter.apply(context, finalOutput, filterForRecording)
+                                        } else finalOutput
+                                        onSaved(savedFile, duration)
+                                        // The filtered export is now indexed; remove its unfiltered source
+                                        // only after the save callback succeeds, so failures remain recoverable.
+                                        if (savedFile != finalOutput) finalOutput.delete()
+                                    } catch (e: Exception) {
+                                        errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${finalOutput.name}"
+                                    } finally {
+                                        isBusy = false
+                                    }
                                 }
-                                catch (e: Exception) { errorMessage = "Момент сохранён на устройстве, но не добавлен в очередь. Файл сохранён: ${output.name}" }
                             } else {
                                 output.delete()
-                                errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                errorMessage = if (duration == null || duration !in 2_000L..effectiveMaxDurationMs)
+                                    "Видео не прошло проверку длительности. Попробуй записать ещё раз."
+                                else "Не удалось безопасно завершить сохранение видео."
+                                isBusy = false
                             }
                         } else {
                             output.delete()
                             errorMessage = "Не удалось сохранить видео. Попробуй ещё раз."
+                            isBusy = false
                         }
                     }
                 }
@@ -214,9 +240,9 @@ fun CameraScreen(
         if (isRecording) {
             while (isRecording) {
                 val elapsed = SystemClock.elapsedRealtime() - startedAt
-                secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(5)
-                secondsLeft = (5 - secondsElapsed).coerceAtLeast(0)
-                if (elapsed >= 4_800L) {
+                secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(maxDurationSeconds)
+                secondsLeft = (maxDurationSeconds - secondsElapsed).coerceAtLeast(0)
+                if (elapsed >= effectiveMaxDurationMs) {
                     recording?.stop()
                     break
                 }
@@ -236,7 +262,7 @@ fun CameraScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Закрыть") }
-            Text(if (isRecording) "Запись: ${secondsLeft}с" else "Момент 2–5 секунд", color = Color.White)
+            Text(if (isRecording) "Запись: ${secondsLeft}с" else "Момент 2–$maxDurationSeconds секунд", color = Color.White)
         }
 
         if (!isBusy && roomNames.isNotEmpty()) {
@@ -324,21 +350,21 @@ fun CameraScreen(
         MomentoRecordingStatus(isRecording, secondsElapsed)
         if (isRecording) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MomentoRecordProgressRing(progress = secondsElapsed / 5f)
+                MomentoRecordProgressRing(progress = secondsElapsed.toFloat() / maxDurationSeconds.toFloat())
             }
         }
         Text(if (isRecording) "Не закрывай камеру до сохранения" else "Только камера · без загрузки готовых видео",
             color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
-                OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (holdToRecord) "Удержание" else "Тап") }
+                OutlinedButton(onClick = { countdownEnabled = !countdownEnabled }) { Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера") }
             }
             MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
             Button(
                 onClick = {
                     if (isBusy) return@Button
                     if (videoCapture == null) return@Button
-                    if (holdToRecord && countdown == 0 && !isRecording) {
+                    if (countdownEnabled && countdown == 0 && !isRecording) {
                         pendingAutoStart = true
                         countdown = 3
                         return@Button

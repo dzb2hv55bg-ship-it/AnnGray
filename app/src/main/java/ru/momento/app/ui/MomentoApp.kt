@@ -80,7 +80,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class Tab(val label: String) {
-    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления")
+    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы"), MODERATION("Модерация")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,7 +88,13 @@ private enum class Tab(val label: String) {
 fun MomentoApp() {
     val launchActivity = LocalContext.current as? android.app.Activity
     val initialRoom = launchActivity?.intent?.getStringExtra("record_room_id")
-    var selectedTab by rememberSaveable { mutableStateOf(if (initialRoom != null) Tab.RECORD else Tab.SPACES) }
+        ?: launchActivity?.intent?.getStringExtra("deep_link")?.removePrefix("momento://room/")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+    val initialInviteToken = launchActivity?.intent?.data
+        ?.takeIf { it.scheme == "momento" && it.host == "invite" }?.lastPathSegment
+    var pendingInviteToken by rememberSaveable {
+        mutableStateOf(initialInviteToken?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{40,64}")) })
+    }
+    var selectedTab by rememberSaveable { mutableStateOf(Tab.SPACES) }
     var archiveError by rememberSaveable { mutableStateOf<String?>(null) }
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -274,21 +280,47 @@ fun MomentoApp() {
     val spacesDatabase = remember(context, accountId) { LocalSpaceDatabase(context, accountId) }
     val savedMoments = remember(accountId) { mutableStateListOf<LocalMoment>() }
     val uploadClient = remember { MomentoApiClient() }
+    var maxMomentDurationMs by remember(accountId) { mutableStateOf(2000) }
+    LaunchedEffect(authSession?.accessToken, localMode, accountId) {
+        maxMomentDurationMs = 2000
+        val token = authSession?.accessToken ?: return@LaunchedEffect
+        if (localMode) return@LaunchedEffect
+        maxMomentDurationMs = runCatching { uploadClient.getMaxMomentDurationMs(token) }.getOrDefault(2000)
+    }
     var uploadingMomentId by remember(accountId) { mutableStateOf<String?>(null) }
     val localSpaces = remember(accountId) { mutableStateListOf<LocalSpace>() }
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
-    var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(initialRoom) }
+    var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(null) }
+    var pendingNotificationRoom by rememberSaveable { mutableStateOf(initialRoom) }
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
     var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
+    var roomReactionCounts by remember(accountId) { mutableStateOf(emptyMap<String, List<ru.momento.app.network.RemoteReactionCount>>()) }
     var roomChat by remember(accountId) { mutableStateOf(emptyList<Pair<String, Long>>()) }
     var roomPinned by remember(accountId) { mutableStateOf(emptyList<String>()) }
     var roomComments by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
     var roomCapsules by remember(accountId) { mutableStateOf(emptyList<Triple<String, String, Long>>()) }
-    var inviteCode by remember(accountId) { mutableStateOf<String?>(null) }
     fun refreshRoomLinks(roomId: String) {
         scope.launch {
             activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) }
             roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+            val remoteRoomId = localSpaces.firstOrNull { it.id == roomId }?.remoteId
+            val accessToken = authSession?.accessToken
+            if (!localMode && !remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank()) {
+                runCatching { uploadClient.listSpaceReactionData(accessToken, remoteRoomId) }
+                    .onSuccess { data ->
+                    val remote = data.mine
+                    val summary = data.summary
+                    val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
+                    roomReactions = remote.mapNotNull { (remoteId, value) ->
+                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                        localId to listOfNotNull(emojiByReaction[value] ?: value.takeIf { it.startsWith("CUSTOM:") })
+                    }.toMap()
+                    roomReactionCounts = summary.mapNotNull { (remoteId, counts) ->
+                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                        localId to counts
+                    }.toMap()
+                }
+            } else roomReactionCounts = emptyMap()
             roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(roomId) }
             roomPinned = withContext(Dispatchers.IO) { spacesDatabase.pinnedMoments(roomId) }
             roomComments = withContext(Dispatchers.IO) {
@@ -302,6 +334,44 @@ fun MomentoApp() {
         refreshRoomLinks(roomId)
         selectedTab = Tab.ROOM_DETAIL
     }
+    LaunchedEffect(pendingNotificationRoom, localSpaces.map { it.id to it.remoteId }) {
+        val requestedRoom = pendingNotificationRoom ?: return@LaunchedEffect
+        val room = localSpaces.firstOrNull { it.id == requestedRoom || it.remoteId == requestedRoom }
+            ?: return@LaunchedEffect
+        pendingNotificationRoom = null
+        activeRoomId = room.id
+        refreshRoomLinks(room.id)
+        selectedTab = Tab.ROOM_DETAIL
+    }
+    LaunchedEffect(authSession?.accessToken, pendingInviteToken, localMode, spacesDatabase) {
+        val inviteToken = pendingInviteToken ?: return@LaunchedEffect
+        val accessToken = authSession?.accessToken
+        if (accessToken.isNullOrBlank() || localMode) {
+            archiveError = "Тебя пригласили в комнату. Войди в MOMENTO с аккаунтом, чтобы принять приглашение."
+            return@LaunchedEffect
+        }
+        val joined = runCatching {
+            val remoteId = withContext(Dispatchers.IO) { uploadClient.acceptInvite(accessToken, inviteToken) }
+            val remote = withContext(Dispatchers.IO) { uploadClient.listSpaces(accessToken) }
+                .firstOrNull { it.id == remoteId }
+                ?: throw IllegalStateException("Комната присоединена, но не появилась в списке сервера")
+            withContext(Dispatchers.IO) {
+                spacesDatabase.importRemoteRoom(remote.id, remote.name, remote.description, remote.visibility)
+            }
+        }
+        joined.onSuccess { localRoom ->
+            val rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+            localSpaces.clear()
+            localSpaces.addAll(rooms)
+            activeRoomId = localRoom.id
+            selectedTab = Tab.MINE
+            pendingInviteToken = null
+            archiveError = "Ты присоединился к комнате «${localRoom.name}». Открой её, чтобы загрузить общую видеоленту; последние просмотренные моменты сохраняются в локальном кеше."
+        }.onFailure { error ->
+            pendingInviteToken = null
+            archiveError = "Не удалось принять приглашение: ${error.message ?: "ссылка недействительна или срок истёк"}"
+        }
+    }
     // Resume only owner-approved QUEUED uploads; no automatic publication to rooms.
     LaunchedEffect(database, accountId) {
         val queued = withContext(Dispatchers.IO) { database.queuedMoments().isNotEmpty() }
@@ -312,8 +382,59 @@ fun MomentoApp() {
         savedMoments.clear()
         savedMoments.addAll(records)
     }
-    LaunchedEffect(spacesDatabase) {
-        val rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+    LaunchedEffect(spacesDatabase, authSession?.accessToken, localMode) {
+        var rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+        val token = authSession?.accessToken
+        if (!localMode && !token.isNullOrBlank()) {
+            // Local room IDs are stable idempotency keys; a retry after network loss
+            // returns the same server room instead of creating duplicates.
+            rooms.filter { it.remoteId.isNullOrBlank() }.forEach { localRoom ->
+                runCatching {
+                    uploadClient.createSyncedRoom(
+                        token, localRoom.id, localRoom.name, localRoom.description,
+                        if (localRoom.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"
+                    )
+                }.onSuccess { remoteId ->
+                    withContext(Dispatchers.IO) { spacesDatabase.saveRemoteId(localRoom.id, remoteId) }
+                }
+            }
+            runCatching { uploadClient.listSpaces(token) }.onSuccess { remoteRooms ->
+                remoteRooms.forEach { remote ->
+                    withContext(Dispatchers.IO) {
+                        spacesDatabase.importRemoteRoom(remote.id, remote.name, remote.description, remote.visibility)
+                    }
+                }
+            }
+            rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
+            val shouldEnqueueRoomSync = withContext(Dispatchers.IO) {
+                val records = database.getMoments()
+                val pending = database.roomSyncItems().toSet()
+                var queued = false
+                rooms.forEach { room ->
+                    spacesDatabase.momentsForRoom(room.id).forEach linkLoop@ { link ->
+                        val moment = records.firstOrNull { it.id == link.momentId } ?: return@linkLoop
+                        val syncKey = moment.id to room.id
+                        if (syncKey in pending) return@linkLoop
+                        if (moment.remoteMomentId != null) {
+                            database.markForRoomSync(moment.id, room.id)
+                            queued = true
+                        } else if (moment.uploadState != LocalMomentDatabase.UPLOAD_FAILED) {
+                            database.markForRoomSync(moment.id, room.id)
+                            if (moment.uploadState != LocalMomentDatabase.UPLOAD_QUEUED &&
+                                moment.uploadState != LocalMomentDatabase.UPLOAD_UPLOADING) {
+                                database.queueUpload(moment.id)
+                            }
+                            queued = true
+                        }
+                    }
+                }
+                queued
+            }
+            val needsRoomMetadataSync = rooms.any { it.remoteId.isNullOrBlank() }
+            if (shouldEnqueueRoomSync || needsRoomMetadataSync) {
+                ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
+            }
+        }
         localSpaces.clear()
         localSpaces.addAll(rooms)
         if (activeRoomId == null || rooms.none { it.id == activeRoomId }) {
@@ -352,8 +473,11 @@ fun MomentoApp() {
             )
         },
         bottomBar = {
-            val mainTabs = listOf(Tab.RECORD, Tab.SPACES, Tab.SUBSCRIPTIONS, Tab.PROFILE)
-            MomentoNavigationBar(mainTabs.indexOf(selectedTab).coerceAtLeast(0)) { index ->
+            val mainTabs = listOf(Tab.SPACES, Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.PROFILE)
+            val selectedMainTab = mainTabs.indexOf(selectedTab).let { index ->
+                if (index >= 0) index else if (selectedTab in setOf(Tab.SUBSCRIPTIONS, Tab.PLANS, Tab.MODERATION, Tab.ARCHIVE, Tab.CALENDAR, Tab.CAPSULES, Tab.TIPS, Tab.CHANGELOG)) 4 else 0
+            }
+            MomentoNavigationBar(selectedMainTab) { index ->
                 selectedTab = mainTabs[index]
             }
         }
@@ -378,6 +502,33 @@ fun MomentoApp() {
                 else PublicRoomScreen(authSession!!.accessToken, opened, uploadClient,
                     onBack = { publicRoomId = null })
             }
+            Tab.PLANS -> {
+                val token = authSession?.accessToken.orEmpty()
+                if (token.isNotBlank()) RuStoreSubscriptionScreen(
+                    accessToken = token,
+                    accountId = accountId,
+                    api = uploadClient,
+                    onBack = { selectedTab = Tab.PROFILE }
+                ) else {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Для оформления подписки войди в аккаунт MOMENTO.")
+                        Button(onClick = { selectedTab = Tab.PROFILE }) { Text("Вернуться в профиль") }
+                    }
+                }
+            }
+            Tab.MODERATION -> {
+                val token = authSession?.accessToken.orEmpty()
+                if (token.isNotBlank()) SafetyModerationScreen(
+                    accessToken = token,
+                    api = uploadClient,
+                    onBack = { selectedTab = Tab.PROFILE }
+                ) else {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Для модерации нужно войти в аккаунт.")
+                        Button(onClick = { selectedTab = Tab.PROFILE }) { Text("Вернуться в профиль") }
+                    }
+                }
+            }
             Tab.MINE -> {
                 var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
                 var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
@@ -400,11 +551,29 @@ fun MomentoApp() {
                         val result = runCatching {
                             withContext(Dispatchers.IO) { spacesDatabase.createRoom(name, description, visibility, topic, icon) }
                         }
-                        result.onSuccess {
-                            localSpaces.add(0, it)
-                            activeRoomId = it.id
+                        result.onSuccess { localRoom ->
+                            localSpaces.add(0, localRoom)
+                            activeRoomId = localRoom.id
                             archiveError = null
                             selectedTab = Tab.MINE
+                            val token = authSession?.accessToken
+                            if (token != null && !localMode) {
+                                runCatching {
+                                    val remoteId = uploadClient.createSyncedRoom(
+                                        token, localRoom.id, localRoom.name, localRoom.description,
+                                        if (localRoom.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"
+                                    )
+                                    withContext(Dispatchers.IO) { spacesDatabase.saveRemoteId(localRoom.id, remoteId) }
+                                    localSpaces.clear()
+                                    localSpaces.addAll(withContext(Dispatchers.IO) { spacesDatabase.getSpaces() })
+                                }.onSuccess {
+                                    archiveError = "Комната создана и синхронизирована с сервером."
+                                }.onFailure { error ->
+                                    archiveError = "Комната сохранена на устройстве, но синхронизация с сервером не удалась: ${error.message ?: "ошибка сети"}. Повтори её позже."
+                                }
+                                // WorkManager retries room metadata creation when connectivity returns.
+                                ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
+                            }
                         }.onFailure { archiveError = "Не удалось сохранить комнату: ${it.message ?: "ошибка базы данных"}" }
                     }
                 },
@@ -412,6 +581,27 @@ fun MomentoApp() {
             )
             Tab.ROOM_DETAIL -> {
                 val room = localSpaces.firstOrNull { it.id == activeRoomId }
+                if (room != null) {
+                    LaunchedEffect(room.id, room.remoteId, authSession?.accessToken, localMode) {
+                        val token = authSession?.accessToken
+                        val remoteRoomId = room.remoteId
+                        if (!localMode && !token.isNullOrBlank() && !remoteRoomId.isNullOrBlank()) {
+                            runCatching { uploadClient.listRoomChatMessages(token, remoteRoomId) }
+                                .onSuccess { messages ->
+                                    roomChat = messages.map { message ->
+                                        val timestamp = runCatching { java.time.Instant.parse(message.createdAt).toEpochMilli() }
+                                            .getOrDefault(System.currentTimeMillis())
+                                        "${message.displayName}: ${message.body}" to timestamp
+                                    }
+                                }
+                                .onFailure { error ->
+                                    archiveError = "Не удалось загрузить чат комнаты: ${error.message ?: "ошибка сервера"}"
+                                }
+                        } else {
+                            roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                        }
+                    }
+                }
                 if (room == null) Text("Комната не найдена") else RoomMomentsScreen(
                     room, savedMoments, activeRoomLinks,
                     onRemove = { id -> scope.launch {
@@ -428,7 +618,7 @@ fun MomentoApp() {
                                 spacesDatabase.requestPublication(room.id)
                                 spacesDatabase.momentsForRoom(room.id).forEach { link ->
                                     database.markForRoomSync(link.momentId,room.id)
-                                    val moment = database.getMoments().firstOrNull { it.id == link.momentId }
+                                    val moment = database.getMomentForSync(link.momentId)
                                     if (moment?.remoteMomentId == null) database.queueUpload(link.momentId)
                                 }
                             } }
@@ -441,14 +631,74 @@ fun MomentoApp() {
                     },
                     onBack = { selectedTab = Tab.MINE },
                     reactions = roomReactions,
+                    reactionCounts = roomReactionCounts,
                     chat = roomChat,
                     onReact = { momentId, emoji -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.toggleReaction(momentId, emoji) }
-                        roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+                        val moment = savedMoments.firstOrNull { it.id == momentId }
+                        val token = authSession?.accessToken
+                        val remoteMomentId = moment?.remoteMomentId
+                        val reaction = when (emoji) { "❤️" -> "HEART"; "😂" -> "SMILE"; "😮" -> "WOW"; else -> null }
+                        val customEmojiId = emoji.takeIf { it.startsWith("CUSTOM:") }?.removePrefix("CUSTOM:")
+                        val reactionKey = customEmojiId?.let { "CUSTOM:" + it } ?: reaction
+                        if (!localMode && !token.isNullOrBlank() && !remoteMomentId.isNullOrBlank()) {
+                            if (reactionKey == null) {
+                                archiveError = "Этот тип реакции пока недоступен на сервере."
+                            } else {
+                                runCatching {
+                                    val remoteRoomId = room.remoteId
+                                        ?: throw IllegalStateException("Комната ещё синхронизируется")
+                                    val current = uploadClient.listSpaceReactions(token, remoteRoomId)
+                                    if (current[remoteMomentId] == reactionKey) {
+                                        uploadClient.removeMomentReaction(token, remoteMomentId)
+                                    } else if (customEmojiId != null) {
+                                        uploadClient.setMomentCustomReaction(token, remoteMomentId, customEmojiId)
+                                    } else {
+                                        uploadClient.setMomentReaction(token, remoteMomentId, reaction!!)
+                                    }
+                                    uploadClient.listSpaceReactionData(token, remoteRoomId)
+                                }.onSuccess { data ->
+                                    val remote = data.mine
+                                    val summary = data.summary
+                                    val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
+                                    roomReactions = remote.mapNotNull { (remoteId, value) ->
+                                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                                        localId to listOfNotNull(emojiByReaction[value] ?: value.takeIf { it.startsWith("CUSTOM:") })
+                                    }.toMap()
+                                    roomReactionCounts = summary.mapNotNull { (remoteId, counts) ->
+                                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                                        localId to counts
+                                    }.toMap()
+                                    archiveError = null
+                                }.onFailure { failure ->
+                                    archiveError = "Не удалось сохранить реакцию: ${failure.message ?: "ошибка сервера"}"
+                                }
+                            }
+                        } else {
+                            withContext(Dispatchers.IO) { spacesDatabase.toggleReaction(momentId, emoji) }
+                            roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+                        }
                     } },
                     onSendChat = { text -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
-                        roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                        val token = authSession?.accessToken
+                        val remoteRoomId = room.remoteId
+                        if (!localMode && !token.isNullOrBlank() && !remoteRoomId.isNullOrBlank()) {
+                            runCatching {
+                                uploadClient.sendRoomChatMessage(token, remoteRoomId, text)
+                                uploadClient.listRoomChatMessages(token, remoteRoomId)
+                            }.onSuccess { messages ->
+                                roomChat = messages.map { message ->
+                                    val timestamp = runCatching { java.time.Instant.parse(message.createdAt).toEpochMilli() }
+                                        .getOrDefault(System.currentTimeMillis())
+                                    "${message.displayName}: ${message.body}" to timestamp
+                                }
+                                archiveError = null
+                            }.onFailure { error ->
+                                archiveError = "Не удалось отправить сообщение в чат: ${error.message ?: "ошибка сервера"}"
+                            }
+                        } else {
+                            withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
+                            roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                        }
                     } },
                     pinned = roomPinned,
                     comments = roomComments,
@@ -462,20 +712,62 @@ fun MomentoApp() {
                         archiveError = if (ok) "Жалоба отправлена. Момент будет скрыт после 3 жалоб." else "Не удалось отправить жалобу."
                     } },
                     onComment = { momentId, text -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.addComment(momentId, text) }
-                        roomComments = withContext(Dispatchers.IO) {
-                            activeRoomLinks.map { it.momentId }.associateWith { spacesDatabase.commentsFor(it) }
+                        val moment = savedMoments.firstOrNull { it.id == momentId }
+                        val accessToken = authSession?.accessToken
+                        val remoteMomentId = moment?.remoteMomentId
+                        if (!localMode && !accessToken.isNullOrBlank() && !remoteMomentId.isNullOrBlank()) {
+                            runCatching {
+                                uploadClient.createMomentComment(accessToken, remoteMomentId, text)
+                                uploadClient.listMomentComments(accessToken, remoteMomentId)
+                            }.onSuccess { remoteComments ->
+                                roomComments = roomComments + (momentId to remoteComments.map { "${it.displayName}: ${it.body}" })
+                            }.onFailure { failure ->
+                                archiveError = "Не удалось отправить комментарий: ${failure.message ?: "ошибка сервера"}"
+                            }
+                        } else {
+                            withContext(Dispatchers.IO) { spacesDatabase.addComment(momentId, text) }
+                            roomComments = withContext(Dispatchers.IO) {
+                                activeRoomLinks.map { it.momentId }.associateWith { spacesDatabase.commentsFor(it) }
+                            }
                         }
                     } },
                     onInvite = { scope.launch {
-                        inviteCode = withContext(Dispatchers.IO) { spacesDatabase.createInvite(room.id, "LINK") }
-                        archiveError = "Код приглашения: $inviteCode (QR-экран появится после подключения сервера)"
+                        val token = authSession?.accessToken
+                        if (token.isNullOrBlank() || localMode) {
+                            archiveError = "Для настоящей ссылки-приглашения войди в аккаунт и подключись к серверу. Локальный код не создаётся, чтобы не выдавать неработающую ссылку."
+                        } else {
+                            runCatching {
+                                val remoteId = room.remoteId ?: uploadClient.createSyncedRoom(
+                                    token, room.id, room.name, room.description,
+                                    if (room.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"
+                                ).also { createdId ->
+                                    withContext(Dispatchers.IO) { spacesDatabase.saveRemoteId(room.id, createdId) }
+                                    localSpaces.clear()
+                                    localSpaces.addAll(withContext(Dispatchers.IO) { spacesDatabase.getSpaces() })
+                                }
+                                uploadClient.createInvite(token, remoteId).inviteUrl
+                            }.onSuccess { inviteUrl ->
+                                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, inviteUrl)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(share, "Пригласить в MOMENTO"))
+                                archiveError = "Ссылка-приглашение создана. Её можно отправить участникам комнаты."
+                            }.onFailure { error ->
+                                archiveError = "Не удалось создать ссылку: ${error.message ?: "ошибка сервера"}"
+                            }
+                        }
                     } },
                     onCapsule = { momentId -> scope.launch {
                         val openAt = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
                         withContext(Dispatchers.IO) { spacesDatabase.createCapsule(room.id, momentId, openAt) }
                         roomCapsules = withContext(Dispatchers.IO) { spacesDatabase.capsulesFor(room.id) }
-                    } }
+                    } },
+                    remoteRoomId = room.remoteId,
+                    accessToken = authSession?.accessToken,
+                    apiClient = uploadClient,
+                    cacheNamespace = accountId,
+                    localSpacesDatabase = spacesDatabase
                 )
             }
             Tab.ROOM_PLAYER -> {
@@ -501,12 +793,13 @@ fun MomentoApp() {
                     uploadingMomentId = null
                 }
             }
-            Tab.CALENDAR -> LifeCalendarScreen(savedMoments)
+            Tab.CALENDAR -> LifeCalendarScreen(savedMoments, authSession?.accessToken.orEmpty(), uploadClient)
             Tab.TIPS -> ShootingTipsScreen(onBack = { selectedTab = Tab.PROFILE })
             Tab.CHANGELOG -> ChangelogScreen(onBack = { selectedTab = Tab.PROFILE })
             Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), remember { ru.momento.app.network.MomentoApiClient() })
             Tab.RECORD -> CameraScreen(
                 verifiedOwnerId = accountId,
+                maxDurationMs = maxMomentDurationMs.toLong(),
                 roomNames = localSpaces.map { it.id to it.name },
                 selectedRoomId = activeRoomId,
                 onRoomSelected = { activeRoomId = it },
@@ -524,10 +817,9 @@ fun MomentoApp() {
                             val roomId = activeRoomId!!
                             runCatching { withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, record.id) } }
                                 .onFailure { archiveError = "Видео сохранено, но не добавлено в комнату" }
-                            // A published public room is an ongoing vlog: newly captured moments
-                            // join its durable upload queue without another publish button.
-                            val currentRoom = localSpaces.firstOrNull { it.id == roomId }
-                            if (currentRoom?.visibility == "PUBLIC" && currentRoom.status == "PUBLISHED") {
+                            // Adding a moment to any room is an explicit sync action.
+                            // Private rooms sync too; public discovery still requires explicit publication.
+                            if (authSession?.accessToken != null && !localMode) {
                                 val queued = runCatching { withContext(Dispatchers.IO) {
                                     database.markForRoomSync(record.id, roomId)
                                     database.queueUpload(record.id)
@@ -547,8 +839,20 @@ fun MomentoApp() {
                 roomCount = localSpaces.size,
                 publicRoomCount = localSpaces.count { it.visibility == "PUBLIC" },
                 accountId = accountId,
+                accessToken = authSession?.accessToken.orEmpty(),
+                api = uploadClient,
                 heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
+                onOpenModeration = { selectedTab = Tab.MODERATION },
                 avatarSection = { VideoAvatarSection(savedMoments) },
+                customEmojiSection = {
+                    val token = authSession?.accessToken.orEmpty()
+                    if (!localMode && token.isNotBlank()) {
+                        CustomEmojiManager(token, uploadClient)
+                    } else {
+                        Text("Кастомные эмодзи доступны после входа в аккаунт и подключения сервера.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
                 authSection = { if (localMode) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Локальный аккаунт", style = MaterialTheme.typography.titleMedium)
@@ -577,6 +881,12 @@ fun MomentoApp() {
                     onLogout = {
                         logoutBusy = true
                         scope.launch {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    ru.momento.app.data.PushTokenStore.unregister(context, authSession?.accessToken.orEmpty())
+                                }
+                            }
+                            ru.momento.app.data.PushTokenStore.accessToken = null
                             runCatching {
                                 withContext(Dispatchers.IO) { authClient.logout(authSession?.refreshToken.orEmpty()) }
                             }
@@ -623,6 +933,7 @@ fun MomentoApp() {
                         reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
                     }
                 ) },
+                onOpenSubscriptions = { selectedTab = Tab.PLANS },
                 onOpenArchive = { selectedTab = Tab.ARCHIVE },
                 onOpenCalendar = { selectedTab = Tab.CALENDAR },
                 onOpenCapsules = { selectedTab = Tab.CAPSULES },

@@ -22,6 +22,7 @@ data class LocalSpace(
 )
 
 data class RoomMomentLink(val momentId: String, val series: String, val position: Int)
+data class CachedRemoteMoment(val id: String, val ownerId: String, val capturedAt: String, val durationMs: Int, val caption: String?, val authorDisplayName: String)
 
 class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper(
     context.applicationContext,
@@ -29,6 +30,11 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     null,
     DATABASE_VERSION
 ) {
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE spaces (
@@ -44,6 +50,10 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         addRoomMomentTable(db)
         addRemoteMapping(db)
         addPublishIntent(db)
+        addRoomIcon(db)
+        addSocial(db)
+        addSocialV2(db)
+        addRemoteTimelineCache(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -54,6 +64,67 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         if (oldVersion < 6) addRoomIcon(db)
         if (oldVersion < 7) addSocial(db)
         if (oldVersion < 8) addSocialV2(db)
+        if (oldVersion < 9) addRemoteTimelineCache(db)
+    }
+
+    private fun addRemoteTimelineCache(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS remote_room_moments (
+            room_id TEXT NOT NULL,
+            remote_moment_id TEXT NOT NULL,
+            owner_id TEXT NOT NULL,
+            captured_at TEXT NOT NULL,
+            duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
+            caption TEXT,
+            author_display_name TEXT NOT NULL,
+            cached_at_ms INTEGER NOT NULL,
+            PRIMARY KEY(room_id, remote_moment_id),
+            FOREIGN KEY(room_id) REFERENCES spaces(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_remote_room_moments_order ON remote_room_moments(room_id, captured_at DESC)")
+    }
+
+    @Synchronized
+    fun cacheRemoteMoments(roomId: String, moments: List<CachedRemoteMoment>, replace: Boolean = false) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = db.rawQuery("SELECT 1 FROM spaces WHERE id=?", arrayOf(roomId)).use { it.moveToFirst() }
+            require(exists) { "Room not found" }
+            if (replace) db.delete("remote_room_moments", "room_id=?", arrayOf(roomId))
+            moments.forEach { moment ->
+                require(UUID.fromString(moment.id).toString().equals(moment.id, true))
+                require(moment.durationMs in 2000..10000)
+                db.insertWithOnConflict("remote_room_moments", null, ContentValues().apply {
+                    put("room_id", roomId)
+                    put("remote_moment_id", moment.id)
+                    put("owner_id", moment.ownerId)
+                    put("captured_at", moment.capturedAt)
+                    put("duration_ms", moment.durationMs)
+                    put("caption", moment.caption)
+                    put("author_display_name", moment.authorDisplayName)
+                    put("cached_at_ms", System.currentTimeMillis())
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    @Synchronized
+    fun cachedRemoteMoments(roomId: String, limit: Int = 200): List<CachedRemoteMoment> {
+        require(limit in 1..500)
+        val result = mutableListOf<CachedRemoteMoment>()
+        readableDatabase.rawQuery(
+            "SELECT remote_moment_id,owner_id,captured_at,duration_ms,caption,author_display_name FROM remote_room_moments WHERE room_id=? ORDER BY captured_at DESC LIMIT ?",
+            arrayOf(roomId, limit.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += CachedRemoteMoment(
+                    cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getInt(3), if (cursor.isNull(4)) null else cursor.getString(4), cursor.getString(5)
+                )
+            }
+        }
+        return result
     }
 
     private fun addSocialV2(db: SQLiteDatabase) {
@@ -341,6 +412,17 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         return LocalSpace(id, cleanName, now, SYNC_LOCAL_ONLY, description.trim(), visibility, "DRAFT", topic, null, false, iconEmoji)
     }
 
+    /** Imports a server room into the local index without duplicating an existing remote mapping. */
+    @Synchronized
+    fun importRemoteRoom(remoteId: String, name: String, description: String, visibility: String): LocalSpace {
+        require(UUID.fromString(remoteId).toString().equals(remoteId, true))
+        require(visibility in setOf("PRIVATE", "PUBLIC"))
+        getSpaces().firstOrNull { it.remoteId == remoteId }?.let { return it }
+        val created = createRoom(name, description, visibility, "Другое")
+        saveRemoteId(created.id, remoteId)
+        return roomById(created.id) ?: created.copy(remoteId = remoteId, syncState = SYNC_SYNCED)
+    }
+
     @Synchronized
     fun getSpaces(): List<LocalSpace> {
         val result = mutableListOf<LocalSpace>()
@@ -359,7 +441,7 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         const val SYNC_LOCAL_ONLY = "LOCAL_ONLY"
         private const val SYNC_SYNCED = "SYNCED"
         // Legacy unscoped rooms remain quarantined until ownership can be verified.
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
     }
 
     /** Local moderation: counts complaints per moment and hides it after 3 reports. */

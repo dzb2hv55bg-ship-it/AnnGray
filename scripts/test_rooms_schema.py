@@ -3,16 +3,21 @@
 import sqlite3
 from pathlib import Path
 source = (Path(__file__).resolve().parents[1] / 'app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt').read_text()
-assert 'DATABASE_VERSION = 8' in source
+assert 'DATABASE_VERSION = 9' in source
+assert 'db.setForeignKeyConstraintsEnabled(true)' in source
 assert 'if (oldVersion < 4) addRemoteMapping(db)' in source
 assert 'if (oldVersion < 5) addPublishIntent(db)' in source
 assert 'if (oldVersion < 6) addRoomIcon(db)' in source
 assert 'if (oldVersion < 7) addSocial(db)' in source
 assert 'if (oldVersion < 8) addSocialV2(db)' in source
+assert 'if (oldVersion < 9) addRemoteTimelineCache(db)' in source
+assert 'CREATE TABLE IF NOT EXISTS remote_room_moments' in source
+assert 'index_remote_room_moments_order' in source
 assert 'if (oldVersion < 3) addRoomMomentTable(db)' in source
 assert 'if (oldVersion < 2) addRoomColumns(db)' in source
 assert 'require(visibility in setOf("PRIVATE", "PUBLIC", "LINK"))' in source
 with sqlite3.connect(':memory:') as db:
+    db.execute('PRAGMA foreign_keys=ON')
     db.execute("CREATE TABLE spaces (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 60), created_at_ms INTEGER NOT NULL, sync_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY')")
     db.execute("INSERT INTO spaces VALUES ('legacy','Старая комната',100,'LOCAL_ONLY')")
     for name, definition in [('description', "TEXT NOT NULL DEFAULT ''"), ('visibility', "TEXT NOT NULL DEFAULT 'PRIVATE'"), ('status', "TEXT NOT NULL DEFAULT 'DRAFT'"), ('topic', "TEXT NOT NULL DEFAULT 'Другое'")]:
@@ -38,4 +43,17 @@ with sqlite3.connect(':memory:') as db:
     assert db.execute("SELECT moment_id FROM room_moments ORDER BY position").fetchall()[0][0] == 'moment-2'
     db.execute("DELETE FROM room_moments WHERE moment_id = 'moment-1'")
     assert db.execute("SELECT COUNT(*) FROM room_moments").fetchone()[0] == 1
-print('Room migration smoke test OK: legacy rows preserved, ordered moments and series supported.')
+    db.execute("""CREATE TABLE remote_room_moments (
+        room_id TEXT NOT NULL, remote_moment_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+        captured_at TEXT NOT NULL, duration_ms INTEGER NOT NULL CHECK(duration_ms BETWEEN 2000 AND 10000),
+        caption TEXT, author_display_name TEXT NOT NULL, cached_at_ms INTEGER NOT NULL,
+        PRIMARY KEY(room_id, remote_moment_id),
+        FOREIGN KEY(room_id) REFERENCES spaces(id) ON DELETE CASCADE)""")
+    db.execute("CREATE INDEX index_remote_room_moments_order ON remote_room_moments(room_id, captured_at DESC)")
+    db.execute("""INSERT INTO remote_room_moments
+        (room_id,remote_moment_id,owner_id,captured_at,duration_ms,caption,author_display_name,cached_at_ms)
+        VALUES ('new','remote-1','author','2026-12-26T10:00:00Z',5000,'clip','Участник',300)""")
+    assert db.execute("SELECT remote_moment_id,duration_ms FROM remote_room_moments WHERE room_id='new'").fetchone() == ('remote-1',5000)
+    db.execute("DELETE FROM spaces WHERE id='new'")
+    assert db.execute("SELECT COUNT(*) FROM remote_room_moments").fetchone()[0] == 0
+print('Room migration smoke test OK: legacy rows, room moments, and remote timeline cache supported.')

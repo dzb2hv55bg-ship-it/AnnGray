@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +92,7 @@ internal fun MomentoStoryRing(hasNew: Boolean, content: @Composable BoxScope.() 
             val infinite = rememberInfiniteTransition(label = "ring")
             val rotate by infinite.animateFloat(0f, 360f,
                 infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "ringRot")
-            Box(Modifier.fillMaxSize().scale(rotate / 360f * 0f + 1f)
+            Box(Modifier.fillMaxSize().rotate(rotate)
                 .background(Brush.sweepGradient(MomentoPalette.storyRing), CircleShape))
         } else {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape))

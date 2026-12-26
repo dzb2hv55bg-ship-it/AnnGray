@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -16,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Videocam
@@ -31,16 +34,21 @@ import androidx.compose.ui.unit.sp
 /** Shared, dependency-free MOMENTO visual language. */
 @Composable
 internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("Камера", "Комнаты", "Подписки", "Профиль")
-    val icons = listOf(Icons.Default.Videocam, Icons.Default.VideoLibrary,
-        Icons.Default.CollectionsBookmark, Icons.Default.PersonOutline)
+    val labels = listOf("Комнаты", "Создать", "Мои комнаты", "Поиск", "Профиль")
+    val icons = listOf(
+        Icons.Default.VideoLibrary,
+        Icons.Default.AddCircleOutline,
+        Icons.Default.CollectionsBookmark,
+        Icons.Default.Search,
+        Icons.Default.PersonOutline
+    )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
         labels.forEachIndexed { index, label ->
             NavigationBarItem(
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
                 icon = { Icon(icons[index], contentDescription = label) },
-                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -51,7 +59,6 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
         }
     }
 }
-
 @Composable
 internal fun MomentoSectionTitle(title: String, subtitle: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -133,15 +140,29 @@ internal fun MomentoRoomTile(
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            MomentoStoryRing(hasNew = metadata.contains("Черновик").not() && footer == null) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(width = 88.dp, height = 104.dp)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
+                            )
+                        ),
+                        RoundedCornerShape(20.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (iconEmoji.isNotBlank()) {
-                        Text(iconEmoji, fontSize = 24.sp)
+                        Text(iconEmoji, fontSize = 30.sp)
                     } else {
                         Icon(Icons.Default.VideoLibrary, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
                     }
+                    Text("MOMENTO", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -248,27 +269,6 @@ internal fun MomentoStoryRing(active: Boolean, hasNew: Boolean = active, content
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface, CircleShape).padding(3.dp)) {
             content()
         }
-    }
-}
-
-@Composable
-internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Unit) {
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isRecording) 1.15f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy),
-        label = "recordPulse"
-    )
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .size(64.dp * scale)
-            .semantics { contentDescription = "Записать момент" },
-        shape = CircleShape,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-        )
-    ) {
-        Icon(androidx.compose.material.icons.Icons.Default.Videocam, contentDescription = null)
     }
 }
 

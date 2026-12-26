@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
+import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { isDurationAllowed } from './entitlements.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
@@ -35,20 +35,24 @@ export async function readVideoBytes(req, length) {
   return Buffer.concat(chunks, size);
 }
 
-export function validateVideoProbe(probe) {
+export function validateVideoProbe(probe, maxDurationMs = 10000) {
   const streams = Array.isArray(probe?.streams) ? probe.streams : [];
   const video = streams.filter(x => x.codec_type === 'video');
   if (video.length !== 1 || streams.some(x => !['video', 'audio'].includes(x.codec_type))) return { error: 'INVALID_VIDEO_STREAMS' };
   if (!['h264', 'hevc', 'av1'].includes(video[0].codec_name)) return { error: 'UNSUPPORTED_VIDEO_CODEC' };
   const duration = Number(probe?.format?.duration);
-  const durationMs = Math.round(duration * 1000);
-  if (!Number.isFinite(duration) || durationMs < 2000 || durationMs > 5000) return { error: 'INVALID_VIDEO_DURATION' };
+  const exactDurationMs = duration * 1000;
+  const durationMs = Math.round(exactDurationMs);
+  // Enforce the entitlement against the unrounded ffprobe duration. Rounding
+  // first would let a clip slightly over the tier limit pass validation.
+  if (!Number.isFinite(duration) || exactDurationMs < 2000 || exactDurationMs > maxDurationMs ||
+      !isDurationAllowed(durationMs, maxDurationMs)) return { error: 'INVALID_VIDEO_DURATION' };
   const width = Number(video[0].width), height = Number(video[0].height);
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) return { error: 'INVALID_VIDEO_DIMENSIONS' };
   return { durationMs, width, height };
 }
 
-export async function storeMomentUpload(pool, userId, bytes, { storageDir, capturedAt, probeFn, clientRequestId } = {}) {
+export async function storeMomentUpload(pool, userId, bytes, { storageDir, capturedAt, probeFn, clientRequestId, maxDurationMs = 2000, storageQuotaBytes = 5 * 1024 ** 3 } = {}) {
   if (!UUID.test(userId)) return { error: 'INVALID_USER' };
   if (!validateClientRequestId(clientRequestId)) return { error: 'INVALID_CLIENT_REQUEST_ID', status: 422 };
   const date = new Date(capturedAt);
@@ -57,22 +61,43 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
   if (!dir) return { error: 'MEDIA_STORAGE_NOT_CONFIGURED', status: 503 };
   const id = randomUUID();
   const key = `${id}.mp4`;
-  const tmp = join(tmpdir(), `momento-upload-${id}.mp4`);
+  const tmp = join(dir, `.momento-upload-${id}.tmp`);
   const target = join(dir, key);
   let published = false;
   let committed = false;
+  // A failed COMMIT has an ambiguous outcome: PostgreSQL may have committed
+  // even when the client did not receive confirmation. In that case retain
+  // the file for reconciliation rather than risk a dangling media_assets row.
+  let finalCommitAttempted = false;
   try {
-    await writeFile(tmp, bytes, { flag: 'wx', mode: 0o600 });
-    const probe = probeFn ? await probeFn(tmp) : JSON.parse((await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name,width,height','-of','json',tmp], {timeout: 10000, maxBuffer: 64 * 1024})).stdout);
-    const checked = validateVideoProbe(probe);
-    if (checked.error) return checked;
+    // Keep staging and final files on the same filesystem: rename is then
+    // atomic and cannot fail with EXDEV because tmpdir is a separate mount.
     await mkdir(dir, { recursive: true, mode: 0o700 });
+    const stagedFile = await open(tmp, 'wx', 0o600);
+    try {
+      await stagedFile.writeFile(bytes);
+      // Flush media bytes before making the final filename visible.
+      await stagedFile.sync();
+    } finally {
+      await stagedFile.close();
+    }
+    const probe = probeFn ? await probeFn(tmp) : JSON.parse((await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name,width,height','-of','json',tmp], {timeout: 10000, maxBuffer: 64 * 1024})).stdout);
+    const checked = validateVideoProbe(probe, maxDurationMs);
+    if (checked.error) return checked;
     await rename(tmp, target);
     published = true;
+    // Persist the directory entry as well as file contents before committing
+    // the database reference. This narrows the power-loss window on Linux volumes.
+    const mediaDirectory = await open(dir, 'r');
+    try { await mediaDirectory.sync(); } finally { await mediaDirectory.close(); }
     const checksum = createHash('sha256').update(bytes).digest();
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // Serialize uploads for this account so concurrent requests cannot both
+      // observe the same free quota and exceed it.
+      const account = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      if (account.rowCount === 0) throw new Error('UPLOAD_ACCOUNT_NOT_FOUND');
       // Claim a per-user request ID; a concurrent retry waits for the first transaction.
       await client.query(`INSERT INTO upload_idempotency (user_id, client_request_id)
         VALUES ($1,$2) ON CONFLICT DO NOTHING`, [userId, clientRequestId]);
@@ -92,11 +117,21 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
         const { checksum_sha256: ignored, ...moment } = existing.rows[0];
         return { moment, replayed: true };
       }
+      const usage = await client.query(`SELECT COALESCE(SUM(byte_size), 0)::text AS used_bytes
+        FROM media_assets
+        WHERE owner_id = $1 AND deleted_at IS NULL AND status <> 'DELETED'`, [userId]);
+      const usedBytes = BigInt(usage.rows?.[0]?.used_bytes ?? 0);
+      const quotaBytes = BigInt(storageQuotaBytes);
+      if (usedBytes + BigInt(bytes.length) > quotaBytes) {
+        await client.query('COMMIT');
+        return { error: 'STORAGE_QUOTA_EXCEEDED', status: 413, usedBytes: usedBytes.toString(), quotaBytes: quotaBytes.toString() };
+      }
       await client.query(`INSERT INTO media_assets (id, owner_id, storage_key, mime_type, byte_size, checksum_sha256, duration_ms, width, height, status, uploaded_at)
         VALUES ($1,$2,$3,'video/mp4',$4,$5,$6,$7,$8,'READY',now())`, [id,userId,key,bytes.length,checksum,checked.durationMs,checked.width,checked.height]);
       const moment = await client.query(`INSERT INTO moments (owner_id, media_asset_id, captured_at, duration_ms)
         VALUES ($1,$2,$3,$4) RETURNING id, media_asset_id, captured_at, duration_ms`, [userId,id,date.toISOString(),checked.durationMs]);
       await client.query('UPDATE upload_idempotency SET media_asset_id=$3 WHERE user_id=$1 AND client_request_id=$2', [userId,clientRequestId,id]);
+      finalCommitAttempted = true;
       await client.query('COMMIT');
       committed = true;
       return { moment: moment.rows[0] };
@@ -106,9 +141,9 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
     return { error: 'VIDEO_UPLOAD_FAILED', status: 503 };
   } finally {
     await rm(tmp, {force:true}).catch(()=>{});
-    // Keep files only when both DB inserts committed.
-    // The route's success result is the only indicator of a committed upload.
-    // On validation or DB failure remove the published file.
-    if (published && !committed) await rm(target, {force:true}).catch(()=>{});
+    // Before the final COMMIT, a published file is definitely unreferenced
+    // by this transaction and can be removed. After COMMIT was attempted,
+    // its outcome may be unknown; retain the file for recover-media/reconciliation.
+    if (published && !committed && !finalCommitAttempted) await rm(target, {force:true}).catch(()=>{});
   }
 }

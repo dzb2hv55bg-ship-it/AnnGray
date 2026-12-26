@@ -6,7 +6,7 @@ The build uses Gradle 9.3.1. `scripts/restore_gradle_wrapper.sh` verifies the of
 ## Requirements
 - JDK 17
 - Android SDK command line tools and `platforms;android-37.0`, `build-tools;36.0.0`
-- Network access to Google Maven, Maven Central, Gradle distribution and VK Maven
+- Network access to Google Maven, Maven Central, Gradle distribution, VK Maven and the official RuStore Maven repository
 
 ## Linux/macOS
 ```bash
@@ -43,6 +43,16 @@ Set `MOMENTO_API_URL` in your shell to the deployed HTTPS API base URL, without 
 
 This validates the form of the URL, not server reachability or delivery. Test receiving and confirming a code separately by email and SMS. Without the URL, a normal debug build can be used to preview the signed-out UI only; it cannot sign in or sync.
 
+## Push notification configuration
+
+To enable Firebase Cloud Messaging in a live APK, configure these GitHub Actions repository variables:
+- `FCM_PROJECT_ID`
+- `FCM_APP_ID`
+- `FCM_API_KEY`
+- `FCM_SENDER_ID` (the numeric Firebase project number)
+
+The Android build deliberately disables FCM initialization when any of these values is missing. The backend separately needs the matching `FCM_PROJECT_ID` plus `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` from a Firebase service account with Firebase Cloud Messaging API permission. The backend exchanges a signed service-account assertion for short-lived OAuth tokens and refreshes them automatically. `FCM_ACCESS_TOKEN` remains available only as a short-lived fallback.
+
 ## Release signing
 ```bash
 keytool -genkeypair -v -keystore momento-release.jks -alias momento -keyalg RSA -keysize 3072 -validity 10000
@@ -54,3 +64,15 @@ Store the keystore and passwords outside the repository. To sign, set `MOMENTO_K
 - Google/Yandex/VK OAuth needs application registrations and real credentials.
 - Real-device tests, video recording, camera permissions and sync require an APK and device.
 - No guarantee of first-attempt compilation can be made without running the Android compiler.
+
+## RuStore Pay subscriptions
+
+The Android app uses the current RuStore Pay SDK (BOM 2026.12.01), not the discontinued BillingClient. To enable the purchase screen in a real build, configure these GitHub Actions repository variables:
+- `RUSTORE_CONSOLE_APP_ID` — application ID from RuStore Console.
+- `RUSTORE_PRODUCT_PLUS_ID`
+- `RUSTORE_PRODUCT_PRO_ID`
+- `RUSTORE_PRODUCT_PRO_MAX_ID`
+
+Create all three products as **subscriptions** in RuStore Console. Product IDs must match the backend variables with the same names. The Android purchase includes the authenticated MOMENTO user ID; the backend independently validates the subscription with RuStore before activating the server entitlement.
+
+On the VPS, configure `RUSTORE_API_KEY_ID`, `RUSTORE_API_PRIVATE_KEY`, `RUSTORE_PACKAGE_NAME=ru.momento.app`, the three product IDs and `RUSTORE_USE_SANDBOX`. Keep the private key only in the server secret store. The app deliberately keeps paid features disabled until the Console ID and all product IDs are present. A successful CI build does not verify a real payment; sandbox and production purchases must be tested after the app and products are registered in RuStore Console.

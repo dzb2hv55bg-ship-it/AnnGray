@@ -34,7 +34,14 @@ require(apiConfigured || (allowOfflinePreview && !requireLiveAuth && momentoApiB
 val fcmProjectId: String = (project.findProperty("fcmProjectId") as? String).orEmpty()
 val fcmAppId: String = (project.findProperty("fcmAppId") as? String).orEmpty()
 val fcmApiKey: String = (project.findProperty("fcmApiKey") as? String).orEmpty()
-val fcmConfigured = fcmProjectId.isNotBlank() && fcmAppId.isNotBlank() && fcmApiKey.isNotBlank()
+val fcmSenderId: String = providers.gradleProperty("fcmSenderId").orElse(providers.environmentVariable("FCM_SENDER_ID")).getOrElse("")
+val fcmConfigured = fcmProjectId.isNotBlank() && fcmAppId.isNotBlank() && fcmApiKey.isNotBlank() && fcmSenderId.isNotBlank()
+val rustoreConsoleAppId = providers.gradleProperty("rustoreConsoleAppId").orElse(providers.environmentVariable("RUSTORE_CONSOLE_APP_ID")).getOrElse("")
+val rustorePlusProductId = providers.gradleProperty("rustorePlusProductId").orElse(providers.environmentVariable("RUSTORE_PRODUCT_PLUS_ID")).getOrElse("")
+val rustoreProProductId = providers.gradleProperty("rustoreProProductId").orElse(providers.environmentVariable("RUSTORE_PRODUCT_PRO_ID")).getOrElse("")
+val rustoreProMaxProductId = providers.gradleProperty("rustoreProMaxProductId").orElse(providers.environmentVariable("RUSTORE_PRODUCT_PRO_MAX_ID")).getOrElse("")
+val rustoreConfigured = rustoreConsoleAppId.isNotBlank() && rustorePlusProductId.isNotBlank() &&
+    rustoreProProductId.isNotBlank() && rustoreProMaxProductId.isNotBlank()
 val escapedMomentoApiBaseUrl = momentoApiBaseUrl
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
@@ -59,7 +66,13 @@ android {
         buildConfigField("String", "FCM_PROJECT_ID", "\"$fcmProjectId\"")
         buildConfigField("String", "FCM_APP_ID", "\"$fcmAppId\"")
         buildConfigField("String", "FCM_API_KEY", "\"$fcmApiKey\"")
+        buildConfigField("String", "FCM_SENDER_ID", "\"$fcmSenderId\"")
         buildConfigField("boolean", "FCM_CONFIGURED", fcmConfigured.toString())
+        buildConfigField("String", "RUSTORE_PRODUCT_PLUS_ID", "\"$rustorePlusProductId\"")
+        buildConfigField("String", "RUSTORE_PRODUCT_PRO_ID", "\"$rustoreProProductId\"")
+        buildConfigField("String", "RUSTORE_PRODUCT_PRO_MAX_ID", "\"$rustoreProMaxProductId\"")
+        buildConfigField("boolean", "RUSTORE_CONFIGURED", rustoreConfigured.toString())
+        resValue("string", "rustore_console_app_id", rustoreConsoleAppId)
         manifestPlaceholders["YANDEX_CLIENT_ID"] = yandexClientId.ifBlank { "not-configured" }
         manifestPlaceholders["YANDEX_OAUTH_HOST"] = "oauth.yandex.ru"
         manifestPlaceholders["VKIDClientID"] = vkClientId
@@ -93,6 +106,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     compileOptions {
@@ -129,6 +143,8 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.8.0")
     // FCM push notifications; initialized manually from BuildConfig, no google-services.json needed at build time.
     implementation("com.google.firebase:firebase-messaging:24.1.0")
+    implementation(platform("ru.rustore.sdk:bom:2026.12.01"))
+    implementation("ru.rustore.sdk:pay")
     implementation("androidx.media3:media3-effect:1.8.0")
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.camera.view)
