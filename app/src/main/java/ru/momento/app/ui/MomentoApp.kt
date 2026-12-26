@@ -462,7 +462,7 @@ fun MomentoApp() {
             )
         },
         bottomBar = {
-            val mainTabs = listOf(Tab.RECORD, Tab.SPACES, Tab.SUBSCRIPTIONS, Tab.PROFILE)
+            val mainTabs = listOf(Tab.SPACES, Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.PROFILE)
             MomentoNavigationBar(mainTabs.indexOf(selectedTab).coerceAtLeast(0)) { index ->
                 selectedTab = mainTabs[index]
             }
@@ -883,6 +883,7 @@ fun MomentoApp() {
                         reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
                     }
                 ) },
+                onOpenSubscriptions = { selectedTab = Tab.SUBSCRIPTIONS },
                 onOpenArchive = { selectedTab = Tab.ARCHIVE },
                 onOpenCalendar = { selectedTab = Tab.CALENDAR },
                 onOpenCapsules = { selectedTab = Tab.CAPSULES },
