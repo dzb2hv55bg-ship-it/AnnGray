@@ -766,7 +766,7 @@ fun MomentoApp() {
                     uploadingMomentId = null
                 }
             }
-            Tab.CALENDAR -> LifeCalendarScreen(savedMoments)
+            Tab.CALENDAR -> LifeCalendarScreen(savedMoments, authSession?.accessToken.orEmpty(), uploadClient)
             Tab.TIPS -> ShootingTipsScreen(onBack = { selectedTab = Tab.PROFILE })
             Tab.CHANGELOG -> ChangelogScreen(onBack = { selectedTab = Tab.PROFILE })
             Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), remember { ru.momento.app.network.MomentoApiClient() })
