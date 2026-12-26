@@ -62,6 +62,7 @@ export async function removeMomentReaction(pool, userId, momentId) {
 }
 
 export async function listSpaceReactions(pool, userId, spaceId) {
+  if (!UUID.test(spaceId)) return { error: 'FORBIDDEN' };
   const room = await pool.query(
     `SELECT s.owner_id,
         EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2) AS is_member
