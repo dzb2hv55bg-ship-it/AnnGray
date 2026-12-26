@@ -305,3 +305,19 @@ Added idempotent video uploads via existing upload_idempotency schema, stable An
 - Permanently failed moment uploads no longer get silently re-queued forever by the room attachment loop.
 - The room editor already had a cursor-paged remote timeline and on-demand Media3 playback cache; the account-scoped SQLite room index now persists remote timeline metadata so previously loaded rooms can still display cached entries offline. Video bytes remain cached in app-private storage after playback/download.
 - The initial implementation of a second timeline importer was removed after inspection showed the room screen already owned paging and media caching. The existing path is now the single source of truth.
+
+
+## 0.56.x — crash-safe media finalization and storage reconciliation (in progress)
+
+### Implemented in source
+- Backend media uploads stage temporary files inside the configured media directory, keeping staging and final paths on the same filesystem for atomic rename.
+- Backend cleanup now distinguishes failures before the final database commit from an ambiguous final COMMIT result. If the final commit was attempted but its acknowledgement was lost, the published media file is retained for reconciliation instead of risking deletion of a file already referenced by PostgreSQL.
+- Added a regression test for the ambiguous-COMMIT retention behavior.
+- Added a conservative backend media recovery command. It defaults to dry-run, only considers MOMENTO-named temporary files and UUID MP4 objects older than 24 hours, checks database references, and requires an explicit `--apply` flag before deletion.
+- Android local capture recovery now attempts to validate and promote finalized CameraX clips left with a `.pending` extension after process death. Invalid pending files receive a 24-hour grace period before cleanup; recoverable clips are indexed without discarding the original bytes if indexing fails.
+
+### Validation status
+- Changes are committed to the working branch.
+- GitHub Actions runs for the latest working-branch commits were not returned by the workflow-run lookup; CI success is therefore not confirmed for this increment.
+- The Android recovery path has not yet been compiled or exercised on a physical device in this increment.
+- The backend recovery command has not been run against a deployed PostgreSQL/media volume. Its first production use must be dry-run only, followed by manual review before any `--apply` execution.
