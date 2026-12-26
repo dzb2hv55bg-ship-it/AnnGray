@@ -30,6 +30,8 @@ Requirements: Node.js 22+, Docker Engine/Compose, and (for upload validation) FF
    `npm run check`
 5. Set `MOMENTO_MEDIA_DIR` to a writable persistent directory, then run `npm start`.
 
+The schema history includes `003_auth_session_hardening.sql` (refresh-token/session hardening) and the later numbered migrations through `012_room_pins.sql`. Review the SQL files in `db/migrations/` in order before applying them to any database with existing data.
+
 The migration runner applies each numbered SQL file in a transaction, records its SHA-256 checksum, uses a PostgreSQL advisory lock, skips unchanged applied migrations, and stops if an applied migration's checksum has changed. It is safe to re-run on the same database. It is intended for a fresh database or a database whose schema history has been explicitly reconciled; do not point it at an existing production database without a reviewed migration plan.
 
 ## Production deployment preparation
