@@ -99,15 +99,36 @@ export async function listSpaceReactions(pool, userId, spaceId) {
   if (!room.rowCount) return { error: 'FORBIDDEN' };
   if (room.rows[0].is_member && room.rows[0].owner_id !== userId &&
       !await hasSpacePermission(pool,userId,spaceId,'timeline.read')) return { error: 'FORBIDDEN' };
-  const result = await pool.query(
-    `SELECT r.moment_id,r.reaction,r.custom_emoji_id
-       FROM reactions r
-       JOIN moment_audiences ma ON ma.moment_id=r.moment_id AND ma.space_id=$1
-       JOIN moments m ON m.id=r.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
-       JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY' AND a.deleted_at IS NULL
-      WHERE r.user_id=$2
-      ORDER BY r.created_at DESC`,
-    [spaceId,userId],
-  );
-  return { items: result.rows };
+  const [result,summary] = await Promise.all([
+    pool.query(
+      `SELECT r.moment_id,r.reaction,r.custom_emoji_id
+         FROM reactions r
+         JOIN moment_audiences ma ON ma.moment_id=r.moment_id AND ma.space_id=$1
+         JOIN moments m ON m.id=r.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
+         JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY' AND a.deleted_at IS NULL
+        WHERE r.user_id=$2
+        ORDER BY r.created_at DESC`,
+      [spaceId,userId],
+    ),
+    pool.query(
+      `SELECT r.moment_id,r.reaction,r.custom_emoji_id,e.shortcode,
+          count(*)::int AS count
+         FROM reactions r
+         JOIN moment_audiences ma ON ma.moment_id=r.moment_id AND ma.space_id=$1
+         JOIN moments m ON m.id=r.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
+         JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY' AND a.deleted_at IS NULL
+         LEFT JOIN custom_emojis e ON e.id=r.custom_emoji_id
+          AND e.moderation='VISIBLE' AND e.deleted_at IS NULL
+        WHERE (r.reaction IS NOT NULL OR e.id IS NOT NULL)
+          AND NOT EXISTS (
+            SELECT 1 FROM user_blocks b
+             WHERE (b.blocker_id=$2 AND b.blocked_id=r.user_id)
+                OR (b.blocker_id=r.user_id AND b.blocked_id=$2)
+          )
+        GROUP BY r.moment_id,r.reaction,r.custom_emoji_id,e.shortcode
+        ORDER BY r.moment_id,count(*) DESC,r.reaction NULLS LAST,r.custom_emoji_id`,
+      [spaceId,userId],
+    ),
+  ]);
+  return { items: result.rows, summary: summary.rows };
 }
