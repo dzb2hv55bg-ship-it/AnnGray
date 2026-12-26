@@ -94,12 +94,7 @@ class DayMovieExporter(private val context: Context) {
             if (!stagingFile.isFile || stagingFile.length() == 0L) {
                 throw java.io.IOException("Media3 completed without producing a valid film")
             }
-            if (outputFile.exists() && !outputFile.delete()) {
-                throw java.io.IOException("Cannot replace the previous exported film")
-            }
-            if (!stagingFile.renameTo(outputFile)) {
-                throw java.io.IOException("Cannot publish the completed film")
-            }
+            publishMomentoFileAtomically(stagingFile, outputFile)
             outputFile
         } catch (exception: Exception) {
             stagingFile.delete()
