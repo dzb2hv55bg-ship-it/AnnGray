@@ -23,6 +23,7 @@ import { validateRoomFilmInput, getRoomFilm, saveRoomFilm } from './room-films.j
 import { removeSpaceMember } from './space-management.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
 import { listMomentComments, listSpaceComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
+import { listRoomChatMessages, sendRoomChatMessage, deleteRoomChatMessage } from './room-chat.js';
 import { setMomentReaction, setMomentCustomReaction, removeMomentReaction, listSpaceReactions } from './moment-reactions.js';
 import { listCustomEmojis, createCustomEmoji, deleteCustomEmoji, getCustomEmojiAsset } from './custom-emojis.js';
 import { isPlatformModerator, listEmojiModerationQueue, reviewCustomEmoji } from './custom-emoji-moderation.js';
@@ -817,6 +818,30 @@ const server = http.createServer(async (req, res) => {
       if (result.error === 'INVALID_DECISION') return send(res, 422, { error: result.error });
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
+    }
+    const roomChatMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/chat$/i.exec(url.pathname);
+    if (roomChatMatch && req.method === 'GET') {
+      const limit = boundedInteger(url.searchParams.get('limit') ?? undefined, 100, 1, 100);
+      if (limit === null) return send(res, 422, { error: 'INVALID_LIMIT' });
+      const before = url.searchParams.get('before');
+      const result = await listRoomChatMessages(pool,userId,roomChatMatch[1],limit,before);
+      if (result.error) return send(res,result.error === 'INVALID_LIMIT' || result.error === 'INVALID_CURSOR' ? 422 : 403,{error:result.error});
+      return send(res,200,result);
+    }
+    if (roomChatMatch && req.method === 'POST') {
+      const body = await readJson(req);
+      const result = await sendRoomChatMessage(pool,userId,roomChatMatch[1],body.body);
+      if (result.error) {
+        const status = result.error === 'INVALID_MESSAGE' ? 422 : result.error === 'RATE_LIMITED' ? 429 : 403;
+        return send(res,status,{error:result.error});
+      }
+      return send(res,201,result);
+    }
+    const roomChatMessageMatch = /^\/v1\/room-chat-messages\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    if (roomChatMessageMatch && req.method === 'DELETE') {
+      const result = await deleteRoomChatMessage(pool,userId,roomChatMessageMatch[1]);
+      if (result.error) return send(res,result.error === 'FORBIDDEN' ? 403 : 404,{error:result.error});
+      return send(res,200,result);
     }
     const spaceCommentsMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/comments$/i.exec(url.pathname);
     if (req.method === 'GET' && spaceCommentsMatch) {
