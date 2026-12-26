@@ -39,8 +39,8 @@ test('public room viewers can list comments scoped to moments in that room',asyn
 
 test('room member without timeline.read cannot list room comments',async()=>{
   const db={query:async(sql)=>{
-    if(sql.includes('FROM spaces s')) return rows([{owner_id:OTHER,is_member:true}]);
     if(sql.includes('sr.permissions')) return rows();
+    if(sql.includes('FROM spaces s')) return rows([{owner_id:OTHER,is_member:true}]);
     return rows();
   }};
   assert.deepEqual(await listSpaceComments(db,USER,ROOM),{error:'FORBIDDEN'});
