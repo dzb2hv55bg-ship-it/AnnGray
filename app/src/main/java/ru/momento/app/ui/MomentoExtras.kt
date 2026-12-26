@@ -136,37 +136,75 @@ fun WeekMovieCard(moments: List<LocalMoment>, context: Context) {
 // ---------- Filter application via media3 (post-record) ----------
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object MomentoFilterExporter {
-    /** Applies the selected filter to a recorded moment file, in place-safe (writes to a new file). */
+    /** Applies a selected filter without blocking a thread while Media3 exports. */
     suspend fun apply(context: Context, input: File, filter: MomentoFilter): File = withContext(Dispatchers.IO) {
         if (filter == MomentoFilter.NONE) return@withContext input
+        require(input.isFile && input.length() > 0L) { "Source video is missing or empty" }
+
         val output = File(input.parentFile, input.nameWithoutExtension + "_f.mp4")
-        output.delete()
-        var done = false
-        var failure: Exception? = null
-        val listener = object : androidx.media3.transformer.Transformer.Listener {
-            override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) { done = true }
-            override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exception: androidx.media3.transformer.ExportException) { failure = exception }
+        if (output.exists() && !output.delete()) {
+            throw java.io.IOException("Cannot replace previous filtered video")
         }
-        val transformer = androidx.media3.transformer.Transformer.Builder(context).build().also { it.addListener(listener) }
-        val effects = androidx.media3.effect.Presentation.createForHeight(1280)
-        val rgb: androidx.media3.effect.GlEffect = when (filter) {
-            MomentoFilter.WARM -> androidx.media3.effect.RgbAdjustment.Builder()
-                .setRedScale(1.12f).setGreenScale(1.05f).build()
-            MomentoFilter.MONO -> androidx.media3.effect.RgbAdjustment.Builder()
-                .setRedScale(0.33f).setGreenScale(0.33f).setBlueScale(0.33f).build()
-            MomentoFilter.VINTAGE -> androidx.media3.effect.HslAdjustment.Builder()
-                .adjustSaturation(-30f).build()
-            MomentoFilter.NONE -> throw IllegalStateException("unreachable")
+
+        try {
+            val effects = androidx.media3.effect.Presentation.createForHeight(1280)
+            val rgb: androidx.media3.effect.GlEffect = when (filter) {
+                MomentoFilter.WARM -> androidx.media3.effect.RgbAdjustment.Builder()
+                    .setRedScale(1.12f).setGreenScale(1.05f).build()
+                MomentoFilter.MONO -> androidx.media3.effect.RgbAdjustment.Builder()
+                    .setRedScale(0.33f).setGreenScale(0.33f).setBlueScale(0.33f).build()
+                MomentoFilter.VINTAGE -> androidx.media3.effect.HslAdjustment.Builder()
+                    .adjustSaturation(-30f).build()
+                MomentoFilter.NONE -> return@withContext input
+            }
+            val edited = androidx.media3.transformer.EditedMediaItem.Builder(
+                androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(input))
+            ).setEffects(
+                androidx.media3.transformer.Effects(
+                    emptyList<androidx.media3.common.audio.AudioProcessor>(),
+                    listOf<androidx.media3.common.Effect>(rgb, effects)
+                )
+            ).build()
+            val composition = androidx.media3.transformer.Composition.Builder(
+                androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(edited)).build()
+            ).build()
+
+            kotlinx.coroutines.withTimeout(120_000L) {
+                kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                    val listener = object : androidx.media3.transformer.Transformer.Listener {
+                        override fun onCompleted(
+                            composition: androidx.media3.transformer.Composition,
+                            exportResult: androidx.media3.transformer.ExportResult
+                        ) {
+                            if (continuation.isActive) continuation.resume(Unit)
+                        }
+
+                        override fun onError(
+                            composition: androidx.media3.transformer.Composition,
+                            exportResult: androidx.media3.transformer.ExportResult,
+                            exception: androidx.media3.transformer.ExportException
+                        ) {
+                            if (continuation.isActive) continuation.resumeWithException(exception)
+                        }
+                    }
+                    val transformer = androidx.media3.transformer.Transformer.Builder(context)
+                        .build().also { it.addListener(listener) }
+                    continuation.invokeOnCancellation { transformer.cancel() }
+                    try {
+                        transformer.start(composition, output.absolutePath)
+                    } catch (exception: Exception) {
+                        if (continuation.isActive) continuation.resumeWithException(exception)
+                    }
+                }
+            }
+
+            if (!output.isFile || output.length() == 0L) {
+                throw java.io.IOException("Media3 completed without producing a valid video")
+            }
+            output
+        } catch (exception: Exception) {
+            output.delete()
+            throw exception
         }
-        val edited = androidx.media3.transformer.EditedMediaItem.Builder(
-            androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(input)))
-            .setEffects(androidx.media3.transformer.Effects(emptyList<androidx.media3.common.audio.AudioProcessor>(), listOf<androidx.media3.common.Effect>(rgb, effects)))
-            .build()
-        val composition = androidx.media3.transformer.Composition.Builder(
-            androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(edited)).build()).build()
-        transformer.start(composition, output.absolutePath)
-        while (!done && failure == null) Thread.sleep(200)
-        failure?.let { throw it }
-        output
     }
 }
