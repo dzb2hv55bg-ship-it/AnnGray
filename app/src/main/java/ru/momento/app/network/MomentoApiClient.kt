@@ -39,6 +39,7 @@ data class RemoteCustomEmoji(
     val imageUrl: String?,
     val isMine: Boolean
 )
+data class RemoteRoomChatMessage(val id: String, val spaceId: String, val authorId: String, val displayName: String, val body: String, val createdAt: String)
 data class RemoteMomentComment(
     val id: String,
     val momentId: String,
@@ -466,6 +467,49 @@ class MomentoApiClient(
     /** Remove the authenticated user's reaction from a moment. */
     suspend fun removeMomentReaction(accessToken: String, momentId: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("DELETE", "/v1/moments/${momentId.asUuidPathSegment()}/reaction", accessToken)
+    }
+
+    /** Loads persisted room chat messages. The server requires active room membership. */
+    suspend fun listRoomChatMessages(accessToken: String, spaceId: String, limit: Int = 100): List<RemoteRoomChatMessage> = withContext(Dispatchers.IO) {
+        require(limit in 1..100)
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/chat?limit=$limit", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(RemoteRoomChatMessage(
+                    id = item.getString("id"),
+                    spaceId = item.getString("space_id"),
+                    authorId = item.getString("author_id"),
+                    displayName = item.optString("display_name", "Участник"),
+                    body = item.getString("body"),
+                    createdAt = item.getString("created_at")
+                ))
+            }
+        }
+    }
+
+    /** Sends a room chat message; server applies membership, block and rate-limit checks. */
+    suspend fun sendRoomChatMessage(accessToken: String, spaceId: String, body: String): RemoteRoomChatMessage = withContext(Dispatchers.IO) {
+        require(body.trim().isNotEmpty() && body.trim().length <= 500)
+        val item = requestWithRetry(
+            "POST",
+            "/v1/spaces/${spaceId.asUuidPathSegment()}/chat",
+            accessToken,
+            JSONObject().put("body", body.trim())
+        ).getJSONObject("message")
+        RemoteRoomChatMessage(
+            id = item.getString("id"),
+            spaceId = item.getString("space_id"),
+            authorId = item.getString("author_id"),
+            displayName = item.optString("display_name", "Вы"),
+            body = item.getString("body"),
+            createdAt = item.getString("created_at")
+        )
+    }
+
+    suspend fun deleteRoomChatMessage(accessToken: String, messageId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/room-chat-messages/${messageId.asUuidPathSegment()}", accessToken)
     }
 
     /** Lists visible comments for all moments attached to a room. */
