@@ -34,6 +34,7 @@ class MomentoMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: "MOMENTO"
         val body = message.notification?.body ?: return
         val deepLink = message.data["deep_link"]
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("momento_push", "Обновления комнат", NotificationManager.IMPORTANCE_DEFAULT))
