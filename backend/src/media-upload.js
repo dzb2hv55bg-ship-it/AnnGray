@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
+import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDurationAllowed } from './entitlements.js';
 import { execFile } from 'node:child_process';
@@ -73,12 +73,23 @@ export async function storeMomentUpload(pool, userId, bytes, { storageDir, captu
     // Keep staging and final files on the same filesystem: rename is then
     // atomic and cannot fail with EXDEV because tmpdir is a separate mount.
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    await writeFile(tmp, bytes, { flag: 'wx', mode: 0o600 });
+    const stagedFile = await open(tmp, 'wx', 0o600);
+    try {
+      await stagedFile.writeFile(bytes);
+      // Flush media bytes before making the final filename visible.
+      await stagedFile.sync();
+    } finally {
+      await stagedFile.close();
+    }
     const probe = probeFn ? await probeFn(tmp) : JSON.parse((await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name,width,height','-of','json',tmp], {timeout: 10000, maxBuffer: 64 * 1024})).stdout);
     const checked = validateVideoProbe(probe, maxDurationMs);
     if (checked.error) return checked;
     await rename(tmp, target);
     published = true;
+    // Persist the directory entry as well as file contents before committing
+    // the database reference. This narrows the power-loss window on Linux volumes.
+    const mediaDirectory = await open(dir, 'r');
+    try { await mediaDirectory.sync(); } finally { await mediaDirectory.close(); }
     const checksum = createHash('sha256').update(bytes).digest();
     const client = await pool.connect();
     try {
