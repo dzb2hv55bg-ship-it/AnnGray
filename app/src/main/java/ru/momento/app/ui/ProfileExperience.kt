@@ -38,6 +38,7 @@ internal fun ProfileExperience(
     reminderCard: @Composable () -> Unit,
     reminderSettings: @Composable () -> Unit = {},
     onOpenSubscriptions: () -> Unit = {},
+    onOpenModeration: () -> Unit = {},
     onOpenArchive: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenCapsules: () -> Unit,
@@ -73,6 +74,7 @@ internal fun ProfileExperience(
         item { OutlinedButton(onClick = onOpenChangelog, modifier = Modifier.fillMaxWidth()) { Text("Что изменилось") } }
         item { MomentoReferralCard() }
         item { MomentoSectionTitle("Приватность и данные") }
+        item { OutlinedButton(onClick = onOpenModeration, modifier = Modifier.fillMaxWidth()) { Text("Модерация безопасности") } }
         item { MomentoProfilePrivacyCard(publicRoomCount) }
         item { MomentoLegalSection() }
         item { MomentoProfileExportCard(moments, stats) }
