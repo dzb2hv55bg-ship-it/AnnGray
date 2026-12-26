@@ -556,7 +556,7 @@ fun MomentoApp() {
                                 spacesDatabase.requestPublication(room.id)
                                 spacesDatabase.momentsForRoom(room.id).forEach { link ->
                                     database.markForRoomSync(link.momentId,room.id)
-                                    val moment = database.getMoments().firstOrNull { it.id == link.momentId }
+                                    val moment = database.getMomentForSync(link.momentId)
                                     if (moment?.remoteMomentId == null) database.queueUpload(link.momentId)
                                 }
                             } }
