@@ -34,7 +34,7 @@ class MomentoMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: "MOMENTO"
         val body = message.notification?.body ?: return
         val deepLink = message.data["deep_link"]
-        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("momento_push", "Обновления комнат", NotificationManager.IMPORTANCE_DEFAULT))
         val open = Intent(this, MainActivity::class.java).apply {
@@ -42,7 +42,7 @@ class MomentoMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val click = android.app.PendingIntent.getActivity(this, 84133, open, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(84133, NotificationCompat.Builder(this, "momento_push")
+        manager.notify((deepLink ?: body).hashCode(), NotificationCompat.Builder(this, "momento_push")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle(title).setContentText(body)
             .setContentIntent(click).setAutoCancel(true).build())
