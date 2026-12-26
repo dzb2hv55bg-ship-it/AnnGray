@@ -173,6 +173,13 @@ class MomentoApiClient(
         const val MAX_UPLOAD_BYTES = 25L * 1024 * 1024
         val UUID_REGEX = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}")
     }
+    suspend fun validateRustoreSubscription(accessToken: String, productId: String, purchaseId: String): JSONObject = withContext(Dispatchers.IO) {
+        require(productId.length in 1..128)
+        require(UUID_REGEX.matches(purchaseId))
+        requestWithRetry("POST", "/v1/me/subscriptions/rustore/validate", accessToken,
+            JSONObject().put("productId", productId).put("purchaseId", purchaseId))
+    }
+
     /** Read server-authoritative video entitlement; invalid responses fail closed to Free. */
     suspend fun getMaxMomentDurationMs(accessToken: String): Int = withContext(Dispatchers.IO) {
         val response = requestWithRetry("GET", "/v1/me/entitlement", accessToken)
