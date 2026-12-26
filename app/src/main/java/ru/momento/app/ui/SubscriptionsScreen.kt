@@ -28,6 +28,7 @@ import ru.momento.app.network.RemoteSpace
 import ru.momento.app.network.RemoteMoment
 
 private data class FollowedRoom(val id: String, val name: String, val author: String)
+private data class FollowedAuthor(val id: String, val name: String)
 private data class FollowedUpdate(val spaceId: String, val roomName: String, val momentId: String)
 
 @Composable
@@ -36,6 +37,8 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var followed by remember { mutableStateOf<List<FollowedRoom>>(emptyList()) }
+    var followedAuthors by remember { mutableStateOf<List<FollowedAuthor>>(emptyList()) }
+    var pendingAuthor by remember { mutableStateOf<String?>(null) }
     var updates by remember { mutableStateOf<List<FollowedUpdate>>(emptyList()) }
     var discovered by remember { mutableStateOf<List<RemoteSpace>>(emptyList()) }
     var search by remember { mutableStateOf("") }
@@ -51,6 +54,11 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             followed = (0 until (roomArray?.length() ?: 0)).map { i ->
                 val item = roomArray!!.getJSONObject(i)
                 FollowedRoom(item.getString("id"), item.getString("name"), item.optString("author_name"))
+            }
+            val authorArray = subscriptions.optJSONArray("authors")
+            followedAuthors = (0 until (authorArray?.length() ?: 0)).map { i ->
+                val item = authorArray!!.getJSONObject(i)
+                FollowedAuthor(item.getString("id"), item.optString("display_name").ifBlank { "Автор MOMENTO" })
             }
             val news = api.getSubscriptionUpdates(accessToken).optJSONArray("items")
             updates = (0 until (news?.length() ?: 0)).map { i ->
@@ -92,6 +100,25 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                                 }
                             }) { Text("Отписаться") }
                         }
+                    }
+                }
+            }
+            item { Text("Авторы, на которых я подписан", style = MaterialTheme.typography.titleMedium) }
+            if (followedAuthors.isEmpty()) item { MomentoEmptyState(emoji = "👤", title = "Нет подписок на авторов",
+                message = "Подписки на авторов будут отображаться здесь вместе с комнатами.") }
+            items(followedAuthors, key = { "author_${it.id}" }) { author ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(author.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(enabled = pendingAuthor != author.id, onClick = {
+                            pendingAuthor = author.id
+                            scope.launch {
+                                try { api.setAuthorFollow(accessToken, author.id, false); refreshKey++ }
+                                catch (e: Exception) { error = e.message ?: "Ошибка отписки от автора" }
+                                finally { pendingAuthor = null }
+                            }
+                        }) { Text("Отписаться") }
                     }
                 }
             }
