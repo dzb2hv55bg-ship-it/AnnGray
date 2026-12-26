@@ -66,11 +66,11 @@ Do not publish the service to real users until those launch gates and the Androi
 
 ## Verified CI baseline (2026-12-26)
 
-- Commit `96855f0be7f8c2562f2f20730904c3caa23e6ff5` passed the MOMENTO quality gates, backend tests, PostgreSQL integration/migration tests, secret scanning and production Docker image build.
-- The same commit passed Android unit tests/lint, the HTTPS API configuration gate, debug APK compilation, and APK archive/DEX validation. Artifact `MOMENTO-debug-apk` was uploaded by workflow run [51963499910](https://github.com/dzb2hv55bg-ship-it/AnnGray/actions/runs/51963499910).
-- The artifact includes the RuStore purchase UI, server-backed profile/privacy, global and per-subscription push preferences, safety reporting/blocking, and room/moment report actions.
+- Commit `37874913fc7dba412a84ffbb97437e484d40e41b` passed the MOMENTO quality gates, backend tests, PostgreSQL integration/migration tests, secret scanning and production Docker image build.
+- The same commit passed Android unit tests/lint, the HTTPS API configuration gate, debug APK compilation, and APK archive/DEX validation. Artifact `MOMENTO-debug-apk` was uploaded by workflow run [51964975968](https://github.com/dzb2hv55bg-ship-it/AnnGray/actions/runs/51964975968). SHA-256: `539591f48c1824be5004c39018a5c50ad2b75fb070eb7c6834808934d74be898`.
+- The artifact includes the RuStore purchase/restore flow and acknowledgement state, server-backed profile/privacy, global and per-subscription push preferences, safety reporting/blocking, and room/moment report actions.
 - The build validates the HTTPS API base URL configuration; it does **not** prove that the API is reachable, that OTP/OAuth works end-to-end, or that a real RuStore purchase succeeds.
-- Subsequent backend-only profile-statistics hardening and additional Android encryption tests are being re-verified on the newer branch head. Use the latest green Actions run, not this earlier artifact, as the final release candidate.
+- This commit is the current fully green CI baseline. Use a newer green Actions run if any later changes are added; this APK is still a debug artifact, not a production-signed release.
 - CI success does not validate production object storage, off-host backups, real provider delivery, moderator operations, legal compliance or real-device behavior.
 
 
