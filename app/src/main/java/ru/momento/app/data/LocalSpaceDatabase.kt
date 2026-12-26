@@ -341,6 +341,17 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
         return LocalSpace(id, cleanName, now, SYNC_LOCAL_ONLY, description.trim(), visibility, "DRAFT", topic, null, false, iconEmoji)
     }
 
+    /** Imports a server room into the local index without duplicating an existing remote mapping. */
+    @Synchronized
+    fun importRemoteRoom(remoteId: String, name: String, description: String, visibility: String): LocalSpace {
+        require(UUID.fromString(remoteId).toString().equals(remoteId, true))
+        require(visibility in setOf("PRIVATE", "PUBLIC"))
+        getSpaces().firstOrNull { it.remoteId == remoteId }?.let { return it }
+        val created = createRoom(name, description, visibility, "Другое")
+        saveRemoteId(created.id, remoteId)
+        return roomById(created.id) ?: created.copy(remoteId = remoteId, syncState = SYNC_SYNCED)
+    }
+
     @Synchronized
     fun getSpaces(): List<LocalSpace> {
         val result = mutableListOf<LocalSpace>()
