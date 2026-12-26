@@ -867,11 +867,11 @@ const server = http.createServer(async (req, res) => {
         result.error === 'EMOJI_NOT_PENDING' ? 409 : result.error ? 404 : 200;
       return send(res,status,result);
     }
-    const emojiAssetMatch = /^\\/v1\\/custom-emojis\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/image$/i.exec(url.pathname);
+    const emojiAssetMatch = /^\/v1\/custom-emojis\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/image$/i.exec(url.pathname);
     if (emojiAssetMatch && req.method === 'GET') {
       const allowPending = isPlatformModerator(userId);
       const asset = await getCustomEmojiAsset(pool,userId,emojiAssetMatch[1],{allowPending});
-      if (!asset || !/^emojis\\/[0-9a-f-]{36}\\.(?:png|webp)$/i.test(asset.storage_key) ||
+      if (!asset || !/^emojis\/[0-9a-f-]{36}\\.(?:png|webp)$/i.test(asset.storage_key) ||
           !process.env.MOMENTO_MEDIA_DIR) return send(res,404,{error:'EMOJI_UNAVAILABLE'});
       const filePath = join(process.env.MOMENTO_MEDIA_DIR,asset.storage_key);
       try {
