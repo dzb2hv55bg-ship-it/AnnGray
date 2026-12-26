@@ -568,22 +568,29 @@ fun MomentoApp() {
                         val token = authSession?.accessToken
                         val remoteMomentId = moment?.remoteMomentId
                         val reaction = when (emoji) { "❤️" -> "HEART"; "😂" -> "SMILE"; "😮" -> "WOW"; else -> null }
+                        val customEmojiId = emoji.takeIf { it.startsWith("CUSTOM:") }?.removePrefix("CUSTOM:")
+                        val reactionKey = customEmojiId?.let { "CUSTOM:" + it } ?: reaction
                         if (!localMode && !token.isNullOrBlank() && !remoteMomentId.isNullOrBlank()) {
-                            if (reaction == null) {
+                            if (reactionKey == null) {
                                 archiveError = "Этот тип реакции пока недоступен на сервере."
                             } else {
                                 runCatching {
                                     val remoteRoomId = room.remoteId
                                         ?: throw IllegalStateException("Комната ещё синхронизируется")
                                     val current = uploadClient.listSpaceReactions(token, remoteRoomId)
-                                    if (current[remoteMomentId] == reaction) uploadClient.removeMomentReaction(token, remoteMomentId)
-                                    else uploadClient.setMomentReaction(token, remoteMomentId, reaction)
+                                    if (current[remoteMomentId] == reactionKey) {
+                                        uploadClient.removeMomentReaction(token, remoteMomentId)
+                                    } else if (customEmojiId != null) {
+                                        uploadClient.setMomentCustomReaction(token, remoteMomentId, customEmojiId)
+                                    } else {
+                                        uploadClient.setMomentReaction(token, remoteMomentId, reaction!!)
+                                    }
                                     uploadClient.listSpaceReactions(token, remoteRoomId)
                                 }.onSuccess { remote ->
                                     val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
                                     roomReactions = remote.mapNotNull { (remoteId, value) ->
                                         val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
-                                        localId to listOfNotNull(emojiByReaction[value])
+                                        localId to listOfNotNull(emojiByReaction[value] ?: value.takeIf { it.startsWith("CUSTOM:") })
                                     }.toMap()
                                     archiveError = null
                                 }.onFailure { failure ->
