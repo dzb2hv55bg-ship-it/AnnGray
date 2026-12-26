@@ -48,6 +48,7 @@ The current media adapter stores videos on a Docker volume. That volume is persi
 - `PUBLIC_APP_URL` (public HTTPS host; the API serves a basic `/invite/{token}` landing page that opens the Android `momento://invite/{token}` deep link)
 - `MOMENTO_JWT_SECRET`, `MOMENTO_JWT_ISSUER`, `MOMENTO_JWT_AUDIENCE`
 - `REFRESH_TOKEN_PEPPER`
+- For RuStore Pay subscriptions: `RUSTORE_API_KEY_ID`, `RUSTORE_API_PRIVATE_KEY`, `RUSTORE_PACKAGE_NAME`, `RUSTORE_PRODUCT_PLUS_ID`, `RUSTORE_PRODUCT_PRO_ID`, `RUSTORE_PRODUCT_PRO_MAX_ID`, and `RUSTORE_USE_SANDBOX`.
 - `MOMENTO_MEDIA_DIR`
 - For email/phone OTP: `OTP_HMAC_SECRET`, `CONTACT_HASH_SECRET`, `CONTACT_ENCRYPTION_KEY`, and working HTTPS email/SMS delivery adapters.
 - For social sign-in: real Google/Yandex/VK app registrations and server-side credentials.
@@ -59,7 +60,7 @@ Never put server secrets in the Android app or source control. The Android build
 - Complete Android server-backed room flow, remote moment timeline/media reconciliation, sync/retry/offline conflict handling and media playback/download integration.
 - Russian object storage, lifecycle/retention, quota policy, off-host backups and restore drills.
 - Live provider/OTP delivery verification and complete account deletion/data export workflows.
-- Payment provider integration and server-side purchase verification. Paid entitlements must not be granted from client claims.
+- RuStore Pay SDK and server-side V5 subscription validation are implemented. Live activation still requires the RuStore Console application/products, API key and a sandbox/production purchase test. Paid entitlements are never granted from client claims.
 - Production rate limiting, anti-abuse, moderation operations, monitoring/alerting, audit/incident procedures.
 - Final legal/privacy/age-policy review and app-store readiness.
 
