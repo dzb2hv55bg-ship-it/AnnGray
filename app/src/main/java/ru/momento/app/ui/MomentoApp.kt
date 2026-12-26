@@ -300,6 +300,18 @@ fun MomentoApp() {
         scope.launch {
             activeRoomLinks = withContext(Dispatchers.IO) { spacesDatabase.momentsForRoom(roomId) }
             roomReactions = withContext(Dispatchers.IO) { spacesDatabase.reactionsFor(activeRoomLinks.map { it.momentId }) }
+            val remoteRoomId = localSpaces.firstOrNull { it.id == roomId }?.remoteId
+            val accessToken = authSession?.accessToken
+            if (!localMode && !remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank()) {
+                runCatching { uploadClient.listSpaceReactions(accessToken, remoteRoomId) }
+                    .onSuccess { remote ->
+                        val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
+                        roomReactions = remote.mapNotNull { (remoteId, value) ->
+                            val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                            localId to listOfNotNull(emojiByReaction[value])
+                        }.toMap()
+                    }
+            }
             roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(roomId) }
             roomPinned = withContext(Dispatchers.IO) { spacesDatabase.pinnedMoments(roomId) }
             roomComments = withContext(Dispatchers.IO) {
