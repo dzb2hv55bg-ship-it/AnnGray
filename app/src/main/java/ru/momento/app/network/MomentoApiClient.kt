@@ -197,6 +197,26 @@ class MomentoApiClient(
             .optJSONObject("profile") ?: JSONObject()
     }
 
+    suspend fun blockUser(accessToken: String, userId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("POST", "/v1/users/${userId.asUuidPathSegment()}/block", accessToken)
+    }
+
+    suspend fun unblockUser(accessToken: String, userId: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("DELETE", "/v1/users/${userId.asUuidPathSegment()}/block", accessToken)
+    }
+
+    suspend fun getBlockedUsers(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
+        requestWithRetry("GET", "/v1/me/blocks", accessToken)
+    }
+
+    suspend fun reportSafetyIssue(accessToken: String, targetType: String, targetId: String, reason: String, details: String = ""): JSONObject = withContext(Dispatchers.IO) {
+        require(targetType in setOf("targetUserId", "targetSpaceId", "targetMomentId"))
+        require(reason in setOf("SPAM", "HARASSMENT", "INAPPROPRIATE", "CHILD_SAFETY", "IMPERSONATION", "OTHER"))
+        require(details.length <= 1000)
+        requestWithRetry("POST", "/v1/safety/reports", accessToken, JSONObject().put(targetType, targetId.asUuidPathSegment())
+            .put("reason", reason).put("details", details))
+    }
+
     suspend fun getMyEntitlement(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/entitlement", accessToken).optJSONObject("entitlement") ?: JSONObject()
     }
