@@ -52,7 +52,7 @@ BEGIN
      ) THEN
     ALTER TABLE room_film_clips RENAME TO room_film_clip_consents_legacy;
   END IF;
-END $;
+END $momento_migration$;
 
 CREATE TABLE room_film_clips (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
