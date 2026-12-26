@@ -123,6 +123,8 @@ export async function getSubscriptions(pool,userId) {
     ORDER BY rs.created_at DESC LIMIT 100`,[userId]);
   const authors=await pool.query(`SELECT u.id,u.display_name,a.notify FROM author_subscriptions a
     JOIN users u ON u.id=a.author_id WHERE a.user_id=$1 AND u.deleted_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+        (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
     ORDER BY a.created_at DESC LIMIT 100`,[userId]);
   return {rooms:rooms.rows,authors:authors.rows};
 }
