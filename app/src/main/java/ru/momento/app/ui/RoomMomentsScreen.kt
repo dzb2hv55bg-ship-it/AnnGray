@@ -468,12 +468,15 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     var playing by remember(room.id) { mutableStateOf(true) }
     var muted by remember(room.id) { mutableStateOf(true) }
     var error by remember(room.id) { mutableStateOf<String?>(null) }
+    val latestIndex = rememberUpdatedState(index)
+    val latestLastIndex = rememberUpdatedState(ordered.lastIndex)
     val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
-                    if (index < ordered.lastIndex) index++ else playing = false
+                    if (latestIndex.value < latestLastIndex.value) index = latestIndex.value + 1
+                    else playing = false
                 }
             }
             override fun onPlayerError(exception: androidx.media3.common.PlaybackException) {
