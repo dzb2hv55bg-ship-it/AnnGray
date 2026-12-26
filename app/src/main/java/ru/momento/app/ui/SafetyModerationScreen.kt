@@ -77,7 +77,10 @@ fun SafetyModerationScreen(accessToken: String, api: MomentoApiClient, onBack: (
 
     Column(Modifier.fillMaxSize().padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("Назад в профиль") }
-        MomentoScreenHeading("Модерация безопасности", "Очередь жалоб MOMENTO")
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Модерация безопасности", style = MaterialTheme.typography.titleLarge)
+            Text("Очередь жалоб MOMENTO", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
