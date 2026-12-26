@@ -51,7 +51,7 @@ To enable Firebase Cloud Messaging in a live APK, configure these GitHub Actions
 - `FCM_API_KEY`
 - `FCM_SENDER_ID` (the numeric Firebase project number)
 
-The Android build deliberately disables FCM initialization when any of these values is missing. The backend separately needs the matching `FCM_PROJECT_ID` and a valid `FCM_ACCESS_TOKEN` with Firebase Cloud Messaging API permission. The token is an OAuth access token and must be refreshed when it expires; do not treat it as a permanent service-account credential.
+The Android build deliberately disables FCM initialization when any of these values is missing. The backend separately needs the matching `FCM_PROJECT_ID` plus `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` from a Firebase service account with Firebase Cloud Messaging API permission. The backend exchanges a signed service-account assertion for short-lived OAuth tokens and refreshes them automatically. `FCM_ACCESS_TOKEN` remains available only as a short-lived fallback.
 
 ## Release signing
 ```bash
