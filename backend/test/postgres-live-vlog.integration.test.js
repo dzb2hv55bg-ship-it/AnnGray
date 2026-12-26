@@ -163,7 +163,7 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   assert.equal((await attachMoment(pool,member,room.id,moment.rows[0].id)).momentId,moment.rows[0].id);
   const pinned=await pinRoomMoment(pool,member,room.id,moment.rows[0].id);
   assert.equal(pinned.pin.moment_id,moment.rows[0].id);
-  const pinList=await listPinnedRoomMoments(pool,member,room.id);
+  assert.equal(await hasSpacePermission(pool,member,room.id,'timeline.read'),true);\n  const pinList=await listPinnedRoomMoments(pool,member,room.id);
   assert.equal(pinList.items.length,1);
   assert.equal(pinList.canPin,true);
   assert.deepEqual(await unpinRoomMoment(pool,member,room.id,moment.rows[0].id),{unpinned:true,momentId:moment.rows[0].id});
