@@ -12,7 +12,7 @@ function inspectImage(input) {
   const bytes=Buffer.from(match[2],'base64');
   if(!bytes.length||bytes.length>MAX_BYTES||bytes.toString('base64')!==match[2]) return {error:'INVALID_EMOJI_IMAGE'};
   const png=match[1]==='image/png'&&bytes.length>=24&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
-  const webp=match[1]==='image/webp'&&bytes.length>=30&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
+  const webp=match[1]==='image/webp'&&bytes.length>=30&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&bytes.toString('ascii',12,16)==='VP8X';
   if(!png&&!webp) return {error:'INVALID_EMOJI_IMAGE'};
   const width=png?bytes.readUInt32BE(16):bytes.readUInt16LE(26);
   const height=png?bytes.readUInt32BE(20):bytes.readUInt16LE(28);
