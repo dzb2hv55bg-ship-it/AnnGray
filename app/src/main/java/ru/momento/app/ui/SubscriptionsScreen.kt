@@ -32,6 +32,7 @@ private data class FollowedAuthor(val id: String, val name: String, val notify: 
 private data class FollowedUpdate(val spaceId: String, val roomName: String, val momentId: String)
 private data class FriendSearchResult(val id: String, val name: String, val relationship: String, val requestId: String?)
 private data class FriendRequestItem(val id: String, val userId: String, val name: String)
+private data class BlockedUserItem(val id: String, val name: String)
 
 @Composable
 fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: (String) -> Unit) {
@@ -57,6 +58,12 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     var selectedProfile by remember { mutableStateOf<JSONObject?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
+    var profileActionMessage by remember { mutableStateOf<String?>(null) }
+    var blockedUsers by remember { mutableStateOf<List<BlockedUserItem>>(emptyList()) }
+    var blockConfirmId by remember { mutableStateOf<String?>(null) }
+    var reportTargetId by remember { mutableStateOf<String?>(null) }
+    var reportReason by remember { mutableStateOf("OTHER") }
+    var safetyActionBusy by remember { mutableStateOf(false) }
     LaunchedEffect(accessToken, refreshKey) {
         loading = true
         error = null
@@ -79,6 +86,11 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             }
             discovered = api.discoverSpaces(accessToken, search)
             discoveredAuthors = api.discoverAuthors(accessToken, search)
+            val blocked = api.getBlockedUsers(accessToken).optJSONArray("items")
+            blockedUsers = (0 until (blocked?.length() ?: 0)).map { index ->
+                val item = blocked!!.getJSONObject(index)
+                BlockedUserItem(item.getString("id"), item.optString("display_name").ifBlank { "Пользователь MOMENTO" })
+            }
             val graph = api.getFriendGraph(accessToken)
             fun parseFriendItems(key: String, requestItems: Boolean): List<FriendRequestItem> {
                 val array = graph.optJSONArray(key) ?: return emptyList()
@@ -205,6 +217,23 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             }
             items(friends, key = { "friend_${it.userId}" }) { friend ->
                 TextButton(onClick = { selectedProfileId = friend.userId }) { Text(friend.name) }
+            }
+            item { Text("Заблокированные пользователи", style = MaterialTheme.typography.titleMedium) }
+            if (blockedUsers.isEmpty()) item {
+                Text("Список блокировок пуст", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(blockedUsers, key = { "blocked_${it.id}" }) { blocked ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(blocked.name, modifier = Modifier.weight(1f))
+                    TextButton(enabled = !safetyActionBusy, onClick = {
+                        safetyActionBusy = true
+                        scope.launch {
+                            try { api.unblockUser(accessToken, blocked.id); refreshKey++ }
+                            catch (failure: Exception) { error = failure.message ?: "Не удалось снять блокировку" }
+                            finally { safetyActionBusy = false }
+                        }
+                    }) { Text("Разблокировать") }
+                }
             }
             item { Text("Входящие запросы в друзья", style = MaterialTheme.typography.titleMedium) }
             if (incomingFriendRequests.isEmpty()) item {
@@ -374,8 +403,84 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedProfileId = null; selectedProfile = null }) { Text("Закрыть") } }
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(enabled = !safetyActionBusy, onClick = {
+                        reportTargetId = selectedProfileId
+                        reportReason = "OTHER"
+                    }) { Text("Пожаловаться") }
+                    TextButton(enabled = !safetyActionBusy, onClick = { blockConfirmId = selectedProfileId }) { Text("Заблокировать") }
+                    TextButton(onClick = { selectedProfileId = null; selectedProfile = null; profileError = null }) { Text("Закрыть") }
+                }
+            }
         )
+    }
+    blockConfirmId?.let { targetId ->
+        AlertDialog(
+            onDismissRequest = { if (!safetyActionBusy) blockConfirmId = null },
+            title = { Text("Заблокировать пользователя?") },
+            text = { Text("Пользователь не сможет взаимодействовать с тобой в MOMENTO. Его публичный профиль и контент будут скрыты.") },
+            confirmButton = {
+                TextButton(enabled = !safetyActionBusy, onClick = {
+                    safetyActionBusy = true
+                    scope.launch {
+                        try {
+                            api.blockUser(accessToken, targetId)
+                            blockConfirmId = null
+                            selectedProfileId = null
+                            selectedProfile = null
+                            refreshKey++
+                        } catch (failure: Exception) {
+                            profileError = failure.message ?: "Не удалось заблокировать пользователя"
+                        } finally { safetyActionBusy = false }
+                    }
+                }) { Text(if (safetyActionBusy) "…" else "Заблокировать") }
+            },
+            dismissButton = { TextButton(enabled = !safetyActionBusy, onClick = { blockConfirmId = null }) { Text("Отмена") } }
+        )
+    }
+    reportTargetId?.let { targetId ->
+        val reasons = listOf(
+            "SPAM" to "Спам",
+            "HARASSMENT" to "Оскорбления и травля",
+            "INAPPROPRIATE" to "Неприемлемый контент",
+            "CHILD_SAFETY" to "Безопасность ребёнка",
+            "IMPERSONATION" to "Выдаёт себя за другого",
+            "OTHER" to "Другое"
+        )
+        AlertDialog(
+            onDismissRequest = { if (!safetyActionBusy) reportTargetId = null },
+            title = { Text("Причина жалобы") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    reasons.forEach { (key, label) ->
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            RadioButton(selected = reportReason == key, onClick = { reportReason = key }, enabled = !safetyActionBusy)
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !safetyActionBusy, onClick = {
+                    safetyActionBusy = true
+                    scope.launch {
+                        try {
+                            api.reportSafetyIssue(accessToken, "targetUserId", targetId, reportReason)
+                            reportTargetId = null
+                            profileActionMessage = "Жалоба отправлена. Спасибо, что помогаешь поддерживать безопасность MOMENTO."
+                        } catch (failure: Exception) {
+                            profileError = failure.message ?: "Не удалось отправить жалобу"
+                        } finally { safetyActionBusy = false }
+                    }
+                }) { Text(if (safetyActionBusy) "Отправляю…" else "Отправить") }
+            },
+            dismissButton = { TextButton(enabled = !safetyActionBusy, onClick = { reportTargetId = null }) { Text("Отмена") } }
+        )
+    }
+    profileActionMessage?.let { message ->
+        AlertDialog(onDismissRequest = { profileActionMessage = null }, title = { Text("MOMENTO") },
+            text = { Text(message) }, confirmButton = { TextButton(onClick = { profileActionMessage = null }) { Text("Хорошо") } })
     }
 }
 
