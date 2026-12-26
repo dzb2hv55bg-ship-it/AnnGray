@@ -508,6 +508,8 @@ fun MomentoApp() {
                                 }.onFailure { error ->
                                     archiveError = "Комната сохранена на устройстве, но синхронизация с сервером не удалась: ${error.message ?: "ошибка сети"}. Повтори её позже."
                                 }
+                                // WorkManager retries room metadata creation when connectivity returns.
+                                ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
                             }
                         }.onFailure { archiveError = "Не удалось сохранить комнату: ${it.message ?: "ошибка базы данных"}" }
                     }
