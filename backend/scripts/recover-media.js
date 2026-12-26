@@ -63,7 +63,7 @@ try {
     eligible,
     removed,
   }) + '\n');
-  if (!apply) process.stdout.write('No files were deleted. Pass --apply after reviewing the dry-run output.\\n');
+  if (!apply) process.stdout.write('No files were deleted. Pass --apply after reviewing the dry-run output.\n');
 } finally {
   try { await client.query('SELECT pg_advisory_unlock(hashtext($1))', ['momento_media_recovery_v1']); } catch {}
   client.release();
