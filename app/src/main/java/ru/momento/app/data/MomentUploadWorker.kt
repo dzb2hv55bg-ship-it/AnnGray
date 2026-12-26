@@ -86,10 +86,15 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                     var complete = true
                     for (link in links) {
                         if (rooms.roomById(room.id) == null || vault.readVerifiedAccountId() != expectedOwner) return@withContext Result.failure()
-                        val local = database.getMoments().firstOrNull { it.id == link.momentId }
+                        val local = database.getMomentForSync(link.momentId)
                         if (local == null) { complete=false;break }
                         // A recorded moment is not automatically uploaded without explicit publication.
                         if (local.remoteMomentId == null) {
+                            if (!local.file.isFile) {
+                                database.updateUploadState(local.id, LocalMomentDatabase.UPLOAD_FAILED)
+                                complete = false
+                                break
+                            }
                             if (local.uploadState == LocalMomentDatabase.UPLOAD_FAILED) {
                                 complete=false
                                 break
