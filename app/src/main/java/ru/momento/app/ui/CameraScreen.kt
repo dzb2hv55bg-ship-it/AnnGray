@@ -137,7 +137,7 @@ fun CameraScreen(
 
     var countdown by remember { mutableIntStateOf(0) }
     var gridVisible by remember { mutableStateOf(true) }
-    var holdToRecord by remember { mutableStateOf(true) }
+    var countdownEnabled by remember { mutableStateOf(true) }
     var pendingAutoStart by remember { mutableStateOf(false) }
     fun startRecording() {
         if (isBusy) return
@@ -352,14 +352,14 @@ fun CameraScreen(
             color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
-                OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (holdToRecord) "Удержание" else "Тап") }
+                OutlinedButton(onClick = { holdToRecord = !holdToRecord }) { Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера") }
             }
             MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
             Button(
                 onClick = {
                     if (isBusy) return@Button
                     if (videoCapture == null) return@Button
-                    if (holdToRecord && countdown == 0 && !isRecording) {
+                    if (countdownEnabled && countdown == 0 && !isRecording) {
                         pendingAutoStart = true
                         countdown = 3
                         return@Button
