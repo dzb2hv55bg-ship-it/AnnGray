@@ -356,7 +356,7 @@ class MomentoApiClient(
         buildMap {
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
-                put(item.getString("moment_id"), item.getString("reaction"))
+                put(item.getString("moment_id"), if (item.isNull("custom_emoji_id")) item.optString("reaction") else "CUSTOM:" + item.getString("custom_emoji_id"))
             }
         }
     }
