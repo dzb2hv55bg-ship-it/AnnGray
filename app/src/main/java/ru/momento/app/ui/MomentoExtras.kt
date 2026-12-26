@@ -140,13 +140,13 @@ fun WeekMovieCard(moments: List<LocalMoment>, context: Context) {
             exporting = true; error = null; done = false
             scope.launch {
                 try {
-                    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                    val dir = momentoMovieDirectory(context)
                     DayMovieExporter(context).export(weekMoments, File(dir, "momento_week.mp4"))
                     done = true
                 } catch (e: Exception) { error = e.message } finally { exporting = false }
             }
         }) { Text(if (exporting) "Собираю…" else "Собрать влог недели (9:16)") }
-        if (done) Text("Готово: momento_week.mp4 в экспортах", style = MaterialTheme.typography.bodySmall)
+        if (done) Text("Влог сохранён в папке MOMENTO на устройстве", style = MaterialTheme.typography.bodySmall)
         error?.let { Text("Ошибка: $it", color = MaterialTheme.colorScheme.error) }
     }
 }
