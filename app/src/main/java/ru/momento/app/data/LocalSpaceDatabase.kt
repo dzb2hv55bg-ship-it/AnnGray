@@ -79,12 +79,13 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     }
 
     @Synchronized
-    fun cacheRemoteMoments(roomId: String, moments: List<CachedRemoteMoment>) {
+    fun cacheRemoteMoments(roomId: String, moments: List<CachedRemoteMoment>, replace: Boolean = false) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             val exists = db.rawQuery("SELECT 1 FROM spaces WHERE id=?", arrayOf(roomId)).use { it.moveToFirst() }
             require(exists) { "Room not found" }
+            if (replace) db.delete("remote_room_moments", "room_id=?", arrayOf(roomId))
             moments.forEach { moment ->
                 require(UUID.fromString(moment.id).toString().equals(moment.id, true))
                 require(moment.durationMs in 2000..10000)
