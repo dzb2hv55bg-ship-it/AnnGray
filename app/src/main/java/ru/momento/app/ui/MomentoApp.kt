@@ -400,7 +400,10 @@ fun MomentoApp() {
                 }
                 queued
             }
-            if (shouldEnqueueRoomSync) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
+            val needsRoomMetadataSync = rooms.any { it.remoteId.isNullOrBlank() }
+            if (shouldEnqueueRoomSync || needsRoomMetadataSync) {
+                ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
+            }
         }
         localSpaces.clear()
         localSpaces.addAll(rooms)
