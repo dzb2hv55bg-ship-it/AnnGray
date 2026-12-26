@@ -27,8 +27,8 @@ import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteSpace
 import ru.momento.app.network.RemoteMoment
 
-private data class FollowedRoom(val id: String, val name: String, val author: String)
-private data class FollowedAuthor(val id: String, val name: String)
+private data class FollowedRoom(val id: String, val name: String, val author: String, val notify: Boolean)
+private data class FollowedAuthor(val id: String, val name: String, val notify: Boolean)
 private data class FollowedUpdate(val spaceId: String, val roomName: String, val momentId: String)
 
 @Composable
@@ -54,12 +54,12 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             val roomArray = subscriptions.optJSONArray("rooms")
             followed = (0 until (roomArray?.length() ?: 0)).map { i ->
                 val item = roomArray!!.getJSONObject(i)
-                FollowedRoom(item.getString("id"), item.getString("name"), item.optString("author_name"))
+                FollowedRoom(item.getString("id"), item.getString("name"), item.optString("author_name"), item.optBoolean("notify", true))
             }
             val authorArray = subscriptions.optJSONArray("authors")
             followedAuthors = (0 until (authorArray?.length() ?: 0)).map { i ->
                 val item = authorArray!!.getJSONObject(i)
-                FollowedAuthor(item.getString("id"), item.optString("display_name").ifBlank { "Автор MOMENTO" })
+                FollowedAuthor(item.getString("id"), item.optString("display_name").ifBlank { "Автор MOMENTO" }, item.optBoolean("notify", true))
             }
             val news = api.getSubscriptionUpdates(accessToken).optJSONArray("items")
             updates = (0 until (news?.length() ?: 0)).map { i ->
@@ -91,6 +91,21 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                     Column(Modifier.padding(12.dp)) {
                         Text(room.name, style = MaterialTheme.typography.titleMedium)
                         Text(room.author)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Switch(
+                                checked = room.notify,
+                                enabled = pendingRoom != room.id,
+                                onCheckedChange = { enabled ->
+                                    pendingRoom = room.id
+                                    scope.launch {
+                                        try { api.setRoomNotifications(accessToken, room.id, enabled); refreshKey++ }
+                                        catch (e: Exception) { error = e.message ?: "Не удалось изменить уведомления" }
+                                        finally { pendingRoom = null }
+                                    }
+                                }
+                            )
+                            Text("Уведомления")
+                        }
                         Row {
                             TextButton(onClick = { onOpenRoom(room.id) }) { Text("Смотреть") }
                             TextButton(enabled = pendingRoom != room.id, onClick = {
@@ -112,7 +127,24 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(author.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(author.name, style = MaterialTheme.typography.titleMedium)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Switch(
+                                    checked = author.notify,
+                                    enabled = pendingAuthor != author.id,
+                                    onCheckedChange = { enabled ->
+                                        pendingAuthor = author.id
+                                        scope.launch {
+                                            try { api.setAuthorNotifications(accessToken, author.id, enabled); refreshKey++ }
+                                            catch (e: Exception) { error = e.message ?: "Не удалось изменить уведомления автора" }
+                                            finally { pendingAuthor = null }
+                                        }
+                                    }
+                                )
+                                Text("Уведомления")
+                            }
+                        }
                         TextButton(enabled = pendingAuthor != author.id, onClick = {
                             pendingAuthor = author.id
                             scope.launch {
