@@ -129,15 +129,20 @@ test('storage quota is enforced using active media byte totals', async () => {
     release() {},
   };
   const pool = { async connect() { return client; } };
+  let stagedPath = null;
   try {
     const result = await storeMomentUpload(pool, owner, Buffer.from('123456'), {
       storageDir: dir,
       capturedAt: new Date().toISOString(),
       clientRequestId: '123e4567-e89b-42d3-a456-426614174001',
-      probeFn: async () => probe,
+      probeFn: async (path) => { stagedPath = path; return probe; },
       maxDurationMs: 5000,
       storageQuotaBytes: 100,
     });
+    assert.ok(stagedPath?.startsWith(dir + '/'), 'staging file must live in the destination directory');
+    assert.match(stagedPath, /\\.momento-upload-[0-9a-f-]+\\.tmp$/);
+    const { readdir } = await import('node:fs/promises');
+    assert.deepEqual(await readdir(dir), [], 'rejected upload must clean its staged file');
     assert.equal(result.error, 'STORAGE_QUOTA_EXCEEDED');
     assert.equal(result.status, 413);
     assert.equal(result.usedBytes, '95');
