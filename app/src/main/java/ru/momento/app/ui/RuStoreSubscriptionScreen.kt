@@ -96,7 +96,7 @@ fun RuStoreSubscriptionScreen(
                 val validProducts = plans.map { it.productId }.filter { it.isNotBlank() }.toSet()
                 val subscription = purchases.filterIsInstance<SubscriptionPurchase>()
                     .filter { it.productId.value in validProducts && it.status.name !in setOf("CANCELLED", "EXPIRED", "TERMINATED", "CLOSED", "REJECTED") }
-                    .maxByOrNull { it.expirationDate }
+                    .maxByOrNull { it.expirationDate?.time ?: 0L }
                 if (subscription == null) {
                     purchasing = null
                     message = "Активных покупок MOMENTO в RuStore не найдено."
