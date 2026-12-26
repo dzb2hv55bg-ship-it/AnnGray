@@ -24,6 +24,7 @@ import { removeSpaceMember } from './space-management.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
 import { listMomentComments, listSpaceComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
 import { setMomentReaction, removeMomentReaction, listSpaceReactions } from './moment-reactions.js';
+import { listCustomEmojis, createCustomEmoji, deleteCustomEmoji } from './custom-emojis.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
 const { Pool } = pg;
@@ -844,6 +845,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'DELETE' && commentMatch) {
       const result = await deleteMomentComment(pool,userId,commentMatch[1]);
       if (result.error) return send(res,result.error === 'FORBIDDEN' ? 403 : 404,{error:result.error});
+      return send(res,200,result);
+    }
+    const customEmojiCollection = url.pathname === '/v1/custom-emojis';
+    if (customEmojiCollection && req.method === 'GET') {
+      return send(res,200,await listCustomEmojis(pool,userId));
+    }
+    if (customEmojiCollection && req.method === 'POST') {
+      const body=await readJson(req);
+      const result=await createCustomEmoji(pool,userId,body);
+      if(result.error) {
+        const status=result.status || (result.error==='INVALID_SHORTCODE'||result.error.startsWith('INVALID_')||result.error.startsWith('UNSUPPORTED_')?422:result.error==='SHORTCODE_ALREADY_EXISTS'?409:400);
+        return send(res,status,{error:result.error,limit:result.limit});
+      }
+      return send(res,201,result);
+    }
+    const customEmojiMatch=/^\\/v1\\/custom-emojis\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    if(customEmojiMatch && req.method==='DELETE') {
+      const result=await deleteCustomEmoji(pool,userId,customEmojiMatch[1]);
+      if(result.error) return send(res,404,{error:result.error});
       return send(res,200,result);
     }
     const spaceReactionsMatch = /^\/v1\/spaces\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/reactions$/i.exec(url.pathname);
