@@ -23,6 +23,20 @@ export async function upsertPushToken(pool, userId, deviceId, fcmToken) {
   );
 }
 
+export async function getPushNotificationsEnabled(pool, userId) {
+  const result = await pool.query('SELECT push_notifications_enabled AS enabled FROM users WHERE id=$1 AND deleted_at IS NULL', [userId]);
+  return result.rowCount ? { enabled: result.rows[0].enabled !== false } : { error: 'USER_NOT_FOUND' };
+}
+
+export async function setPushNotificationsEnabled(pool, userId, enabled) {
+  if (typeof enabled !== 'boolean') return { error: 'INVALID_NOTIFY_PREFERENCE' };
+  const result = await pool.query(
+    'UPDATE users SET push_notifications_enabled=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING push_notifications_enabled AS enabled',
+    [userId, enabled],
+  );
+  return result.rowCount ? { enabled: result.rows[0].enabled } : { error: 'USER_NOT_FOUND' };
+}
+
 export async function deletePushToken(pool, userId, deviceId) {
   await pool.query('DELETE FROM push_tokens WHERE user_id = $1 AND device_id = $2', [userId, deviceId]);
 }
@@ -48,6 +62,7 @@ export async function roomSubscriberTokens(pool, spaceId, authorId = null) {
           WHERE followed_room.id = $1 AND aus.notify = TRUE
        ) subscribers ON subscribers.user_id = pt.user_id
        JOIN spaces room ON room.id = $1
+       JOIN users push_owner ON push_owner.id = pt.user_id AND push_owner.push_notifications_enabled = TRUE
       WHERE room.visibility = 'PUBLIC' AND room.published_at IS NOT NULL AND room.archived_at IS NULL
         AND ($2::uuid IS NULL OR pt.user_id <> $2::uuid)
         AND ($2::uuid IS NULL OR NOT EXISTS (
