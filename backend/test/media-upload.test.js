@@ -140,7 +140,7 @@ test('storage quota is enforced using active media byte totals', async () => {
       storageQuotaBytes: 100,
     });
     assert.ok(stagedPath?.startsWith(dir + '/'), 'staging file must live in the destination directory');
-    assert.match(stagedPath, /\\.momento-upload-[0-9a-f-]+\\.tmp$/);
+    assert.match(stagedPath, /\.momento-upload-[0-9a-f-]+\.tmp$/);
     const { readdir } = await import('node:fs/promises');
     assert.deepEqual(await readdir(dir), [], 'rejected upload must clean its staged file');
     assert.equal(result.error, 'STORAGE_QUOTA_EXCEEDED');
