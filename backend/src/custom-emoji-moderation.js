@@ -39,7 +39,7 @@ export async function reviewCustomEmoji(pool,moderatorId,emojiId,decision,reason
     await client.query('COMMIT');
     // Rejected media is no longer reachable; remove its private file after the
     // audit transaction commits. A cleanup failure must not undo moderation.
-    if(storageDir&&/^emojis\\/[0-9a-f-]{36}\\.(?:png|webp)$/i.test(rejectedStorageKey??'')) {
+    if(storageDir&&/^emojis\/[0-9a-f-]{36}\\.(?:png|webp)$/i.test(rejectedStorageKey??'')) {
       await rm(join(storageDir,rejectedStorageKey),{force:true}).catch(()=>{});
     }
     return {id:emojiId,moderation};
