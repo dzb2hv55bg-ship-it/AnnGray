@@ -860,7 +860,7 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res,201,result);
     }
-    const customEmojiMatch=/^\\/v1\\/custom-emojis\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    const customEmojiMatch = /^\/v1\/custom-emojis\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
     if(customEmojiMatch && req.method==='DELETE') {
       const result=await deleteCustomEmoji(pool,userId,customEmojiMatch[1]);
       if(result.error) return send(res,404,{error:result.error});
