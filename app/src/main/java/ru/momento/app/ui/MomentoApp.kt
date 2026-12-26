@@ -540,6 +540,27 @@ fun MomentoApp() {
             )
             Tab.ROOM_DETAIL -> {
                 val room = localSpaces.firstOrNull { it.id == activeRoomId }
+                if (room != null) {
+                    LaunchedEffect(room.id, room.remoteId, authSession?.accessToken, localMode) {
+                        val token = authSession?.accessToken
+                        val remoteRoomId = room.remoteId
+                        if (!localMode && !token.isNullOrBlank() && !remoteRoomId.isNullOrBlank()) {
+                            runCatching { uploadClient.listRoomChatMessages(token, remoteRoomId) }
+                                .onSuccess { messages ->
+                                    roomChat = messages.map { message ->
+                                        val timestamp = runCatching { java.time.Instant.parse(message.createdAt).toEpochMilli() }
+                                            .getOrDefault(System.currentTimeMillis())
+                                        "${message.displayName}: ${message.body}" to timestamp
+                                    }
+                                }
+                                .onFailure { error ->
+                                    archiveError = "Не удалось загрузить чат комнаты: ${error.message ?: "ошибка сервера"}"
+                                }
+                        } else {
+                            roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                        }
+                    }
+                }
                 if (room == null) Text("Комната не найдена") else RoomMomentsScreen(
                     room, savedMoments, activeRoomLinks,
                     onRemove = { id -> scope.launch {
@@ -617,8 +638,26 @@ fun MomentoApp() {
                         }
                     } },
                     onSendChat = { text -> scope.launch {
-                        withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
-                        roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                        val token = authSession?.accessToken
+                        val remoteRoomId = room.remoteId
+                        if (!localMode && !token.isNullOrBlank() && !remoteRoomId.isNullOrBlank()) {
+                            runCatching {
+                                uploadClient.sendRoomChatMessage(token, remoteRoomId, text)
+                                uploadClient.listRoomChatMessages(token, remoteRoomId)
+                            }.onSuccess { messages ->
+                                roomChat = messages.map { message ->
+                                    val timestamp = runCatching { java.time.Instant.parse(message.createdAt).toEpochMilli() }
+                                        .getOrDefault(System.currentTimeMillis())
+                                    "${message.displayName}: ${message.body}" to timestamp
+                                }
+                                archiveError = null
+                            }.onFailure { error ->
+                                archiveError = "Не удалось отправить сообщение в чат: ${error.message ?: "ошибка сервера"}"
+                            }
+                        } else {
+                            withContext(Dispatchers.IO) { spacesDatabase.postChatMessage(room.id, text) }
+                            roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(room.id) }
+                        }
                     } },
                     pinned = roomPinned,
                     comments = roomComments,
