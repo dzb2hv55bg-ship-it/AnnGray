@@ -273,7 +273,7 @@ Added idempotent video uploads via existing upload_idempotency schema, stable An
 - The offline-first architecture reference was reviewed and recorded: Android Now in Android, Apache-2.0, exact upstream commit `2982e63cb691ad49cd009aab43dc206fee6699c2`. No source code was copied.
 
 ### Remaining limitations
-- The remote timeline metadata is currently held in Compose state, not persisted in the local database. A fresh offline launch cannot reconstruct the remote list until a successful server sync.
+- Remote timeline metadata is now persisted in the account-scoped local room database and restored before attempting network refresh. First-page refresh replaces stale cached rows; subsequent pages append/upsert.
 - Remote clips are cached after explicit playback/download; there is not yet a background prefetch policy, cache quota/eviction policy, or account-deletion cache cleanup.
 - Multi-device comments, reactions and chat still need their server-backed Android integration; local room chat/comments are not proof of cross-device synchronization.
 
