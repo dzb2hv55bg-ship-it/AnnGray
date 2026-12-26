@@ -142,10 +142,13 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     var videoError by remember(roomId) { mutableStateOf<String?>(null) }
     var videoProgress by remember(roomId) { mutableIntStateOf(0) }
     val player = remember(context, roomId) { ExoPlayer.Builder(context).build() }
+    // The player listener outlives individual recompositions; read the latest timeline state.
+    val latestCurrentIndex by rememberUpdatedState(currentIndex)
+    val latestLastIndex by rememberUpdatedState(moments.lastIndex)
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED && currentIndex < moments.lastIndex) currentIndex++
+                if (state == Player.STATE_ENDED && latestCurrentIndex < latestLastIndex) currentIndex = latestCurrentIndex + 1
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 videoError = "Ошибка воспроизведения"
