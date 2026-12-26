@@ -240,6 +240,7 @@ fun RoomMomentsScreen(
                             if (customEmojis.isNotEmpty() && !accessToken.isNullOrBlank() && apiClient != null) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     customEmojis.take(25).forEach { customEmoji ->
+                                        val activeCustom = (reactions[link.momentId] ?: emptyList()).contains("CUSTOM:" + customEmoji.id)
                                         TextButton(onClick = {
                                             remoteScope.launch {
                                                 runCatching {
@@ -251,6 +252,7 @@ fun RoomMomentsScreen(
                                                 Image(bitmap.asImageBitmap(), contentDescription = customEmoji.shortcode,
                                                     modifier = Modifier.size(24.dp))
                                             } ?: Text(":" + customEmoji.shortcode + ":")
+                                            if (activeCustom) Text(" ✓")
                                         }
                                     }
                                 }
