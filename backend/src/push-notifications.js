@@ -78,7 +78,7 @@ export async function sendFcmPush(accessToken, tokens, title, body, deepLink) {
             token,
             notification: { title, body },
             data: deepLink ? { deep_link: deepLink } : undefined,
-            android: { priority: 'HIGH' }
+            android: { priority: 'HIGH', notification: { click_action: 'ru.momento.app.OPEN_ROOM' } }
           }
         })
       });
