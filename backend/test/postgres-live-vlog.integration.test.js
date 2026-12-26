@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {createSpace} from '../src/spaces.js';
+import {createSpace,getRoomTimeline,getVisibleMomentStorage} from '../src/spaces.js';
 import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
 import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole,listSpaceRoles} from '../src/space-permissions.js';
@@ -51,6 +51,9 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
   assert.equal((await getPublicRoom(pool,b,privateRoom.id)).error,'ROOM_UNAVAILABLE');
   const links=await pool.query('SELECT count(*)::int AS n FROM moment_audiences WHERE moment_id=$1',[m2]);
   assert.equal(links.rows[0].n,1);
+  assert.ok(await getVisibleMomentStorage(pool,b,m2));
+  assert.ok(await getVisibleMomentStorage(pool,null,m2));
+
  } finally {
   const ids=[a,b,outsider];
   await pool.query('DELETE FROM spaces WHERE owner_id=ANY($1::uuid[])',[ids]).catch(()=>{});
@@ -180,6 +183,19 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   assert.deepEqual(await removeSpaceMember(pool,member,room.id,owner),{error:'OWNER_CANNOT_BE_REMOVED'});
   assert.deepEqual(await removeSpaceMember(pool,member,room.id,member),{error:'USE_LEAVE_ROOM'});
   assert.deepEqual(await removeSpaceMember(pool,member,room.id,removedMember),{removed:true,userId:removedMember});
+  const momentId=moment.rows[0].id;
+  assert.equal(await getVisibleMomentStorage(pool,owner,momentId),asset+'.mp4');
+  assert.equal(await getVisibleMomentStorage(pool,member,momentId),asset+'.mp4');
+  assert.equal(await getVisibleMomentStorage(pool,removedMember,momentId),null);
+  const restricted=await createSpaceRole(pool,owner,room.id,{name:'Без шкалы',permissions:['comments.create']});
+  assert.ok(restricted.role?.id,JSON.stringify(restricted));
+  assert.ok((await assignSpaceRole(pool,owner,room.id,removedMember,restricted.role.id)).error);
+  await pool.query('INSERT INTO space_members(space_id,user_id,role,role_id) VALUES($1,$2,$3,$4)',
+    [room.id,removedMember,'MEMBER',restricted.role.id]);
+  assert.deepEqual(await getRoomTimeline(pool,removedMember,room.id,null,null,20),{error:'FORBIDDEN'});
+  assert.equal(await getVisibleMomentStorage(pool,removedMember,momentId),null);
+  assert.equal(await getVisibleMomentStorage(pool,null,momentId),null);
+
   const filmInput=validateRoomFilmInput({
     title:'Фильм комнаты',style:'CINEMATIC',musicMode:'AUTO',expectedRevision:0,
     clips:[{momentId:moment.rows[0].id,position:0,trackIndex:0,trimStartMs:0,trimEndMs:2000,transitionAfter:'CUT'}]

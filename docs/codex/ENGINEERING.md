@@ -38,3 +38,9 @@ External P0 in parallel when owner provides inputs: VPS region/resources, domain
 Release only after public-data privacy/retention legal review, abuse moderation, monitoring, incident response, release signing identity, distribution update compatibility, assets and tested rollback. Use reference [REMAINING_STAGES](../REMAINING_STAGES.md) and acceptance, not percentage guesses.
 
 For weekly report: exact commit/PR, CI jobs/artifacts, tests run + skips, completed paths, remaining priorities, risks and external owner inputs. Update evidence instead of repeatedly rewriting plan.
+
+## Проверка прав на видео комнаты
+
+На исходном `b41248c` шкала комнаты проверяла `timeline.read`, а обработчик видео опирался на членство и видимость комнаты. Теперь открытие и скачивание видео проверяют роль участника. Право `timeline.pin` также разрешает чтение. Владелец сохраняет доступ к собственному видео, а открытые опубликованные комнаты доступны гостям и посетителям.
+
+Локальный прогон с PostgreSQL 17 проверяет публикацию A→B, доступ автора и владельца, чтение посетителем, отзыв членства и отказ участнику с ограниченной ролью. Проверка охватывает SQL, используемый маршрутом видео. Физические устройства, поведение уже скачанного файла после отзыва, очередь Android и доставка на реальном API требуют отдельной проверки.

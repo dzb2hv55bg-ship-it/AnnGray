@@ -372,6 +372,35 @@ export function validateTimelineCursor(before, beforeId) {
   return { value: { before, beforeId } };
 }
 
+// An authenticated member must pass the same role check for media as for
+// the timeline. A published public room remains readable by non-members.
+export async function getVisibleMomentStorage(pool, userId, momentId) {
+  const result = await pool.query(
+    `SELECT media.storage_key
+       FROM moments m
+       JOIN media_assets media ON media.id=m.media_asset_id AND media.status='READY'
+      WHERE m.id=$2 AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
+        AND (m.owner_id=$1 OR EXISTS(
+          SELECT 1 FROM moment_audiences ma
+          JOIN spaces s ON s.id=ma.space_id AND s.archived_at IS NULL
+          LEFT JOIN space_members member ON member.space_id=s.id AND member.user_id=$1
+          LEFT JOIN space_roles role ON role.id=member.role_id AND role.space_id=s.id
+          WHERE ma.moment_id=m.id
+            AND (
+              (member.user_id IS NOT NULL AND (
+                s.owner_id=$1 OR role.permissions && ARRAY['timeline.read','timeline.pin']::text[]
+              ))
+              OR (member.user_id IS NULL AND s.visibility='PUBLIC' AND s.published_at IS NOT NULL)
+            )
+            AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+              (b.blocker_id=$1 AND b.blocked_id=s.owner_id) OR
+              (b.blocker_id=s.owner_id AND b.blocked_id=$1))
+        ))`,
+    [userId, momentId],
+  );
+  return result.rows[0]?.storage_key ?? null;
+}
+
 export async function getRoomTimeline(pool, userId, spaceId, before, beforeId, limit) {
   const member = await pool.query(
     `SELECT s.owner_id,
