@@ -51,6 +51,43 @@ export async function listMomentComments(pool, userId, momentId, limit = 100) {
   return { items: result.rows };
 }
 
+export async function listSpaceComments(pool, userId, spaceId, limit = 500) {
+  const room = await pool.query(
+    `SELECT s.owner_id,
+        EXISTS(SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2) AS is_member
+       FROM spaces s
+      WHERE s.id=$1 AND s.archived_at IS NULL AND s.completed_at IS NULL
+        AND (s.owner_id=$2 OR EXISTS(
+          SELECT 1 FROM space_members sm WHERE sm.space_id=s.id AND sm.user_id=$2
+        ) OR (s.visibility='PUBLIC' AND s.published_at IS NOT NULL))
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+          (b.blocker_id=$2 AND b.blocked_id=s.owner_id) OR
+          (b.blocker_id=s.owner_id AND b.blocked_id=$2))`,
+    [spaceId,userId],
+  );
+  if (!room.rowCount) return { error: 'FORBIDDEN' };
+  if (room.rows[0].is_member && room.rows[0].owner_id !== userId &&
+      !await hasSpacePermission(pool,userId,spaceId,'timeline.read')) {
+    return { error: 'FORBIDDEN' };
+  }
+  const result = await pool.query(
+    `SELECT c.id,c.moment_id,c.author_id,u.display_name,c.body,c.created_at
+       FROM comments c
+       JOIN moment_audiences ma ON ma.moment_id=c.moment_id AND ma.space_id=$1
+       JOIN moments m ON m.id=c.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
+       JOIN media_assets a ON a.id=m.media_asset_id AND a.status='READY' AND a.deleted_at IS NULL
+       JOIN users u ON u.id=c.author_id AND u.deleted_at IS NULL
+      WHERE c.deleted_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+          (b.blocker_id=$2 AND b.blocked_id=c.author_id) OR
+          (b.blocker_id=c.author_id AND b.blocked_id=$2))
+      ORDER BY c.created_at ASC,c.id ASC
+      LIMIT $3`,
+    [spaceId,userId,limit],
+  );
+  return { items: result.rows };
+}
+
 export async function createMomentComment(pool, userId, momentId, bodyInput) {
   const validated = validateCommentBody(bodyInput);
   if (validated.error) return validated;
