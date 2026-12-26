@@ -110,7 +110,7 @@ fun RoomMomentsScreen(
                         database.cacheRemoteMoments(room.id, page.items.map { remote ->
                             CachedRemoteMoment(remote.id, remote.ownerId, remote.capturedAt, remote.durationMs,
                                 remote.caption, remote.authorDisplayName)
-                        })
+                        }, replace = reset)
                     }
                 }
                 remoteError = null
