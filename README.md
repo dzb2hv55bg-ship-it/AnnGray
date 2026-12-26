@@ -4,6 +4,10 @@ MOMENTO is an Android-first short-video diary built around rooms: personal rooms
 
 **Repository status:** active implementation and deployment preparation. This is not a public release. CI and end-to-end checks must be green before installing on a phone; live provider, storage and server checks require the production-like server environment.
 
+## Continue development in Codex
+
+Start with [AGENTS.md](AGENTS.md) and [Codex handoff](docs/codex/START_HERE.md). The working branch and current verification baseline are documented there.
+
 ## Product rules currently encoded
 
 - Video moments only; no photo posts or long-form uploads.
