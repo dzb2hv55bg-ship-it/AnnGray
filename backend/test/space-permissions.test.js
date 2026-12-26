@@ -91,7 +91,6 @@ test('room members can view member roles but outsiders cannot',async()=>{
   assert.deepEqual(await listSpaceMembers(memberDb,USER,ROOM),{
     items:[{user_id:USER,display_name:'Owner',role_id:ROLE,role_name:'Создатель',role_key:'OWNER'}],
     canManage:true,
-    canRemoveMembers:true,
     canRemoveMembers:true
   });
   const outsiderDb={query:async()=>rows()};
@@ -116,14 +115,14 @@ test('member removal requires members.remove and protects owner and self',async(
     return rows();
   },release(){}};
   const pool={connect:async()=>client};
-  const {removeSpaceMember}=await import('../src/space-permissions.js');
+  const {removeSpaceMember}=await import('../src/space-management.js');
   assert.deepEqual(await removeSpaceMember(pool,USER,ROOM,OTHER),{removed:true,userId:OTHER});
   assert.ok(statements.some(x=>x.sql.includes('DELETE FROM space_members')));
-  assert.deepEqual(await removeSpaceMember(pool,USER,ROOM,USER),{error:'CANNOT_REMOVE_SELF'});
+  assert.deepEqual(await removeSpaceMember(pool,USER,ROOM,USER),{error:'USE_LEAVE_ROOM'});
 });
 
 test('member removal cannot remove room creator',async()=>{
   const client={query:async(sql)=>sql==='BEGIN'||sql==='ROLLBACK'?rows():sql.includes('SELECT owner_id FROM spaces')?rows([{owner_id:USER}]):rows([{allowed:true}]),release(){}};
   const {removeSpaceMember}=await import('../src/space-permissions.js');
-  assert.deepEqual(await removeSpaceMember({connect:async()=>client},OTHER,ROOM,USER),{error:'OWNER_PROTECTED'});
+  assert.deepEqual(await removeSpaceMember({connect:async()=>client},OTHER,ROOM,USER),{error:'OWNER_CANNOT_BE_REMOVED'});
 });
