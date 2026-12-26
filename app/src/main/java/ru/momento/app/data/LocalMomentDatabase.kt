@@ -209,14 +209,17 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         val staleIds = mutableListOf<String>()
         readableDatabase.query(
             "moments",
-            arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id"),
+            arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id", "sync_room_id"),
             null, null, null, null, "captured_at_ms DESC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val path = cursor.getString(1)
                 // Remove stale index entries if the user or OS removed a local file.
                 if (!File(path).isFile) {
-                    staleIds += cursor.getString(0)
+                    // Preserve remote identity and room-sync metadata even if the
+                    // local bytes were removed; otherwise a later sync pass could
+                    // lose the only mapping needed to attach an already-uploaded clip.
+                    if (cursor.isNull(7) && cursor.isNull(8)) staleIds += cursor.getString(0)
                     continue
                 }
                 result += LocalMoment(
@@ -287,6 +290,28 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         }, "id = ? AND upload_request_id = ? AND upload_state != ?",
             arrayOf(momentId, requestId, UPLOAD_UPLOADED_PRIVATE))
         check(updated == 1) { "Upload completion mismatch" }
+    }
+
+    /** Sync lookup retains metadata even when the local video file is missing. */
+    @Synchronized
+    fun getMomentForSync(momentId: String): LocalMoment? {
+        return readableDatabase.query(
+            "moments",
+            arrayOf("id", "local_path", "captured_at_ms", "duration_ms", "byte_size", "upload_state", "upload_request_id", "remote_moment_id"),
+            "id = ?", arrayOf(momentId), null, null, null
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            LocalMoment(
+                id = cursor.getString(0),
+                localPath = cursor.getString(1),
+                capturedAtMillis = cursor.getLong(2),
+                durationMillis = cursor.getLong(3),
+                byteSize = cursor.getLong(4),
+                uploadState = cursor.getString(5),
+                uploadRequestId = if (cursor.isNull(6)) null else cursor.getString(6),
+                remoteMomentId = if (cursor.isNull(7)) null else cursor.getString(7)
+            )
+        }
     }
 
     /** Recover interrupted uploads without creating a new idempotency key. */
