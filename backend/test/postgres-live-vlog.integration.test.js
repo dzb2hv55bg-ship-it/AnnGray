@@ -191,8 +191,12 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const ownerRole=await pool.query(`SELECT id FROM space_roles WHERE space_id=$1 AND role_key='OWNER'`,[room.id]);
   assert.deepEqual(await assignSpaceRole(pool,owner,room.id,member,ownerRole.rows[0].id),{error:'ROLE_NOT_ASSIGNABLE'});
  } finally {
+  const testUsers=[owner,member,removedMember];
   await pool.query('DELETE FROM spaces WHERE owner_id=$1',[owner]).catch(()=>{});
-  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[[owner,member,removedMember]]).catch(()=>{});
+  await pool.query('DELETE FROM moments WHERE owner_id=ANY($1::uuid[])',[testUsers]).catch(()=>{});
+  await pool.query('DELETE FROM upload_idempotency WHERE user_id=ANY($1::uuid[])',[testUsers]).catch(()=>{});
+  await pool.query('DELETE FROM media_assets WHERE owner_id=ANY($1::uuid[])',[testUsers]).catch(()=>{});
+  await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[testUsers]).catch(()=>{});
   await pool.end();
  }
 });
