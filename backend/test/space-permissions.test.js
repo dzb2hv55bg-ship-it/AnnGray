@@ -104,6 +104,13 @@ test('film editors and exporters implicitly receive read access to the film',asy
   assert.match(sql,/sr\.permissions && ARRAY\['film.edit','film.export'\]/);
 });
 
+test('timeline pin permission implies timeline read permission',async()=>{
+  let sql='';
+  const db={query:async(q,args)=>{sql=q;assert.deepEqual(args,[ROOM,USER,'timeline.read']);return rows([{allowed:true}]);}};
+  assert.equal(await hasSpacePermission(db,USER,ROOM,'timeline.read'),true);
+  assert.match(sql,/timeline\.pin/);
+});
+
 test('member removal requires members.remove and protects owner and self',async()=>{
   const statements=[];
   const client={query:async(sql,args)=>{
