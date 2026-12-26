@@ -16,6 +16,7 @@ assert 'if (oldVersion < 3) addRoomMomentTable(db)' in source
 assert 'if (oldVersion < 2) addRoomColumns(db)' in source
 assert 'require(visibility in setOf("PRIVATE", "PUBLIC", "LINK"))' in source
 with sqlite3.connect(':memory:') as db:
+    db.execute('PRAGMA foreign_keys=ON')
     db.execute("CREATE TABLE spaces (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 60), created_at_ms INTEGER NOT NULL, sync_state TEXT NOT NULL DEFAULT 'LOCAL_ONLY')")
     db.execute("INSERT INTO spaces VALUES ('legacy','Старая комната',100,'LOCAL_ONLY')")
     for name, definition in [('description', "TEXT NOT NULL DEFAULT ''"), ('visibility', "TEXT NOT NULL DEFAULT 'PRIVATE'"), ('status', "TEXT NOT NULL DEFAULT 'DRAFT'"), ('topic', "TEXT NOT NULL DEFAULT 'Другое'")]:
