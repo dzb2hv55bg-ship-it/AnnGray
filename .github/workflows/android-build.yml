@@ -116,10 +116,8 @@ jobs:
         run: |
           echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
           echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-      - name: Install build tools and enable emulator acceleration
-        run: |
-          sdkmanager 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools'
-          sudo chmod a+rw /dev/kvm
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm
       - run: bash scripts/restore_gradle_wrapper.sh
       - name: Run instrumented tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
