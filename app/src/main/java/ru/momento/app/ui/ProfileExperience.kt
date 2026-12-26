@@ -30,6 +30,7 @@ internal fun ProfileExperience(
     accountId: String,
     heading: @Composable () -> Unit,
     avatarSection: @Composable () -> Unit,
+    customEmojiSection: @Composable () -> Unit = {},
     authSection: @Composable () -> Unit,
     reminderCard: @Composable () -> Unit,
     reminderSettings: @Composable () -> Unit = {},
@@ -49,6 +50,7 @@ internal fun ProfileExperience(
         item { heading() }
         item { MomentoProfileIdentityCard(accountId) }
         item { avatarSection() }
+        item { customEmojiSection() }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
         item { DayMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { WeekMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
