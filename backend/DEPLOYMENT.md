@@ -64,3 +64,21 @@ Do not publish the service to real users until those launch gates and the Androi
 - The Android debug workflow passed unit tests, lint, APK compilation and archive/DEX validation; artifact `MOMENTO-debug-apk` was uploaded.
 - Important: because `MOMENTO_API_URL` was unset for that run, the uploaded APK is an offline preview build, not a live-server/authentication build. Set the GitHub Actions repository variable only after the HTTPS API endpoint is deployed, then rebuild and test the live-auth APK.
 - CI success validates build and automated tests, not live provider sign-in, email/SMS delivery, external object storage, production backups, legal compliance or operational readiness.
+
+## Conservative media-file recovery
+
+The API stages new uploads inside `MOMENTO_MEDIA_DIR` before atomically renaming them to their final UUID filename. A failed request removes its own staged/final file where possible. Process termination can still leave old staging files or a final MP4 that was published immediately before a database transaction failed.
+
+The maintenance command only considers:
+- root-level `.momento-upload-<UUID>.tmp` staging files older than 24 hours;
+- root-level `<UUID>.mp4` files older than 24 hours that have no matching key in either `media_assets` or `custom_emojis`.
+
+It ignores unknown filenames, directories, symlinks, recent files, and every database-referenced key. The default is **dry-run** and does not delete anything:
+
+`docker compose --env-file .env.production -f compose.production.yaml --profile tools run --rm api npm run recover-media`
+
+Review the output before explicitly applying cleanup:
+
+`docker compose --env-file .env.production -f compose.production.yaml --profile tools run --rm api npm run recover-media -- --apply`
+
+Run only during maintenance, after confirming no deployment or restore is in progress. This is a conservative filesystem cleanup, not a substitute for backups or a full media integrity audit. It does not repair missing database rows or delete old user media referenced by the database.
