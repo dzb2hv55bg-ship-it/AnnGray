@@ -72,7 +72,8 @@ android {
         buildConfigField("String", "RUSTORE_PRODUCT_PRO_ID", "\"$rustoreProProductId\"")
         buildConfigField("String", "RUSTORE_PRODUCT_PRO_MAX_ID", "\"$rustoreProMaxProductId\"")
         buildConfigField("boolean", "RUSTORE_CONFIGURED", rustoreConfigured.toString())
-        resValue("string", "rustore_console_app_id", rustoreConsoleAppId)
+        manifestPlaceholders["RUSTORE_CONSOLE_APP_ID"] = rustoreConsoleAppId
+        manifestPlaceholders["RUSTORE_PAY_SCHEME"] = "momento-pay"
         manifestPlaceholders["YANDEX_CLIENT_ID"] = yandexClientId.ifBlank { "not-configured" }
         manifestPlaceholders["YANDEX_OAUTH_HOST"] = "oauth.yandex.ru"
         manifestPlaceholders["VKIDClientID"] = vkClientId
