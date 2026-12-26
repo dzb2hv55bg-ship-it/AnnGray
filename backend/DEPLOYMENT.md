@@ -47,13 +47,19 @@ The backend has a committed `package-lock.json`. CI installs the exact dependenc
 - Back up PostgreSQL and `momento_media` together and periodically test restoration. The current Compose file defines persistent volumes but does not configure automated off-host backups.
 - PostgreSQL is on a private Docker network and has no published host port. Use a secured SSH tunnel for administration.
 
+## Required push and moderation configuration
+
+- `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY` for server-side FCM OAuth; use the Firebase service-account private key only as a server secret.
+- `MOMENTO_MODERATOR_USER_IDS` as a comma-separated allowlist of verified MOMENTO user UUIDs allowed to review safety reports and custom emoji submissions.
+- Account-wide push opt-out is stored on the MOMENTO user record; room/author notification switches remain independent per subscription.
+
 ## Current deployment boundaries
 
 The API container includes FFmpeg/ffprobe because upload validation probes MP4 files. It runs as the unprivileged Node user. Caddy is the only public service and proxies HTTPS traffic to the API.
 
 The current media adapter writes files to `MOMENTO_MEDIA_DIR`. Before public launch, replace or augment this with a Russian-located object-storage adapter, private bucket policies, signed download URLs, lifecycle/retention rules, malware/content scanning as appropriate, quota enforcement, backup/restore drills and storage monitoring.
 
-Production sign-in still requires actual Google/Yandex/VK app registration and working email/SMS delivery credentials. Payment verification, subscriptions, push credentials, moderation operations, rate limiting, observability, incident response, privacy/legal review and the final age policy are not made production-ready by this Compose stack.
+Production sign-in still requires actual Google/Yandex/VK app registration and working email/SMS delivery credentials. RuStore V5 subscription validation, FCM token delivery, account-wide push preferences, user blocking, safety reports and a moderator review queue are implemented in code; live activation still requires real credentials, moderator IDs, sandbox/production tests, staffed moderation operations, rate limiting, observability, incident response, privacy/legal review and the final age policy. The Compose stack alone does not make these production-ready.
 
 Do not publish the service to real users until those launch gates and the Android/server integration tests have passed.
 
