@@ -42,10 +42,11 @@ export function validateVideoProbe(probe, maxDurationMs = 10000) {
   if (!['h264', 'hevc', 'av1'].includes(video[0].codec_name)) return { error: 'UNSUPPORTED_VIDEO_CODEC' };
   const duration = Number(probe?.format?.duration);
   const exactDurationMs = duration * 1000;
-  const durationMs = Math.round(exactDurationMs);
+  // CameraX can finalize a nominal two-second moment a few frames early.
+  const durationMs = Math.max(2000, Math.round(exactDurationMs));
   // Enforce the entitlement against the unrounded ffprobe duration. Rounding
   // first would let a clip slightly over the tier limit pass validation.
-  if (!Number.isFinite(duration) || exactDurationMs < 2000 || exactDurationMs > maxDurationMs ||
+  if (!Number.isFinite(duration) || exactDurationMs < 1900 || exactDurationMs > maxDurationMs ||
       !isDurationAllowed(durationMs, maxDurationMs)) return { error: 'INVALID_VIDEO_DURATION' };
   const width = Number(video[0].width), height = Number(video[0].height);
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) return { error: 'INVALID_VIDEO_DIMENSIONS' };

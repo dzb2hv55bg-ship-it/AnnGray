@@ -180,9 +180,9 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         // container is finalized but before the atomic rename, so validate and
         // promote recoverable pending files instead of deleting them on sight.
         files.filter { it.isFile && pendingPattern.matches(it.name) }.forEach { pending ->
-            val duration = readDuration(pending)
+            val duration = readDuration(pending)?.let { CaptureDuration.canonicalDuration(it, MAX_DURATION_MS) }
             val finalFile = File(directory, pending.name.removeSuffix(".pending") + ".mp4")
-            if (duration != null && duration in MIN_DURATION_MS..MAX_DURATION_MS &&
+            if (duration != null &&
                 !finalFile.exists() && pending.renameTo(finalFile)) {
                 if (runCatching { insertMoment(finalFile, duration, finalFile.lastModified()) }.isSuccess) recovered++
             } else if (System.currentTimeMillis() - pending.lastModified() >= staleAfterMs) {
@@ -194,8 +194,8 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
 
         files.filter { it.isFile && finalPattern.matches(it.name) && it.absolutePath !in indexed }
             .forEach { file ->
-                val duration = readDuration(file)
-                if (duration != null && duration in MIN_DURATION_MS..MAX_DURATION_MS) {
+                val duration = readDuration(file)?.let { CaptureDuration.canonicalDuration(it, MAX_DURATION_MS) }
+                if (duration != null) {
                     // Never remove the file if indexing fails; it can be retried on next launch.
                     if (runCatching { insertMoment(file, duration, file.lastModified()) }.isSuccess) recovered++
                 }

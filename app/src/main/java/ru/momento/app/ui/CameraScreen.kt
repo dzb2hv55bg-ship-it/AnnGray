@@ -69,6 +69,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import ru.momento.app.data.CaptureDuration
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -154,7 +155,7 @@ fun CameraScreen(
 
     var countdown by remember { mutableIntStateOf(0) }
     var gridVisible by remember { mutableStateOf(true) }
-    var countdownEnabled by remember { mutableStateOf(true) }
+    var countdownEnabled by remember { mutableStateOf(false) }
     var pendingAutoStart by remember { mutableStateOf(false) }
     fun startRecording() {
         if (isBusy) return
@@ -171,7 +172,9 @@ fun CameraScreen(
         // finalized and duration-checked recording is atomically promoted to .mp4.
         val output = File(directory, "moment_$stamp.pending")
         val finalOutput = File(directory, "moment_$stamp.mp4")
-        val options = FileOutputOptions.Builder(output).build()
+        val options = FileOutputOptions.Builder(output)
+            .setDurationLimitMillis(CaptureDuration.recorderLimit(effectiveMaxDurationMs))
+            .build()
         errorMessage = null
         secondsElapsed = 0
         secondsLeft = maxDurationSeconds
@@ -191,14 +194,17 @@ fun CameraScreen(
                             output.delete()
                             errorMessage = "Запись отменена"
                             isBusy = false
-                        } else if (!event.hasError() && output.exists() && output.length() > 0L) {
+                        } else if ((!event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED) &&
+                            output.isFile && output.length() > 0L
+                        ) {
                             val retriever = MediaMetadataRetriever()
-                            val duration = try {
+                            val measuredDuration = try {
                                 retriever.setDataSource(output.absolutePath)
                                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                             } catch (_: Exception) { null }
                             finally { try { retriever.release() } catch (_: Exception) { } }
-                            if (duration != null && duration in 2_000L..effectiveMaxDurationMs &&
+                            val duration = measuredDuration?.let { CaptureDuration.canonicalDuration(it, effectiveMaxDurationMs) }
+                            if (duration != null &&
                                 !finalOutput.exists() && output.renameTo(finalOutput)) {
                                 // The same-directory rename is atomic: crash recovery can only
                                 // discover the final name after CameraX has finalized the file.
@@ -219,7 +225,7 @@ fun CameraScreen(
                                 }
                             } else {
                                 output.delete()
-                                errorMessage = if (duration == null || duration !in 2_000L..effectiveMaxDurationMs)
+                                errorMessage = if (duration == null)
                                     "Видео не прошло проверку длительности. Попробуй записать ещё раз."
                                 else "Не удалось безопасно завершить сохранение видео."
                                 isBusy = false
@@ -259,10 +265,6 @@ fun CameraScreen(
                 val elapsed = SystemClock.elapsedRealtime() - startedAt
                 secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(maxDurationSeconds)
                 secondsLeft = (maxDurationSeconds - secondsElapsed).coerceAtLeast(0)
-                if (elapsed >= effectiveMaxDurationMs) {
-                    recording?.stop()
-                    break
-                }
                 delay(100)
             }
         }

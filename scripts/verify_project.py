@@ -15,7 +15,8 @@ camera = (ROOT / "app/src/main/java/ru/momento/app/ui/CameraScreen.kt").read_tex
 database = (ROOT / "app/src/main/java/ru/momento/app/data/LocalMomentDatabase.kt").read_text()
 spaces = (ROOT / "app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt").read_text()
 ui = (ROOT / "app/src/main/java/ru/momento/app/ui/MomentoApp.kt").read_text()
-assert "duration in 2_000L..effectiveMaxDurationMs" in camera
+assert "CaptureDuration.canonicalDuration(it, effectiveMaxDurationMs)" in camera
+assert "setDurationLimitMillis(CaptureDuration.recorderLimit(effectiveMaxDurationMs))" in camera
 assert "maxDurationMs: Long = 2000L" in camera
 assert "MAX_DURATION_MS = 10_000L" in database
 assert "durationMillis in MIN_DURATION_MS..MAX_DURATION_MS" in database

@@ -8,9 +8,12 @@ test('rejects missing content length',()=>assert.equal(validateUploadHeaders({'c
 test('rejects oversized uploads',()=>assert.equal(validateUploadHeaders({'content-type':'video/mp4','content-length':String(MAX_VIDEO_BYTES+1),'x-momento-request-id':'123e4567-e89b-42d3-a456-426614174000'}).status,413));
 test('rejects other media types',()=>assert.equal(validateUploadHeaders({'content-type':'image/jpeg','content-length':'100','x-momento-request-id':'123e4567-e89b-42d3-a456-426614174000'}).status,415));
 test('accepts 3.5s video',()=>assert.equal(validateVideoProbe(probe).durationMs,3500));
-test('enforces exact Free and Plus duration boundaries without rounding over-limit clips down',()=>{
+test('allows bounded short captures and enforces exact tier ceilings',()=>{
   assert.equal(validateVideoProbe({...probe,format:{duration:'2'}},2000).durationMs,2000);
-  assert.equal(validateVideoProbe({...probe,format:{duration:'1.9999'}},2000).error,'INVALID_VIDEO_DURATION');
+  assert.equal(validateVideoProbe({...probe,format:{duration:'1.9999'}},2000).durationMs,2000);
+  assert.equal(validateVideoProbe({...probe,format:{duration:'1.900'}},2000).durationMs,2000);
+  assert.equal(validateVideoProbe({...probe,format:{duration:'1.8999'}},2000).error,'INVALID_VIDEO_DURATION');
+  assert.equal(validateVideoProbe({...probe,format:{duration:'1.950'}},5000).durationMs,2000);
   assert.equal(validateVideoProbe({...probe,format:{duration:'2.0001'}},2000).error,'INVALID_VIDEO_DURATION');
   assert.equal(validateVideoProbe({...probe,format:{duration:'5'}},5000).durationMs,5000);
   assert.equal(validateVideoProbe({...probe,format:{duration:'5.0001'}},5000).error,'INVALID_VIDEO_DURATION');
