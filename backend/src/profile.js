@@ -55,7 +55,9 @@ export async function getUserProfile(pool, viewerId, targetId = viewerId) {
                WHERE ma.moment_id=m.id AND s.visibility='PUBLIC' AND s.published_at IS NOT NULL AND s.archived_at IS NULL))) AS moment_count,
        (SELECT count(*)::int FROM spaces s WHERE s.owner_id=u.id AND s.archived_at IS NULL
           AND (u.id=$1 OR (s.visibility='PUBLIC' AND s.published_at IS NOT NULL))) AS room_count,
-       (SELECT count(*)::int FROM author_subscriptions a WHERE a.author_id=u.id) AS subscriber_count
+       (SELECT count(*)::int FROM author_subscriptions a WHERE a.author_id=u.id
+          AND (u.id=$1 OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
+            (b.blocker_id=$1 AND b.blocked_id=a.user_id) OR (b.blocker_id=a.user_id AND b.blocked_id=$1)))) AS subscriber_count
       FROM users u WHERE u.id=$2 AND u.deleted_at IS NULL`,
     [viewerId, targetId],
   );
