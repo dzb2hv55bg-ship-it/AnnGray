@@ -113,7 +113,7 @@ export async function discoverAuthors(pool,userId,query='',limit=30) {
 
 export async function getSubscriptions(pool,userId) {
   const rooms=await pool.query(`SELECT s.id,s.name,s.description,s.visibility,s.kind,s.join_policy,
-      s.created_at, u.display_name AS author_name,s.owner_id,
+      s.created_at, u.display_name AS author_name,s.owner_id,rs.notify,
       (SELECT COUNT(*)::int FROM room_subscriptions rs2 WHERE rs2.space_id=s.id) AS subscriber_count
     FROM room_subscriptions rs JOIN spaces s ON s.id=rs.space_id
     JOIN users u ON u.id=s.owner_id
@@ -121,7 +121,7 @@ export async function getSubscriptions(pool,userId) {
       AND s.archived_at IS NULL AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
         (b.blocker_id=$1 AND b.blocked_id=s.owner_id) OR (b.blocker_id=s.owner_id AND b.blocked_id=$1))
     ORDER BY rs.created_at DESC LIMIT 100`,[userId]);
-  const authors=await pool.query(`SELECT u.id,u.display_name FROM author_subscriptions a
+  const authors=await pool.query(`SELECT u.id,u.display_name,a.notify FROM author_subscriptions a
     JOIN users u ON u.id=a.author_id WHERE a.user_id=$1 AND u.deleted_at IS NULL
     ORDER BY a.created_at DESC LIMIT 100`,[userId]);
   return {rooms:rooms.rows,authors:authors.rows};
