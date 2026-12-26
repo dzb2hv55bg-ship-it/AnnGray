@@ -757,7 +757,7 @@ const server = http.createServer(async (req, res) => {
       const body=await readJson(req);
       if(!isUuid(body.momentId)) return send(res,422,{error:'INVALID_MOMENT_ID'});
       const result=await attachMoment(pool,userId,attach[1],body.momentId);
-      if (!result.error && process.env.FCM_PROJECT_ID && process.env.FCM_ACCESS_TOKEN) {
+      if (!result.error && process.env.FCM_PROJECT_ID && (process.env.FCM_ACCESS_TOKEN || (process.env.FCM_CLIENT_EMAIL && process.env.FCM_PRIVATE_KEY))) {
         // Best-effort push: never blocks the publish response.
         void roomSubscriberTokens(pool, attach[1], userId)
           .then((tokens) => sendFcmPush(process.env.FCM_ACCESS_TOKEN, tokens, 'MOMENTO', 'Новый момент в комнате, на которую ты подписан', 'momento://room/' + attach[1]))
