@@ -169,9 +169,11 @@ object MomentoFilterExporter {
                 androidx.media3.transformer.EditedMediaItemSequence.Builder(listOf(edited)).build()
             ).build()
 
-            kotlinx.coroutines.withTimeout(120_000L) {
-                kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
-                    val listener = object : androidx.media3.transformer.Transformer.Listener {
+            // Media3 Transformer is thread-affine: construct, start and cancel it on the main looper.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                kotlinx.coroutines.withTimeout(120_000L) {
+                    kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                        val listener = object : androidx.media3.transformer.Transformer.Listener {
                         override fun onCompleted(
                             composition: androidx.media3.transformer.Composition,
                             exportResult: androidx.media3.transformer.ExportResult
@@ -187,13 +189,18 @@ object MomentoFilterExporter {
                             if (continuation.isActive) continuation.resumeWith(Result.failure(exception))
                         }
                     }
-                    val transformer = androidx.media3.transformer.Transformer.Builder(context)
-                        .build().also { it.addListener(listener) }
-                    continuation.invokeOnCancellation { transformer.cancel() }
-                    try {
-                        transformer.start(composition, output.absolutePath)
-                    } catch (exception: Exception) {
-                        if (continuation.isActive) continuation.resumeWith(Result.failure(exception))
+                        val transformer = androidx.media3.transformer.Transformer.Builder(context.applicationContext)
+                            .build().also { it.addListener(listener) }
+                        continuation.invokeOnCancellation {
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                runCatching { transformer.cancel() }
+                            }
+                        }
+                        try {
+                            transformer.start(composition, output.absolutePath)
+                        } catch (exception: Exception) {
+                            if (continuation.isActive) continuation.resumeWith(Result.failure(exception))
+                        }
                     }
                 }
             }
