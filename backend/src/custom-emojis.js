@@ -23,6 +23,7 @@ function inspectPng(bytes) {
     const length=bytes.readUInt32BE(offset);
     if(length>MAX_BYTES||offset+12+length>bytes.length) return null;
     const type=bytes.toString('ascii',offset+4,offset+8);
+    if(['acTL','fcTL','fdAT'].includes(type)) return null;
     const body=bytes.subarray(offset+8,offset+8+length);
     const expected=bytes.readUInt32BE(offset+8+length);
     if(crc32(bytes.subarray(offset+4,offset+8+length))!==expected) return null;
