@@ -6,7 +6,7 @@ The build uses Gradle 9.3.1. `scripts/restore_gradle_wrapper.sh` verifies the of
 ## Requirements
 - JDK 17
 - Android SDK command line tools and `platforms;android-37.0`, `build-tools;36.0.0`
-- Network access to Google Maven, Maven Central, Gradle distribution and VK Maven
+- Network access to Google Maven, Maven Central, Gradle distribution, VK Maven and the official RuStore Maven repository
 
 ## Linux/macOS
 ```bash
