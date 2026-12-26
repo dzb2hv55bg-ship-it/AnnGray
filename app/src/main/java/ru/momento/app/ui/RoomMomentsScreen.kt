@@ -169,7 +169,7 @@ fun RoomMomentsScreen(
         if (!accessToken.isNullOrBlank() && apiClient != null) {
             runCatching { apiClient.listCustomEmojis(accessToken) }
                 .onSuccess { visible ->
-                    customEmojis = visible.filter { emoji -> emoji.moderation == "VISIBLE" }
+                    customEmojis = visible.items.filter { emoji -> emoji.moderation == "VISIBLE" }
                     val token = accessToken
                     val client = apiClient
                     if (!token.isNullOrBlank() && client != null) {
