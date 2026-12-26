@@ -8,6 +8,7 @@ import {createSpaceRole,assignSpaceRole,hasSpacePermission,deleteSpaceRole,listS
 import {validateRoomFilmInput,saveRoomFilm,getRoomFilm} from '../src/room-films.js';
 import {listPinnedRoomMoments,pinRoomMoment,unpinRoomMoment} from '../src/room-pins.js';
 import {removeSpaceMember} from '../src/space-management.js';
+import {createMomentComment,listSpaceComments,deleteMomentComment} from '../src/moment-comments.js';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -147,7 +148,7 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const room=await createSpace(pool,owner,{name:'Roles test',description:'',kind:'CIRCLE',visibility:'PRIVATE',joinPolicy:'INVITE_ONLY'},roomKey);
   await pool.query(`INSERT INTO space_members(space_id,user_id,role,role_id)
     SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'`,[room.id,member]);
-  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add','timeline.read','timeline.pin','members.remove']});
+  const role=await createSpaceRole(pool,owner,room.id,{name:'Монтажёр',permissions:['film.edit','moments.add','timeline.read','timeline.pin','comments.create','members.remove']});
   assert.ok(role.role?.id,JSON.stringify(role));
   assert.equal((await listSpaceRoles(pool,owner,room.id)).canManage,true);
   assert.equal(await hasSpacePermission(pool,member,room.id,'roles.manage'),false);
@@ -161,6 +162,11 @@ test('PostgreSQL: room creator manages custom roles and assigned permissions are
   const moment=await pool.query(`INSERT INTO moments(owner_id,media_asset_id,captured_at,duration_ms)
     VALUES($1,$2,now(),2000) RETURNING id`,[member,asset]);
   assert.equal((await attachMoment(pool,member,room.id,moment.rows[0].id)).momentId,moment.rows[0].id);
+  const createdComment=await createMomentComment(pool,member,moment.rows[0].id,'Привет из комнаты');
+  assert.equal(createdComment.comment.body,'Привет из комнаты',JSON.stringify(createdComment));
+  const roomComments=await listSpaceComments(pool,member,room.id);
+  assert.ok(roomComments.items.some(item=>item.id===createdComment.comment.id));
+  assert.deepEqual(await deleteMomentComment(pool,member,createdComment.comment.id),{deleted:true,commentId:createdComment.comment.id});
   const pinned=await pinRoomMoment(pool,member,room.id,moment.rows[0].id);
   assert.equal(pinned.pin.moment_id,moment.rows[0].id);
   assert.equal(await hasSpacePermission(pool,member,room.id,'timeline.read'),true);
