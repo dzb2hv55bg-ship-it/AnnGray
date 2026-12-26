@@ -191,6 +191,12 @@ class MomentoApiClient(
         requestWithRetry("DELETE", "/v1/me/push-token/" + java.net.URLEncoder.encode(deviceId, Charsets.UTF_8.name()), accessToken)
     }
 
+    suspend fun getPrivateCalendar(accessToken: String, period: String, offsetMinutes: Int): JSONObject = withContext(Dispatchers.IO) {
+        require(period in setOf("week", "month", "all"))
+        require(offsetMinutes in -840..840)
+        requestWithRetry("GET", "/v1/me/calendar?period=$period&offsetMinutes=$offsetMinutes", accessToken)
+    }
+
     suspend fun getSubscriptions(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/subscriptions", accessToken)
     }
