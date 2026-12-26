@@ -232,7 +232,7 @@ fun RoomMomentsScreen(
                                                 }.onFailure { customEmojiError = it.message ?: "Не удалось поставить реакцию" }
                                             }
                                         }) {
-                                            Text(":\u0024{customEmoji.shortcode}:")
+                                            Text(":" + customEmoji.shortcode + ":")
                                         }
                                     }
                                 }
