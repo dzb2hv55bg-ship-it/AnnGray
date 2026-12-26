@@ -40,10 +40,13 @@ export async function listMomentComments(pool, userId, momentId, limit = 100) {
     `SELECT c.id,c.moment_id,c.author_id,u.display_name,c.body,c.created_at
        FROM comments c
        JOIN users u ON u.id=c.author_id AND u.deleted_at IS NULL
+      JOIN moments m ON m.id=c.moment_id AND m.deleted_at IS NULL AND m.moderation='VISIBLE'
       WHERE c.moment_id=$1 AND c.deleted_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
           (b.blocker_id=$2 AND b.blocked_id=c.author_id) OR
-          (b.blocker_id=c.author_id AND b.blocked_id=$2))
+          (b.blocker_id=c.author_id AND b.blocked_id=$2) OR
+          (b.blocker_id=m.owner_id AND b.blocked_id=c.author_id) OR
+          (b.blocker_id=c.author_id AND b.blocked_id=m.owner_id))
       ORDER BY c.created_at ASC,c.id ASC
       LIMIT $3`,
     [momentId,userId,limit],
@@ -80,7 +83,9 @@ export async function listSpaceComments(pool, userId, spaceId, limit = 500) {
       WHERE c.deleted_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE
           (b.blocker_id=$2 AND b.blocked_id=c.author_id) OR
-          (b.blocker_id=c.author_id AND b.blocked_id=$2))
+          (b.blocker_id=c.author_id AND b.blocked_id=$2) OR
+          (b.blocker_id=m.owner_id AND b.blocked_id=c.author_id) OR
+          (b.blocker_id=c.author_id AND b.blocked_id=m.owner_id))
       ORDER BY c.created_at ASC,c.id ASC
       LIMIT $3`,
     [spaceId,userId,limit],
