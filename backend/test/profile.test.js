@@ -45,7 +45,7 @@ test('private and blocked profiles fail closed; friends-only profiles require fr
     is_self: false, is_friend: false, blocked: false, moment_count: 0, room_count: 0, subscriber_count: 0,
   };
   assert.deepEqual(await getUserProfile(makePool(base), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', base.id), { error: 'PROFILE_PRIVATE' });
-  assert.deepEqual(await getUserProfile(makePool({ ...base, blocked: true }), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb', base.id), { error: 'PROFILE_NOT_FOUND' });
+  assert.deepEqual(await getUserProfile(makePool({ ...base, blocked: true }), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', base.id), { error: 'PROFILE_NOT_FOUND' });
   assert.deepEqual(await getUserProfile(makePool({ ...base, profile_visibility: 'FRIENDS' }), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb', base.id), { error: 'PROFILE_PRIVATE' });
   const friend = await getUserProfile(makePool({ ...base, profile_visibility: 'FRIENDS', is_friend: true }), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb', base.id);
   assert.equal(friend.profile.displayName, 'Creator');
