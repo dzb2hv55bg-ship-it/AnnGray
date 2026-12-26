@@ -37,22 +37,9 @@ CREATE TABLE room_film_projects (
 );
 CREATE INDEX room_film_projects_updated_idx ON room_film_projects(updated_at DESC);
 
--- Migration 005 created a legacy consent table with the same name.
--- Preserve its records and FK to room_films before introducing the revisioned timeline schema.
-DO $momento_migration$
-BEGIN
-  IF to_regclass('public.room_film_clips') IS NOT NULL
-     AND EXISTS (
-       SELECT 1 FROM information_schema.columns
-        WHERE table_schema='public' AND table_name='room_film_clips' AND column_name='film_id'
-     )
-     AND NOT EXISTS (
-       SELECT 1 FROM information_schema.columns
-        WHERE table_schema='public' AND table_name='room_film_clips' AND column_name='project_id'
-     ) THEN
-    ALTER TABLE room_film_clips RENAME TO room_film_clip_consents_legacy;
-  END IF;
-END $momento_migration$;
+-- Migration 005 created the legacy consent table under this name.
+-- Preserve the existing consent rows and their FK to room_films before introducing the revisioned timeline schema.
+ALTER TABLE room_film_clips RENAME TO room_film_clip_consents_legacy;
 
 CREATE TABLE room_film_clips (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
