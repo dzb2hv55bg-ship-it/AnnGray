@@ -29,23 +29,82 @@ import java.io.File
  */
 @OptIn(UnstableApi::class)
 class DayMovieExporter(private val context: Context) {
-    private var isComplete = false
-    private var failure: Exception? = null
-    private val listener = object : Transformer.Listener {
-        override fun onCompleted(composition: Composition, exportResult: ExportResult) { isComplete = true }
-        override fun onError(composition: Composition, exportResult: ExportResult, exception: ExportException) { failure = exception }
-    }
-    private val transformer = Transformer.Builder(context).build().also { it.addListener(listener) }
-
     suspend fun export(moments: List<LocalMoment>, outputFile: File): File = withContext(Dispatchers.IO) {
-        outputFile.delete()
-        isComplete = false; failure = null
-        val items = moments.map { EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(File(it.localPath)))).build() }
-        val composition = Composition.Builder(EditedMediaItemSequence.Builder(items).build()).build()
-        transformer.start(composition, outputFile.absolutePath)
-        while (!isComplete && failure == null) Thread.sleep(200)
-        failure?.let { throw it }
-        outputFile
+        require(moments.size >= 2) { "At least two moments are required to make a film" }
+        val inputFiles = moments.map { File(it.localPath) }
+        require(inputFiles.all { it.isFile && it.length() > 0L }) {
+            "One or more source moments are missing"
+        }
+
+        val parent = outputFile.absoluteFile.parentFile
+            ?: throw java.io.IOException("Export directory is unavailable")
+        if (!parent.isDirectory && !parent.mkdirs()) {
+            throw java.io.IOException("Cannot create export directory")
+        }
+        // Keep the staging file beside the destination so promotion is a same-volume rename.
+        val stagingFile = File(
+            parent,
+            ".${outputFile.nameWithoutExtension}.${java.util.UUID.randomUUID()}.pending.mp4"
+        )
+
+        try {
+            val items = inputFiles.map { file ->
+                EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(file))).build()
+            }
+            val composition = Composition.Builder(EditedMediaItemSequence.Builder(items).build()).build()
+
+            // Media3 Transformer must be created, used and cancelled on the application thread.
+            kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                kotlinx.coroutines.withTimeout(300_000L) {
+                    kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                        val transformer = Transformer.Builder(context.applicationContext).build()
+                        transformer.addListener(object : Transformer.Listener {
+                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                if (continuation.isActive) {
+                                    continuation.resumeWith(Result.success(Unit))
+                                }
+                            }
+
+                            override fun onError(
+                                composition: Composition,
+                                exportResult: ExportResult,
+                                exception: ExportException
+                            ) {
+                                if (continuation.isActive) {
+                                    continuation.resumeWith(Result.failure(exception))
+                                }
+                            }
+                        })
+                        continuation.invokeOnCancellation {
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                runCatching { transformer.cancel() }
+                            }
+                        }
+                        try {
+                            transformer.start(composition, stagingFile.absolutePath)
+                        } catch (exception: Exception) {
+                            if (continuation.isActive) {
+                                continuation.resumeWith(Result.failure(exception))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!stagingFile.isFile || stagingFile.length() == 0L) {
+                throw java.io.IOException("Media3 completed without producing a valid film")
+            }
+            if (outputFile.exists() && !outputFile.delete()) {
+                throw java.io.IOException("Cannot replace the previous exported film")
+            }
+            if (!stagingFile.renameTo(outputFile)) {
+                throw java.io.IOException("Cannot publish the completed film")
+            }
+            outputFile
+        } catch (exception: Exception) {
+            stagingFile.delete()
+            throw exception
+        }
     }
 }
 
