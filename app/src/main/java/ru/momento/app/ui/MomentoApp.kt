@@ -561,11 +561,12 @@ fun MomentoApp() {
                                 archiveError = "Этот тип реакции пока недоступен на сервере."
                             } else {
                                 runCatching {
-                                    val current = uploadClient.listSpaceReactions(token, room.remoteId
-                                        ?: throw IllegalStateException("Комната ещё синхронизируется"))
+                                    val remoteRoomId = room.remoteId
+                                        ?: throw IllegalStateException("Комната ещё синхронизируется")
+                                    val current = uploadClient.listSpaceReactions(token, remoteRoomId)
                                     if (current[remoteMomentId] == reaction) uploadClient.removeMomentReaction(token, remoteMomentId)
                                     else uploadClient.setMomentReaction(token, remoteMomentId, reaction)
-                                    uploadClient.listSpaceReactions(token, room.remoteId)
+                                    uploadClient.listSpaceReactions(token, remoteRoomId)
                                 }.onSuccess { remote ->
                                     val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
                                     roomReactions = remote.mapNotNull { (remoteId, value) ->
