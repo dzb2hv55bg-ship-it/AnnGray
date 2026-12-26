@@ -10,6 +10,7 @@ import ru.momento.app.BuildConfig
 import ru.momento.app.MainActivity
 import ru.momento.app.network.MomentoApiClient
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import android.Manifest
 import android.content.Intent
