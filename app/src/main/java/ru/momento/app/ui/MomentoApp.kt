@@ -292,6 +292,7 @@ fun MomentoApp() {
     var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(initialRoom) }
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
     var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
+    var roomReactionCounts by remember(accountId) { mutableStateOf(emptyMap<String, List<ru.momento.app.network.RemoteReactionCount>>()) }
     var roomChat by remember(accountId) { mutableStateOf(emptyList<Pair<String, Long>>()) }
     var roomPinned by remember(accountId) { mutableStateOf(emptyList<String>()) }
     var roomComments by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
@@ -303,15 +304,21 @@ fun MomentoApp() {
             val remoteRoomId = localSpaces.firstOrNull { it.id == roomId }?.remoteId
             val accessToken = authSession?.accessToken
             if (!localMode && !remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank()) {
-                runCatching { uploadClient.listSpaceReactions(accessToken, remoteRoomId) }
-                    .onSuccess { remote ->
-                        val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
-                        roomReactions = remote.mapNotNull { (remoteId, value) ->
-                            val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
-                            localId to listOfNotNull(emojiByReaction[value] ?: value.takeIf { it.startsWith("CUSTOM:") })
-                        }.toMap()
-                    }
-            }
+                runCatching {
+                    uploadClient.listSpaceReactions(accessToken, remoteRoomId) to
+                        uploadClient.listSpaceReactionSummary(accessToken, remoteRoomId)
+                }.onSuccess { (remote, summary) ->
+                    val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
+                    roomReactions = remote.mapNotNull { (remoteId, value) ->
+                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                        localId to listOfNotNull(emojiByReaction[value] ?: value.takeIf { it.startsWith("CUSTOM:") })
+                    }.toMap()
+                    roomReactionCounts = summary.mapNotNull { (remoteId, counts) ->
+                        val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
+                        localId to counts
+                    }.toMap()
+                }
+            } else roomReactionCounts = emptyMap()
             roomChat = withContext(Dispatchers.IO) { spacesDatabase.chatFor(roomId) }
             roomPinned = withContext(Dispatchers.IO) { spacesDatabase.pinnedMoments(roomId) }
             roomComments = withContext(Dispatchers.IO) {
@@ -562,6 +569,7 @@ fun MomentoApp() {
                     },
                     onBack = { selectedTab = Tab.MINE },
                     reactions = roomReactions,
+                    reactionCounts = roomReactionCounts,
                     chat = roomChat,
                     onReact = { momentId, emoji -> scope.launch {
                         val moment = savedMoments.firstOrNull { it.id == momentId }
