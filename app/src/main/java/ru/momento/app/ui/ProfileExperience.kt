@@ -34,6 +34,7 @@ internal fun ProfileExperience(
     authSection: @Composable () -> Unit,
     reminderCard: @Composable () -> Unit,
     reminderSettings: @Composable () -> Unit = {},
+    onOpenSubscriptions: () -> Unit = {},
     onOpenArchive: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenCapsules: () -> Unit,
@@ -61,6 +62,7 @@ internal fun ProfileExperience(
         item { reminderSettings() }
         item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoSectionTitle("Мои материалы") }
+        item { OutlinedButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth()) { Text("Подписки и возможности Plus / Pro") } }
         item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
         item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
         item { Button(onClick = onOpenCapsules, modifier = Modifier.fillMaxWidth()) { Text("Капсулы времени") } }
