@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateSafetyReport, createSafetyReport, blockUser, unblockUser, listBlockedUsers } from '../src/safety.js';
+import { validateSafetyReport, createSafetyReport, blockUser, unblockUser, listBlockedUsers, listSafetyReports, reviewSafetyReport } from '../src/safety.js';
 
 const reporter = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const target = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -50,4 +50,31 @@ test('unblocking and blocked-user listing use the requesting account as owner', 
   const result = await listBlockedUsers(pool, reporter);
   assert.equal(result.items[0].id, target);
   assert.deepEqual(calls.map(x => x.params), [[reporter, target], [reporter]]);
+});
+
+test('moderator queue returns only open reports and enforces a bounded limit', async () => {
+  let params;
+  let queryText;
+  const pool = { query: async (sql, values) => {
+    queryText = sql; params = values;
+    return { rows: [{ id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', status: 'OPEN' }] };
+  } };
+  const result = await listSafetyReports(pool, 500);
+  assert.equal(result.items[0].status, 'OPEN');
+  assert.match(queryText, /WHERE r\.status='OPEN'/);
+  assert.deepEqual(params, [100]);
+});
+
+test('moderator report resolution validates decision and resolves an open report once', async () => {
+  const calls = [];
+  const pool = { query: async (sql, params) => {
+    calls.push({ sql, params });
+    return { rowCount: 1, rows: [{ id: params[0], status: params[1], resolution_note: params[3] }] };
+  } };
+  const id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const result = await reviewSafetyReport(pool, reporter, id, 'RESOLVED', 'Reviewed by moderator');
+  assert.equal(result.report.status, 'RESOLVED');
+  assert.match(calls[0].sql, /status='OPEN'/);
+  assert.deepEqual(calls[0].params, [id, 'RESOLVED', reporter, 'Reviewed by moderator']);
+  assert.equal((await reviewSafetyReport(pool, reporter, id, 'DELETE')).error, 'INVALID_REPORT_DECISION');
 });
