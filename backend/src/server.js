@@ -24,7 +24,7 @@ import { removeSpaceMember } from './space-management.js';
 import { pinRoomMoment, unpinRoomMoment, listPinnedRoomMoments } from './room-pins.js';
 import { listMomentComments, listSpaceComments, createMomentComment, deleteMomentComment } from './moment-comments.js';
 import { setMomentReaction, setMomentCustomReaction, removeMomentReaction, listSpaceReactions } from './moment-reactions.js';
-import { listCustomEmojis, createCustomEmoji, deleteCustomEmoji } from './custom-emojis.js';
+import { listCustomEmojis, createCustomEmoji, deleteCustomEmoji, getCustomEmojiAsset } from './custom-emojis.js';
 import { isPlatformModerator, listEmojiModerationQueue, reviewCustomEmoji } from './custom-emoji-moderation.js';
 import { acceptInvite, createInvite, createSpace, discoverSpaces, getRoomTimeline, joinPublicSpace, listJoinRequests, listSpaces, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from './spaces.js';
 
@@ -866,6 +866,23 @@ const server = http.createServer(async (req, res) => {
       const status = result.error === 'INVALID_DECISION' || result.error === 'INVALID_REASON' ? 422 :
         result.error === 'EMOJI_NOT_PENDING' ? 409 : result.error ? 404 : 200;
       return send(res,status,result);
+    }
+    const emojiAssetMatch = /^\\/v1\\/custom-emojis\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/image$/i.exec(url.pathname);
+    if (emojiAssetMatch && req.method === 'GET') {
+      const allowPending = isPlatformModerator(userId);
+      const asset = await getCustomEmojiAsset(pool,userId,emojiAssetMatch[1],{allowPending});
+      if (!asset || !/^emojis\\/[0-9a-f-]{36}\\.(?:png|webp)$/i.test(asset.storage_key) ||
+          !process.env.MOMENTO_MEDIA_DIR) return send(res,404,{error:'EMOJI_UNAVAILABLE'});
+      const filePath = join(process.env.MOMENTO_MEDIA_DIR,asset.storage_key);
+      try {
+        const fileInfo = await stat(filePath);
+        if (!fileInfo.isFile() || fileInfo.size !== asset.byte_size) return send(res,404,{error:'EMOJI_UNAVAILABLE'});
+        res.writeHead(200,{'content-type':asset.mime_type,'content-length':fileInfo.size,
+          'cache-control':'private, max-age=300','x-content-type-options':'nosniff'});
+        return createReadStream(filePath).pipe(res);
+      } catch {
+        return send(res,404,{error:'EMOJI_UNAVAILABLE'});
+      }
     }
     const customEmojiCollection = url.pathname === '/v1/custom-emojis';
     if (customEmojiCollection && req.method === 'GET') {
