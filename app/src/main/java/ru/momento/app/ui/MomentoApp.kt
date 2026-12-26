@@ -304,10 +304,10 @@ fun MomentoApp() {
             val remoteRoomId = localSpaces.firstOrNull { it.id == roomId }?.remoteId
             val accessToken = authSession?.accessToken
             if (!localMode && !remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank()) {
-                runCatching {
-                    uploadClient.listSpaceReactions(accessToken, remoteRoomId) to
-                        uploadClient.listSpaceReactionSummary(accessToken, remoteRoomId)
-                }.onSuccess { (remote, summary) ->
+                runCatching { uploadClient.listSpaceReactionData(accessToken, remoteRoomId) }
+                    .onSuccess { data ->
+                    val remote = data.mine
+                    val summary = data.summary
                     val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
                     roomReactions = remote.mapNotNull { (remoteId, value) ->
                         val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
@@ -593,9 +593,10 @@ fun MomentoApp() {
                                     } else {
                                         uploadClient.setMomentReaction(token, remoteMomentId, reaction!!)
                                     }
-                                    uploadClient.listSpaceReactions(token, remoteRoomId) to
-                                        uploadClient.listSpaceReactionSummary(token, remoteRoomId)
-                                }.onSuccess { (remote, summary) ->
+                                    uploadClient.listSpaceReactionData(token, remoteRoomId)
+                                }.onSuccess { data ->
+                                    val remote = data.mine
+                                    val summary = data.summary
                                     val emojiByReaction = mapOf("HEART" to "❤️", "SMILE" to "😂", "WOW" to "😮")
                                     roomReactions = remote.mapNotNull { (remoteId, value) ->
                                         val localId = savedMoments.firstOrNull { it.remoteMomentId == remoteId }?.id ?: return@mapNotNull null
