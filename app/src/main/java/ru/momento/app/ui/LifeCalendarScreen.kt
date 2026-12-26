@@ -23,7 +23,7 @@ private data class CalendarDayCounts(val day: String, val localCount: Int, val a
 fun LifeCalendarScreen(
     moments: List<LocalMoment>,
     accessToken: String = "",
-    api: MomentoApiClient = remember { MomentoApiClient() }
+    api: MomentoApiClient
 ) {
     var period by remember { mutableStateOf(LifePeriod.MONTH) }
     var remoteCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
