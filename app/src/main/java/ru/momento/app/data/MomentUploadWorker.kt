@@ -90,6 +90,10 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
                         if (local == null) { complete=false;break }
                         // A recorded moment is not automatically uploaded without explicit publication.
                         if (local.remoteMomentId == null) {
+                            if (local.uploadState == LocalMomentDatabase.UPLOAD_FAILED) {
+                                complete=false
+                                break
+                            }
                             if (local.uploadState != LocalMomentDatabase.UPLOAD_QUEUED && local.uploadState != LocalMomentDatabase.UPLOAD_UPLOADING)
                                 database.queueUpload(local.id)
                             complete=false;break
