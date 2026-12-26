@@ -266,6 +266,7 @@ internal fun MomentoProfileIdentityCard(
     var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).second) }
     var visibility by remember(accountId) { mutableStateOf("PUBLIC") }
     var dmPolicy by remember(accountId) { mutableStateOf("EVERYONE") }
+    var remoteStats by remember(accountId) { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     var editing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -280,6 +281,7 @@ internal fun MomentoProfileIdentityCard(
             bio = profile.optString("bio", bio)
             visibility = profile.optString("profileVisibility", "PUBLIC")
             dmPolicy = profile.optString("dmPolicy", "EVERYONE")
+            profile.optJSONObject("stats")?.let { stats -> remoteStats = Triple(stats.optInt("moments"), stats.optInt("rooms"), stats.optInt("subscribers")) }
             error = null
         } catch (failure: Exception) {
             error = failure.message ?: "Не удалось загрузить профиль с сервера"
@@ -297,6 +299,13 @@ internal fun MomentoProfileIdentityCard(
                 if (bio.isNotBlank()) Text(bio, style = MaterialTheme.typography.bodyMedium)
                 else Text("Добавь пару слов о себе.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                remoteStats?.let { stats ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Моменты: ${stats.first}", style = MaterialTheme.typography.labelMedium)
+                        Text("Комнаты: ${stats.second}", style = MaterialTheme.typography.labelMedium)
+                        Text("Подписчики: ${stats.third}", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
                 Text("Профиль: " + when (visibility) {
                     "PRIVATE" -> "только ты"
                     "FRIENDS" -> "друзья"
@@ -339,6 +348,7 @@ internal fun MomentoProfileIdentityCard(
                                     bio = profile.optString("bio", bio)
                                     visibility = profile.optString("profileVisibility", visibility)
                                     dmPolicy = profile.optString("dmPolicy", dmPolicy)
+                                    profile.optJSONObject("stats")?.let { stats -> remoteStats = Triple(stats.optInt("moments"), stats.optInt("rooms"), stats.optInt("subscribers")) }
                                     editing = false
                                 } catch (failure: Exception) {
                                     error = failure.message ?: "Не удалось сохранить профиль"
