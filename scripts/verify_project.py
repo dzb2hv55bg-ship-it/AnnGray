@@ -194,6 +194,8 @@ assert 'latest != savedMoments.toList()' in ui
 
 # Private/shared rooms must synchronize explicit moment attachments without publishing publicly.
 assert "rooms.momentsForRoom(room.id).isNotEmpty()" in worker
+assert "room.remoteId.isNullOrBlank()" in worker
+assert "needsRoomMetadataSync" in ui
 assert 'if (room.visibility == "PUBLIC") "PUBLIC" else "PRIVATE"' in worker
 assert "client.attachUploadedMoment(token,remoteRoom,local.remoteMomentId)" in worker
 assert "database.setRoomSyncPhase(local.id,\"DONE\")" in worker
