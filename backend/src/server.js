@@ -10,7 +10,7 @@ import { createAccessToken, createRefreshToken, hashRefreshToken, verifyAccessTo
 import { resolveProviderIdentity } from './provider-auth.js';
 import { readJsonObject } from './request-json.js';
 import { validateDisplayName, validateProfileUpdate, getUserProfile } from './profile.js';
-import { createSafetyReport, blockUser, unblockUser, listBlockedUsers } from './safety.js';
+import { createSafetyReport, blockUser, unblockUser, listBlockedUsers, listSafetyReports, reviewSafetyReport } from './safety.js';
 import { updateAvatar } from './avatar.js';
 import { validateUploadHeaders, readVideoBytes, storeMomentUpload } from './media-upload.js';
 import { parseCalendarOptions, getPrivateCalendar } from './calendar.js';
@@ -621,6 +621,19 @@ const server = http.createServer(async (req, res) => {
       const result = await createSafetyReport(pool, userId, await readJson(req));
       const status = result.error === 'INVALID_REPORT' || result.error?.startsWith('INVALID_') || result.error === 'CANNOT_REPORT_SELF' ? 422 : 201;
       return send(res, result.error ? status : 201, result);
+    }
+    if (req.method === 'GET' && url.pathname === '/v1/moderation/safety-reports') {
+      if (!isPlatformModerator(userId)) return send(res, 403, { error: 'FORBIDDEN' });
+      const limit = boundedInteger(url.searchParams.get('limit') ?? undefined, 50, 1, 100);
+      if (limit === null) return send(res, 422, { error: 'INVALID_LIMIT' });
+      return send(res, 200, await listSafetyReports(pool, limit));
+    }
+    const safetyReviewMatch = /^\/v1\/moderation\/safety-reports\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (safetyReviewMatch && req.method === 'POST') {
+      if (!isPlatformModerator(userId)) return send(res, 403, { error: 'FORBIDDEN' });
+      const body = await readJson(req);
+      const result = await reviewSafetyReport(pool, userId, safetyReviewMatch[1], body.decision, body.note);
+      return send(res, result.error ? (result.error === 'REPORT_NOT_OPEN' ? 409 : 422) : 200, result);
     }
     if (req.method === 'POST' && url.pathname === '/v1/me/subscriptions/rustore/validate') {
       const body = await readJson(req);
