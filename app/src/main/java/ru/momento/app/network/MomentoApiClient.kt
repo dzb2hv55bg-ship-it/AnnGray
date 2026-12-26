@@ -379,6 +379,41 @@ class MomentoApiClient(
         }
     }
 
+    /** Download a server-approved custom emoji using the current authenticated session. */
+    suspend fun downloadCustomEmojiImage(accessToken: String, emojiId: String): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
+        val base = baseUrl.trimEnd('/')
+        require(base.startsWith("https://")) { "Для эмодзи требуется HTTPS" }
+        val connection = (URL("$base/v1/custom-emojis/${emojiId.asUuidPathSegment()}/image")
+            .openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Authorization", "Bearer $accessToken")
+        }
+        try {
+            if (connection.responseCode != 200) return@withContext null
+            val size = connection.contentLengthLong
+            if (size !in 1..(256L * 1024L)) return@withContext null
+            val bytes = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 256 * 1024) return@withContext null
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            if (bytes.size.toLong() != size) return@withContext null
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.takeIf {
+                it.width in 1..128 && it.height in 1..128
+            }
+        } finally { connection.disconnect() }
+    }
+
     /** Set an approved custom emoji reaction; server enforces plan and room access. */
     suspend fun setMomentCustomReaction(accessToken: String, momentId: String, emojiId: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("PUT", "/v1/moments/${momentId.asUuidPathSegment()}/reaction", accessToken,
