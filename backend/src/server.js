@@ -814,7 +814,7 @@ const server = http.createServer(async (req, res) => {
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
     }
-    const momentCommentsMatch = /^\\/v1\\/moments\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/comments$/i.exec(url.pathname);
+    const momentCommentsMatch = /^\/v1\/moments\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/comments$/i.exec(url.pathname);
     if (momentCommentsMatch && req.method === 'GET') {
       const limit = boundedInteger(url.searchParams.get('limit') ?? undefined, 100, 1, 100);
       if (limit === null) return send(res, 422, { error: 'INVALID_LIMIT' });
@@ -831,7 +831,7 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res,201,result);
     }
-    const commentMatch = /^\\/v1\\/comments\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
+    const commentMatch = /^\/v1\/comments\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(url.pathname);
     if (req.method === 'DELETE' && commentMatch) {
       const result = await deleteMomentComment(pool,userId,commentMatch[1]);
       if (result.error) return send(res,result.error === 'FORBIDDEN' ? 403 : 404,{error:result.error});
