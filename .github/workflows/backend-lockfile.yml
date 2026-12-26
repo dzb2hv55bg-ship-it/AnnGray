@@ -1,9 +1,11 @@
-name: Backend lockfile generation
+name: Backend dependency reproducibility
 
 on:
   pull_request:
     paths:
       - "backend/package.json"
+      - "backend/package-lock.json"
+      - "backend/Dockerfile"
       - ".github/workflows/backend-lockfile.yml"
   workflow_dispatch:
 
@@ -11,26 +13,19 @@ permissions:
   contents: read
 
 jobs:
-  generate-lockfile:
+  verify-lockfile:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Generate npm lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Verify clean reproducible install
+      - name: Install exactly the committed dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Upload generated lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: momento-backend-package-lock
-          path: backend/package-lock.json
-          if-no-files-found: error
-          retention-days: 7
+      - name: Run backend tests
+        run: npm test
+      - name: Check backend syntax
+        run: npm run check
