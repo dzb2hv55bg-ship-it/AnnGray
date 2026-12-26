@@ -381,10 +381,10 @@ fun MomentoApp() {
                 val pending = database.roomSyncItems().toSet()
                 var queued = false
                 rooms.forEach { room ->
-                    spacesDatabase.momentsForRoom(room.id).forEach { link ->
-                        val moment = records.firstOrNull { it.id == link.momentId } ?: return@forEach
+                    spacesDatabase.momentsForRoom(room.id).forEach linkLoop@ { link ->
+                        val moment = records.firstOrNull { it.id == link.momentId } ?: return@linkLoop
                         val syncKey = moment.id to room.id
-                        if (syncKey in pending) return@forEach
+                        if (syncKey in pending) return@linkLoop
                         if (moment.remoteMomentId != null) {
                             database.markForRoomSync(moment.id, room.id)
                             queued = true
