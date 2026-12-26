@@ -648,7 +648,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/v1/me/friend-requests') {
       const body = await readJson(req);
       const result = await sendFriendRequest(pool, userId, body.recipientId);
-      return send(res, result.error ? 409 : 201, result);
+      return send(res, result.error === 'INVALID_RECIPIENT' ? 422 : result.error ? 409 : 201, result);
     }
     const friendRequestRespond = /^\/v1\/me\/friend-requests\/([0-9a-f-]{36})\/respond$/i.exec(url.pathname);
     if (req.method === 'POST' && friendRequestRespond && isUuid(friendRequestRespond[1])) {
