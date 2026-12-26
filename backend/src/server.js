@@ -775,7 +775,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PATCH' && authorNotify && isUuid(authorNotify[1])) {
       const body = await readJson(req);
       const result = await setAuthorSubscriptionNotifications(pool, userId, authorNotify[1], body.notify);
-      return send(res, result.error ? 404 : 200, result);
+      return send(res, result.error === 'INVALID_NOTIFY_PREFERENCE' ? 422 : result.error ? 404 : 200, result);
     }
     const roomFollow = /^\/v1\/spaces\/([0-9a-f-]{36})\/subscription$/i.exec(url.pathname);
     if (roomFollow && isUuid(roomFollow[1]) && ['PUT','DELETE'].includes(req.method)) {
