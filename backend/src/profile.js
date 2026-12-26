@@ -1,12 +1,16 @@
 // Profile input validation and privacy-aware public profile reads.
 const visibilityValues = new Set(['PUBLIC', 'FRIENDS', 'PRIVATE']);
 const dmValues = new Set(['EVERYONE', 'FRIENDS', 'NOBODY']);
+const hasControlCharacters = value => [...value].some(character => {
+  const code = character.codePointAt(0);
+  return code <= 0x1f || code === 0x7f;
+});
 
 export function validateDisplayName(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       typeof body.displayName !== 'string') return { error: 'INVALID_DISPLAY_NAME' };
   const name = body.displayName.trim().normalize('NFC');
-  if (!name || [...name].length > 60 || /[\\u0000-\\u001f\\u007f]/u.test(name)) {
+  if (!name || [...name].length > 60 || hasControlCharacters(name)) {
     return { error: 'INVALID_DISPLAY_NAME' };
   }
   return { value: name };
@@ -23,7 +27,7 @@ export function validateProfileUpdate(body) {
   if (Object.hasOwn(body, 'bio')) {
     if (typeof body.bio !== 'string') return { error: 'INVALID_BIO' };
     const bio = body.bio.trim().normalize('NFC');
-    if ([...bio].length > 160 || /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/u.test(bio)) return { error: 'INVALID_BIO' };
+    if ([...bio].length > 160 || hasControlCharacters(bio)) return { error: 'INVALID_BIO' };
     value.bio = bio;
   }
   if (Object.hasOwn(body, 'profileVisibility')) {
