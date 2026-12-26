@@ -217,6 +217,18 @@ class MomentoApiClient(
             .put("reason", reason).put("details", details))
     }
 
+    suspend fun getSafetyModerationQueue(accessToken: String, limit: Int = 50): JSONObject = withContext(Dispatchers.IO) {
+        require(limit in 1..100)
+        requestWithRetry("GET", "/v1/moderation/safety-reports?limit=$limit", accessToken)
+    }
+
+    suspend fun reviewSafetyReport(accessToken: String, reportId: String, decision: String, note: String = ""): JSONObject = withContext(Dispatchers.IO) {
+        require(UUID_REGEX.matches(reportId))
+        require(decision in setOf("RESOLVED", "DISMISSED") && note.length <= 500)
+        requestWithRetry("POST", "/v1/moderation/safety-reports/${reportId.asUuidPathSegment()}", accessToken,
+            JSONObject().put("decision", decision).put("note", note))
+    }
+
     suspend fun getMyEntitlement(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         requestWithRetry("GET", "/v1/me/entitlement", accessToken).optJSONObject("entitlement") ?: JSONObject()
     }
