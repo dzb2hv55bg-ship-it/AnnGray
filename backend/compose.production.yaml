@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: momento
+      POSTGRES_USER: momento
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - momento_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U momento -d momento"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "scripts/migrate.js"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://momento:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/momento
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [private]
+    profiles: ["tools"]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgresql://momento:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/momento
+      PUBLIC_APP_URL: https://${MOMENTO_DOMAIN:?Set MOMENTO_DOMAIN}
+      MOMENTO_JWT_SECRET: ${MOMENTO_JWT_SECRET:?Set MOMENTO_JWT_SECRET}
+      MOMENTO_JWT_ISSUER: https://${MOMENTO_DOMAIN}
+      MOMENTO_JWT_AUDIENCE: momento-api
+      REFRESH_TOKEN_PEPPER: ${REFRESH_TOKEN_PEPPER:?Set REFRESH_TOKEN_PEPPER}
+      MOMENTO_MEDIA_DIR: /data/media
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-}
+      CONTACT_HASH_SECRET: ${CONTACT_HASH_SECRET:-}
+      CONTACT_ENCRYPTION_KEY: ${CONTACT_ENCRYPTION_KEY:-}
+      GOOGLE_SERVER_CLIENT_ID: ${GOOGLE_SERVER_CLIENT_ID:-}
+      YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID:-}
+      VK_CLIENT_ID: ${VK_CLIENT_ID:-}
+      EMAIL_DELIVERY_URL: ${EMAIL_DELIVERY_URL:-}
+      EMAIL_DELIVERY_API_KEY: ${EMAIL_DELIVERY_API_KEY:-}
+      SMS_DELIVERY_URL: ${SMS_DELIVERY_URL:-}
+      SMS_DELIVERY_API_KEY: ${SMS_DELIVERY_API_KEY:-}
+    volumes:
+      - momento_media:/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [private]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      MOMENTO_DOMAIN: ${MOMENTO_DOMAIN:?Set MOMENTO_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [private]
+
+volumes:
+  momento_postgres:
+  momento_media:
+  caddy_data:
+  caddy_config:
+
+networks:
+  private:
+    driver: bridge
