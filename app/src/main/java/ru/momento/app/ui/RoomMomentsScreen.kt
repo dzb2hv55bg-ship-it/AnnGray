@@ -110,7 +110,7 @@ fun RoomMomentsScreen(
             inviteShareError = null
             runCatching { client.createInvite(token, roomId) }
                 .onSuccess { invite ->
-                    val shareText = "$message\\n\\nСсылка для вступления: ${invite.inviteUrl}"
+                    val shareText = "$message\n\nСсылка для вступления: ${invite.inviteUrl}"
                     val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_TEXT, shareText)
