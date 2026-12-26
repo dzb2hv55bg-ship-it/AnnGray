@@ -113,7 +113,6 @@ fun MomentoApp() {
     var authSession by remember { mutableStateOf(sessionVault.read()) }
     var logoutBusy by remember { mutableStateOf(false) }
     val authClient = remember { MomentoAuthClient(ru.momento.app.BuildConfig.MOMENTO_API_BASE_URL) }
-    val momentoApiClient = remember { MomentoApiClient() }
     LaunchedEffect(authSession?.refreshToken) {
         val initial = authSession ?: return@LaunchedEffect
         val expectedToken = initial.refreshToken
@@ -744,7 +743,7 @@ fun MomentoApp() {
                 customEmojiSection = {
                     val token = authSession?.accessToken.orEmpty()
                     if (!localMode && token.isNotBlank()) {
-                        CustomEmojiManager(token, momentoApiClient)
+                        CustomEmojiManager(token, uploadClient)
                     } else {
                         Text("Кастомные эмодзи доступны после входа в аккаунт и подключения сервера.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
