@@ -154,3 +154,22 @@ export async function getPublicRoom(pool,userId,spaceId) {
         (b.blocker_id=$1 AND b.blocked_id=s.owner_id) OR (b.blocker_id=s.owner_id AND b.blocked_id=$1))`,[userId,spaceId]);
   return r.rowCount ? {room:r.rows[0]} : {error:'ROOM_UNAVAILABLE'};
 }
+
+/** Update notification preference without changing the subscription itself. */
+export async function setRoomSubscriptionNotifications(pool, userId, spaceId, notify) {
+  if (typeof notify !== 'boolean') return { error: 'INVALID_NOTIFY_PREFERENCE' };
+  const result = await pool.query(
+    'UPDATE room_subscriptions SET notify=$3 WHERE user_id=$1 AND space_id=$2 RETURNING notify',
+    [userId, spaceId, notify]
+  );
+  return result.rowCount ? { notify: result.rows[0].notify } : { error: 'SUBSCRIPTION_NOT_FOUND' };
+}
+
+export async function setAuthorSubscriptionNotifications(pool, userId, authorId, notify) {
+  if (typeof notify !== 'boolean') return { error: 'INVALID_NOTIFY_PREFERENCE' };
+  const result = await pool.query(
+    'UPDATE author_subscriptions SET notify=$3 WHERE user_id=$1 AND author_id=$2 RETURNING notify',
+    [userId, authorId, notify]
+  );
+  return result.rowCount ? { notify: result.rows[0].notify } : { error: 'SUBSCRIPTION_NOT_FOUND' };
+}
