@@ -2,7 +2,7 @@ package ru.momento.app.ui
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -11,7 +11,7 @@ class MomentoSecurityStorageTest {
     fun encryptedRoomPayloadRoundTripsWithTheSamePassphrase() {
         val source = "MOMENTO private room payload".toByteArray(Charsets.UTF_8)
         val encrypted = MomentoCrypto.encrypt(source, "correct horse battery staple")
-        assertArrayEquals(source, MomentoCrypto.decrypt(encrypted, "correct horse battery staple"))
+        assertArrayEquals(source, MomentoCrypto.decrypt(encrypted, "correct horse battery staple")!!)
     }
 
     @Test
@@ -35,6 +35,6 @@ class MomentoSecurityStorageTest {
         val keyA = MomentoCrypto.deriveKey("same-passphrase", saltA)
         val keyB = MomentoCrypto.deriveKey("same-passphrase", saltB)
         assertEquals(32, keyA.size)
-        assertNotEquals(keyA.toList(), keyB.toList())
+        assertFalse(keyA.contentEquals(keyB))
     }
 }
