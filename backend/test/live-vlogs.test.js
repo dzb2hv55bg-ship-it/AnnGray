@@ -55,7 +55,7 @@ test('author discovery returns only public authors and excludes blocked accounts
   const db={query:async(q,params)=>{captured={q,params};return result([{id:A,display_name:'Public creator',public_room_count:2}]);}};
   assert.deepEqual(await discoverAuthors(db,B,'creator'),{items:[{id:A,display_name:'Public creator',public_room_count:2}]});
   assert.deepEqual(captured.params,[B,'creator',30]);
-  assert.ok(captured.q.includes(\"s.visibility='PUBLIC'\"));
+  assert.ok(captured.q.includes("s.visibility='PUBLIC'"));
   assert.ok(captured.q.includes('s.published_at IS NOT NULL'));
   assert.ok(captured.q.includes('user_blocks'));
   assert.deepEqual(await discoverAuthors(db,B,'x'.repeat(121)),{error:'INVALID_QUERY'});
