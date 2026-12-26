@@ -113,6 +113,18 @@ fun RoomFilmDialog(
             ) {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall) }
+                if (revisionConflict) {
+                    Text("Монтаж изменился на другом устройстве или у другого участника. Твоя локальная версия пока сохранена на экране.",
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            reload()
+                            revisionConflict = false
+                        }
+                    }, enabled = !loading && !saving, modifier = Modifier.fillMaxWidth()) {
+                        Text("Загрузить актуальную версию")
+                    }
+                }
                 if (film?.canEdit == false) {
                     Text("У вас есть доступ только к просмотру общего фильма.",color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
