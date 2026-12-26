@@ -16,7 +16,8 @@ test('chat messages are trimmed and bounded',()=>{
 test('room chat history is private to current room members',async()=>{
   let historyRead=false;
   const db={query:async(sql,args)=>{
-    if(sql.includes('FROM spaces s')) {assert.deepEqual(args,[ROOM,USER]);return rows([{id:ROOM,owner_id:USER}]);}
+    if(sql.includes('SELECT s.id,s.owner_id')) {assert.deepEqual(args,[ROOM,USER]);return rows([{id:ROOM,owner_id:USER}]);}
+    if(sql.includes('sr.permissions')) return rows([{allowed:true}]);
     if(sql.includes('FROM room_chat_messages m')) {historyRead=true;assert.match(sql,/NOT EXISTS/);return rows([{id:MESSAGE,body:'hello'}]);}
     return rows();
   }};
