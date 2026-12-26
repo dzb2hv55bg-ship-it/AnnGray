@@ -92,4 +92,6 @@ Custom emoji uploads are private and start in `PENDING` moderation state. Platfo
 - Approval changes moderation state to `VISIBLE`; rejection changes it to `REMOVED`. Each decision is written to `moderation_actions`.
 - If the allowlist is unset, no account has platform moderation access through these routes.
 
-This is a backend moderation foundation. It does not yet provide an operator dashboard, automated image-content screening, or public emoji asset delivery.
+Uploads currently accept PNG only. The Android picker normalizes selected images to PNG, bounded to 128×128 pixels and 256 KiB. The API validates the PNG signature, chunk boundaries, CRC values, IHDR fields, decompressed pixel-data length and row filter bytes before storing it. WebP is intentionally rejected until the server has a full decoder; header-only RIFF inspection is not sufficient to trust image data.
+
+This is a backend moderation foundation. It does not yet provide an operator dashboard, automated image-content screening, or room-scoped emoji pack management.
