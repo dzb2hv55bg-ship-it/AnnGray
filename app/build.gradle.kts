@@ -60,6 +60,7 @@ android {
         buildConfigField("String", "FCM_PROJECT_ID", "\"$fcmProjectId\"")
         buildConfigField("String", "FCM_APP_ID", "\"$fcmAppId\"")
         buildConfigField("String", "FCM_API_KEY", "\"$fcmApiKey\"")
+        buildConfigField("String", "FCM_SENDER_ID", "\"$fcmSenderId\"")
         buildConfigField("boolean", "FCM_CONFIGURED", fcmConfigured.toString())
         manifestPlaceholders["YANDEX_CLIENT_ID"] = yandexClientId.ifBlank { "not-configured" }
         manifestPlaceholders["YANDEX_OAUTH_HOST"] = "oauth.yandex.ru"
