@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.unit.dp
 import ru.momento.app.data.LocalMoment
+import ru.momento.app.network.MomentoApiClient
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -104,15 +105,51 @@ object MomentoHourlyReminder {
 
 /** Settings screen: hourly reminders toggle, quiet hours, streak nudge. */
 @Composable
-fun MomentoNotificationSettings(context: Context) {
+fun MomentoNotificationSettings(context: Context, accessToken: String, api: MomentoApiClient) {
     var hourly by remember { mutableStateOf(MomentoReminderPrefs.hourlyEnabled(context)) }
     var quietFrom by remember { mutableStateOf(MomentoReminderPrefs.quietFrom(context)) }
     var quietTo by remember { mutableStateOf(MomentoReminderPrefs.quietTo(context)) }
+    var pushEnabled by remember(accessToken) { mutableStateOf(true) }
+    var pushSettingsLoading by remember(accessToken) { mutableStateOf(true) }
+    var pushSaving by remember { mutableStateOf(false) }
+    var pushError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(accessToken) {
+        pushSettingsLoading = true
+        if (accessToken.isNotBlank()) {
+            runCatching { api.getPushSettings(accessToken) }
+                .onSuccess { pushEnabled = it }
+                .onFailure { pushError = it.message ?: "Не удалось загрузить push-настройки" }
+        }
+        pushSettingsLoading = false
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Настройки уведомлений", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Switch(
+                checked = pushEnabled,
+                enabled = accessToken.isNotBlank() && !pushSettingsLoading && !pushSaving,
+                onCheckedChange = { enabled ->
+                    pushSaving = true
+                    pushError = null
+                    scope.launch {
+                        try { pushEnabled = api.setPushSettings(accessToken, enabled) }
+                        catch (failure: Exception) { pushError = failure.message ?: "Не удалось изменить push-настройки" }
+                        finally { pushSaving = false }
+                    }
+                }
+            )
+            Column(Modifier.weight(1f)) {
+                Text("Push от комнат и авторов")
+                Text("Настройка действует для всех устройств аккаунта. Локальные напоминания не отключаются.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (pushSettingsLoading || pushSaving) LinearProgressIndicator(Modifier.fillMaxWidth())
+        pushError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!notificationsAllowed) {
             OutlinedButton(onClick = {
                 if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
