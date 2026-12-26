@@ -340,6 +340,26 @@ class MomentoApiClient(
         requestWithRetry(if (pinned) "PUT" else "DELETE", path, accessToken)
     }
 
+    /** Lists visible comments for all moments attached to a room. */
+    suspend fun listSpaceComments(accessToken: String, spaceId: String, limit: Int = 500): List<RemoteMomentComment> = withContext(Dispatchers.IO) {
+        require(limit in 1..500)
+        val response = requestWithRetry("GET", "/v1/spaces/${spaceId.asUuidPathSegment()}/comments?limit=$limit", accessToken)
+        val items = response.optJSONArray("items") ?: JSONArray()
+        buildList(items.length()) {
+            for (index in 0 until items.length()) {
+                val item = items.getJSONObject(index)
+                add(RemoteMomentComment(
+                    id = item.getString("id"),
+                    momentId = item.getString("moment_id"),
+                    authorId = item.getString("author_id"),
+                    displayName = item.optString("display_name", "Участник"),
+                    body = item.getString("body"),
+                    createdAt = item.getString("created_at")
+                ))
+            }
+        }
+    }
+
     /** Lists comments only when the viewer can currently access the moment. */
     suspend fun listMomentComments(accessToken: String, momentId: String, limit: Int = 100): List<RemoteMomentComment> = withContext(Dispatchers.IO) {
         require(limit in 1..100)
