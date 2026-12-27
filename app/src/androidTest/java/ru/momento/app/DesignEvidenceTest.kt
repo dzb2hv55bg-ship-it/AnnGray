@@ -1,6 +1,7 @@
 package ru.momento.app
 
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -76,5 +77,10 @@ class DesignEvidenceTest {
         } finally {
             screenshot.recycle()
         }
+        // A Gradle test run may uninstall the target APK before the host collects artifacts.
+        val command = "mkdir -p /data/local/tmp/momento-design-audit && " +
+            "run-as ru.momento.app cat files/design-audit/$name > /data/local/tmp/momento-design-audit/$name"
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .use { it.readBytes() }
     }
 }

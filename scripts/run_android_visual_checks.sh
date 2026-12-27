@@ -6,7 +6,7 @@ status=0
   -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false \
   --stacktrace --no-daemon 2>&1 | tee android-test-run.log || status=$?
 
-if adb shell run-as ru.momento.app test -d files/design-audit; then
-  adb exec-out run-as ru.momento.app tar -C files -cf - design-audit | tar -xf -
+if adb shell test -d /data/local/tmp/momento-design-audit; then
+  adb pull /data/local/tmp/momento-design-audit design-audit
 fi
 exit "$status"
