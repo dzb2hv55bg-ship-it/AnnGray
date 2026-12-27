@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {setMomentReaction, removeMomentReaction} from '../src/moment-reactions.js';
 import {createSpace,getRoomTimeline,getVisibleMomentStorage} from '../src/spaces.js';
 import {storeMomentUpload} from '../src/media-upload.js';
 import {getEffectiveEntitlement} from '../src/entitlements.js';
@@ -53,6 +54,17 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
   assert.equal(links.rows[0].n,1);
   assert.ok(await getVisibleMomentStorage(pool,b,m2));
   assert.ok(await getVisibleMomentStorage(pool,null,m2));
+  const emoji = randomUUID();
+  await pool.query(`INSERT INTO custom_emojis(id,owner_id,shortcode,storage_key,mime_type,byte_size,checksum_sha256)
+    VALUES($1,$2,'test_emoji',$3,'image/png',100,$4)`, [emoji,b,emoji+'.png',Buffer.alloc(32)]);
+  await pool.query('INSERT INTO reactions(moment_id,user_id,custom_emoji_id) VALUES($1,$2,$3)',[m2,b,emoji]);
+  assert.equal((await setMomentReaction(pool,b,m2,'HEART')).reaction.reaction,'HEART');
+  assert.equal((await pool.query('SELECT custom_emoji_id FROM reactions WHERE moment_id=$1 AND user_id=$2',[m2,b])).rows[0].custom_emoji_id,null);
+  await setMomentReaction(pool,a,m2,'WOW');
+  assert.equal((await removeMomentReaction(pool,b,m2)).removed,true);
+  const remaining = await pool.query('SELECT user_id,reaction FROM reactions WHERE moment_id=$1',[m2]);
+  assert.deepEqual(remaining.rows,[{user_id:a,reaction:'WOW'}]);
+
 
  } finally {
   const ids=[a,b,outsider];

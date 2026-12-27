@@ -178,3 +178,8 @@ This register records repositories inspected before implementation. A repository
 - [Open UI · Honk 1899138391](https://raw.githubusercontent.com/21ar/open-ui/main/guides/references/1899138391/DESIGN.md): уменьшение и затухание соседних карточек при смене фокуса.
 - [Open UI · Wabi 1747140354](https://raw.githubusercontent.com/21ar/open-ui/main/guides/references/1747140354/DESIGN.md): привязка к центру с мягкой пружиной после отпускания.
 - Использованы существующие карточки, палитра и Compose Foundation Pager. Карусель сохраняет фиксированную рамку, отдельное открытие комнаты, управление кнопками и стрелками и учитывает системный масштаб анимаций. Из референсов перенесены принципы движения.
+
+## Превью архива и реакции
+
+- [Scroll Video Website, e61e534](https://github.com/musoyangrigor/scroll-video-website-skill/tree/e61e534f9e828215f25b0b153bb705988dbb90c1) (MIT): подготовить лишь нужные кадры. Android-архив использует видимые миниатюры, до двух параллельных извлечений и 8 МиБ кеша в памяти в пределах экрана. Один Media3-плеер открывается по нажатию. Для реализации использованы Android API и существующие зависимости MOMENTO.
+- [Fluxer, 6aa78b4](https://github.com/fluxerapp/fluxer/blob/6aa78b49b8c9992f0acbcc959beaa6abb1f64f65/fluxer_api/src/api/channel/tests/ReactionRemovalPermissions.test.ts) (AGPL-3.0): раздельно проверить право удаления своей и чужой реакции. PostgreSQL-сценарий MOMENTO проверяет, что после замены своего кастомного эмодзи обычным пользователь может снять свою реакцию, а реакция другого участника сохраняется. Исходники Fluxer не добавлены.

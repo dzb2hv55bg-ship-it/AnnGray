@@ -62,9 +62,6 @@ import androidx.credentials.ClearCredentialStateRequest
 import com.vk.id.VKID
 import com.vk.id.logout.VKIDLogoutCallback
 import com.vk.id.logout.VKIDLogoutFail
-import android.net.Uri
-import android.widget.VideoView
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -1016,6 +1013,11 @@ private fun ArchiveScreen(
         SimpleScreen(padding, "Мой архив", "Здесь будут храниться твои моменты по датам. Запиши первый момент — он появится здесь.")
         return
     }
+    val thumbnails = remember { ArchiveThumbnails() }
+    var selectedMomentId by remember { mutableStateOf<String?>(null) }
+    moments.firstOrNull { it.id == selectedMomentId }?.let { moment ->
+        ArchiveMomentPlayer(moment.file, onDismiss = { selectedMomentId = null })
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp),
@@ -1032,13 +1034,7 @@ private fun ArchiveScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(8.dp))
-                    AndroidView(
-                        factory = { context -> VideoView(context).apply {
-                            setVideoURI(Uri.fromFile(file))
-                            setOnPreparedListener { player -> player.isLooping = true; start() }
-                        } },
-                        modifier = Modifier.fillMaxWidth().height(220.dp)
-                    )
+                    ArchiveMomentPreview(file, thumbnails) { selectedMomentId = moment.id }
                     Spacer(Modifier.height(6.dp))
                     Text("Личный архив · ${moment.durationMillis / 1000.0} с · ${moment.byteSize / 1024} КБ", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))

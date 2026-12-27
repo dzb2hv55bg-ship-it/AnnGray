@@ -45,7 +45,7 @@ export async function setMomentReaction(pool, userId, momentId, reactionInput) {
   const result = await pool.query(
     `INSERT INTO reactions(moment_id,user_id,reaction)
      VALUES($1,$2,$3)
-     ON CONFLICT(moment_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction,created_at=now()
+     ON CONFLICT(moment_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction,custom_emoji_id=NULL,created_at=now()
      RETURNING moment_id,reaction`,
     [momentId,userId,validated.value],
   );
