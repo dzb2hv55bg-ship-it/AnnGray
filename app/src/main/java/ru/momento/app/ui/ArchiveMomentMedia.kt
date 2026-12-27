@@ -46,7 +46,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
@@ -155,7 +154,6 @@ internal fun ArchiveMomentPlayer(
                         }
                     } else AndroidView(
                         factory = { PlayerView(it).apply {
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             this.player = player
                         } },
                         onRelease = { it.player = null },
