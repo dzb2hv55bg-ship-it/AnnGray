@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -108,14 +109,20 @@ internal fun ArchiveMomentPlayer(
     title: String,
     onPrevious: (() -> Unit)?,
     onNext: (() -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onEnded: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val player = remember(context) { ExoPlayer.Builder(context).build() }
+    val advance by rememberUpdatedState(onEnded)
     var failedPath by remember(player) { mutableStateOf<String?>(null) }
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) advance?.invoke()
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 failedPath = player.currentMediaItem?.mediaId
             }

@@ -455,8 +455,10 @@ fun MomentoApp() {
         }
     }
 
+    val captureSnackbar = remember(accountId) { androidx.compose.material3.SnackbarHostState() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { androidx.compose.material3.SnackbarHost(captureSnackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -775,7 +777,7 @@ fun MomentoApp() {
                     onBack = { selectedTab = Tab.ROOM_DETAIL }
                 )
             }
-            Tab.ARCHIVE -> ArchiveScreen(PaddingValues(0.dp), savedMoments, uploadingMomentId) { moment ->
+            Tab.ARCHIVE -> ArchiveScreen(PaddingValues(0.dp), savedMoments.toList(), uploadingMomentId) { moment ->
                 if (uploadingMomentId != null || authSession?.accessToken.isNullOrBlank()) return@ArchiveScreen
                 uploadingMomentId = moment.id
                 scope.launch {
@@ -816,12 +818,19 @@ fun MomentoApp() {
                                 database.markForRoomSync(record.id, roomId)
                                 database.queueUpload(record.id)
                             } }.isSuccess
-                            if (queued) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
-                            else archiveError = "Момент сохранён локально, но не поставлен в очередь."
+                            if (queued) {
+                                ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
+                                scope.launch { captureSnackbar.showSnackbar("Сохранено на устройстве · отправка в очереди") }
+                            } else archiveError = "Момент сохранён локально, но не поставлен в очередь."
+                        } else if (attached) {
+                            scope.launch { captureSnackbar.showSnackbar("Сохранено в комнате на устройстве") }
                         }
                         refreshRoomLinks(roomId)
                         selectedTab = Tab.ROOM_DETAIL
-                    } else selectedTab = Tab.ARCHIVE
+                    } else {
+                        selectedTab = Tab.ARCHIVE
+                        scope.launch { captureSnackbar.showSnackbar("Сохранено в личном архиве") }
+                    }
                 },
                 onClose = { selectedTab = if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
             )
@@ -1003,7 +1012,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun ArchiveScreen(
+internal fun ArchiveScreen(
     padding: PaddingValues,
     moments: List<LocalMoment>,
     uploadingMomentId: String?,
@@ -1014,15 +1023,26 @@ private fun ArchiveScreen(
         return
     }
     val thumbnails = remember { ArchiveThumbnails() }
+    val zone = java.time.ZoneId.systemDefault()
+    val days = remember(moments, zone) { archiveDays(moments, zone) }
+    val dateLabel = remember {
+        java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru-RU"))
+    }
     var selectedMomentId by remember { mutableStateOf<String?>(null) }
-    val selectedIndex = moments.indexOfFirst { it.id == selectedMomentId }
-    moments.getOrNull(selectedIndex)?.let { moment ->
+    var selectedDay by remember { mutableStateOf<java.time.LocalDate?>(null) }
+    val playbackMoments = selectedDay?.let { days[it].orEmpty() } ?: moments
+    val selectedIndex = playbackMoments.indexOfFirst { it.id == selectedMomentId }
+    playbackMoments.getOrNull(selectedIndex)?.let { moment ->
+        val previous = playbackMoments.getOrNull(selectedIndex - 1)
+        val next = playbackMoments.getOrNull(selectedIndex + 1)
         ArchiveMomentPlayer(
             file = moment.file,
-            title = SimpleDateFormat("d MMMM · HH:mm", Locale("ru", "RU")).format(Date(moment.capturedAtMillis)),
-            onPrevious = moments.getOrNull(selectedIndex - 1)?.let { previous -> { selectedMomentId = previous.id } },
-            onNext = moments.getOrNull(selectedIndex + 1)?.let { next -> { selectedMomentId = next.id } },
-            onDismiss = { selectedMomentId = null }
+            title = selectedDay?.let { "${it.format(dateLabel)} · ${selectedIndex + 1}/${playbackMoments.size}" }
+                ?: SimpleDateFormat("d MMMM · HH:mm", Locale("ru", "RU")).format(Date(moment.capturedAtMillis)),
+            onPrevious = previous?.let { { selectedMomentId = it.id } },
+            onNext = next?.let { { selectedMomentId = it.id } },
+            onDismiss = { selectedMomentId = null; selectedDay = null },
+            onEnded = next?.takeIf { selectedDay != null }?.let { { selectedMomentId = it.id } }
         )
     }
     LazyColumn(
@@ -1031,34 +1051,48 @@ private fun ArchiveScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Text("Мой архив", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-        items(moments, key = { it.id }) { moment ->
-            val file = moment.file
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        SimpleDateFormat("d MMMM yyyy · HH:mm", Locale("ru", "RU")).format(Date(moment.capturedAtMillis)),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    ArchiveMomentPreview(file, thumbnails) { selectedMomentId = moment.id }
-                    Spacer(Modifier.height(6.dp))
-                    Text("Личный архив · ${moment.durationMillis / 1000.0} с · ${moment.byteSize / 1024} КБ", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    if (moment.uploadState == LocalMomentDatabase.UPLOAD_UPLOADED_PRIVATE) {
-                        Text("Сохранено в личном облачном архиве", color = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Button(
-                            onClick = { onUpload(moment) },
-                            enabled = uploadingMomentId == null && moment.file.isFile
-                        ) {
-                            Text(when {
-                                uploadingMomentId == moment.id -> "Добавление в очередь…"
-                                moment.uploadState == LocalMomentDatabase.UPLOAD_QUEUED -> "В очереди · повторить"
-                                moment.uploadState == LocalMomentDatabase.UPLOAD_UPLOADING -> "Отправляется · повторить позже"
-                                moment.uploadState == LocalMomentDatabase.UPLOAD_FAILED -> "Повторить загрузку"
-                                else -> "Загрузить в личный архив"
-                            })
+        days.forEach { (day, clips) ->
+            item(key = "day-$day") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(day.format(dateLabel), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = {
+                        selectedDay = day
+                        selectedMomentId = clips.first().id
+                    }) { Text("Смотреть день") }
+                }
+            }
+            items(clips.asReversed(), key = { it.id }) { moment ->
+                val file = moment.file
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            SimpleDateFormat("HH:mm", Locale("ru", "RU")).format(Date(moment.capturedAtMillis)),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        ArchiveMomentPreview(file, thumbnails) {
+                            selectedDay = null
+                            selectedMomentId = moment.id
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("Личный архив · ${moment.durationMillis / 1000.0} с · ${moment.byteSize / 1024} КБ", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        if (moment.uploadState == LocalMomentDatabase.UPLOAD_UPLOADED_PRIVATE) {
+                            Text("Сохранено в личном облачном архиве", color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Button(
+                                onClick = { onUpload(moment) },
+                                enabled = uploadingMomentId == null && moment.file.isFile
+                            ) {
+                                Text(when {
+                                    uploadingMomentId == moment.id -> "Добавление в очередь…"
+                                    moment.uploadState == LocalMomentDatabase.UPLOAD_QUEUED -> "В очереди · повторить"
+                                    moment.uploadState == LocalMomentDatabase.UPLOAD_UPLOADING -> "Отправляется · повторить позже"
+                                    moment.uploadState == LocalMomentDatabase.UPLOAD_FAILED -> "Повторить загрузку"
+                                    else -> "Загрузить в личный архив"
+                                })
+                            }
                         }
                     }
                 }
