@@ -1015,8 +1015,15 @@ private fun ArchiveScreen(
     }
     val thumbnails = remember { ArchiveThumbnails() }
     var selectedMomentId by remember { mutableStateOf<String?>(null) }
-    moments.firstOrNull { it.id == selectedMomentId }?.let { moment ->
-        ArchiveMomentPlayer(moment.file, onDismiss = { selectedMomentId = null })
+    val selectedIndex = moments.indexOfFirst { it.id == selectedMomentId }
+    moments.getOrNull(selectedIndex)?.let { moment ->
+        ArchiveMomentPlayer(
+            file = moment.file,
+            title = SimpleDateFormat("d MMMM · HH:mm", Locale("ru", "RU")).format(Date(moment.capturedAtMillis)),
+            onPrevious = moments.getOrNull(selectedIndex - 1)?.let { previous -> { selectedMomentId = previous.id } },
+            onNext = moments.getOrNull(selectedIndex + 1)?.let { next -> { selectedMomentId = next.id } },
+            onDismiss = { selectedMomentId = null }
+        )
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),

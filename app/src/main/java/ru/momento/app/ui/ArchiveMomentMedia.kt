@@ -10,6 +10,9 @@ import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,12 +25,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -41,6 +46,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
@@ -98,39 +104,73 @@ internal fun ArchiveMomentPreview(file: File, thumbnails: ArchiveThumbnails, onP
 }
 
 @Composable
-internal fun ArchiveMomentPlayer(file: File, onDismiss: () -> Unit) {
+internal fun ArchiveMomentPlayer(
+    file: File,
+    title: String,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val player = remember(file.absolutePath) { ExoPlayer.Builder(context).build() }
-    var playbackFailed by remember(player) { mutableStateOf(false) }
+    val player = remember(context) { ExoPlayer.Builder(context).build() }
+    var failedPath by remember(player) { mutableStateOf<String?>(null) }
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) { playbackFailed = true }
+            override fun onPlayerError(error: PlaybackException) {
+                failedPath = player.currentMediaItem?.mediaId
+            }
         }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) player.pause()
         }
         lifecycle.addObserver(observer)
         player.addListener(listener)
-        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-        player.prepare()
-        player.play()
         onDispose {
             lifecycle.removeObserver(observer)
             player.removeListener(listener)
             player.release()
         }
     }
+    LaunchedEffect(player, file.absolutePath) {
+        failedPath = null
+        player.setMediaItem(MediaItem.Builder().setUri(Uri.fromFile(file)).setMediaId(file.absolutePath).build())
+        player.prepare()
+        player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Момент") },
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
-            if (playbackFailed) Text("Видео недоступно или повреждено.")
-            else AndroidView(
-                factory = { PlayerView(it).apply { this.player = player } },
-                onRelease = { it.player = null },
-                modifier = Modifier.fillMaxWidth().height(280.dp)
-            )
+            Column {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.Black,
+                    contentColor = Color.White
+                ) {
+                    if (failedPath == file.absolutePath) {
+                        Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                            Text("Видео недоступно или повреждено.")
+                        }
+                    } else AndroidView(
+                        factory = { PlayerView(it).apply {
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            this.player = player
+                        } },
+                        onRelease = { it.player = null },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
+                        Text("Предыдущий")
+                    }
+                    TextButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
+                        Text("Следующий")
+                    }
+                }
+            }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
     )
