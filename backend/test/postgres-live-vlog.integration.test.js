@@ -57,7 +57,7 @@ test('PostgreSQL: A publishes a room, B follows, sees new moments, private room 
   const emoji = randomUUID();
   await pool.query(`INSERT INTO custom_emojis(id,owner_id,shortcode,storage_key,mime_type,byte_size,checksum_sha256)
     VALUES($1,$2,'test_emoji',$3,'image/png',100,$4)`, [emoji,b,emoji+'.png',Buffer.alloc(32)]);
-  await pool.query('INSERT INTO reactions(moment_id,user_id,custom_emoji_id) VALUES($1,$2,$3)',[m2,b,emoji]);
+  await pool.query('INSERT INTO reactions(moment_id,user_id,reaction,custom_emoji_id) VALUES($1,$2,NULL,$3)',[m2,b,emoji]);
   assert.equal((await setMomentReaction(pool,b,m2,'HEART')).reaction.reaction,'HEART');
   assert.equal((await pool.query('SELECT custom_emoji_id FROM reactions WHERE moment_id=$1 AND user_id=$2',[m2,b])).rows[0].custom_emoji_id,null);
   await setMomentReaction(pool,a,m2,'WOW');
