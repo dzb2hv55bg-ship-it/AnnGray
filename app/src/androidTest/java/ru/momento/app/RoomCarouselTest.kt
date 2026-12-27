@@ -16,7 +16,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.swipeLeft
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +41,10 @@ class RoomCarouselTest {
             swipe(center, center - Offset(width * 0.1f, 0f), durationMillis = 600)
         }
         assertPage(1)
-        pager.performTouchInput { swipeLeft() }
+        // A quick flick that starts and ends inside the current card.
+        pager.performTouchInput {
+            swipe(center + Offset(width * 0.15f, 0f), center - Offset(width * 0.18f, 0f), durationMillis = 85)
+        }
         assertPage(2)
 
         val pagerCenter = pager.fetchSemanticsNode().boundsInRoot.center.x
