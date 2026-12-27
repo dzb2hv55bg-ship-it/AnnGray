@@ -129,7 +129,7 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: bash -o pipefail -c './gradlew :app:connectedDebugAndroidTest -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --no-daemon 2>&1 | tee android-test-run.log'
+          script: bash scripts/run_android_visual_checks.sh
       - name: Upload instrumentation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -138,6 +138,7 @@ jobs:
           path: |
             android-test-build.log
             android-test-run.log
+            design-audit/*.png
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
           if-no-files-found: warn

@@ -14,6 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.time.LocalDate
+import java.time.ZoneId
 import ru.momento.app.data.LocalMoment
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -71,6 +75,7 @@ internal fun ProfileExperience(
         item { MomentoProfileIdentityCard(accountId, accessToken, api) }
         item { avatarSection() }
         item { customEmojiSection() }
+        item { ProfileWeekChart(moments) }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
         item { DayMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { WeekMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
@@ -92,6 +97,45 @@ internal fun ProfileExperience(
         item { MomentoLegalSection() }
         item { MomentoProfileExportCard(moments, stats) }
         item { MomentoPrimaryAction("Записать личный момент", onClick = onRecord) }
+    }
+}
+
+@Composable
+private fun ProfileWeekChart(moments: List<LocalMoment>) {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val days = (6L downTo 0L).map(today::minusDays)
+    val groups = archiveDays(moments.toList(), zone)
+    val maximum = days.maxOf { groups[it]?.size ?: 0 }.coerceAtLeast(1)
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Моменты за неделю", style = MaterialTheme.typography.titleMedium)
+            if (days.none { it in groups }) {
+                Text("За последние семь дней записей нет", color = colors.onSurfaceVariant)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    days.forEach { day ->
+                        val count = groups[day]?.size ?: 0
+                        Column(
+                            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {
+                                contentDescription = "${day.dayOfMonth}.${day.monthValue}, записей: $count"
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.fillMaxWidth(0.65f)
+                                    .height(if (count == 0) 3.dp else (12f + count.toFloat() / maximum * 52f).dp)
+                                    .background(if (count == 0) colors.outlineVariant else colors.primary,
+                                        RoundedCornerShape(8.dp)))
+                            }
+                            Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -50,9 +50,9 @@ private val MomentoTypography = baseTypography.copy(
 )
 
 @Composable
-fun MomentoTheme(content: @Composable () -> Unit) {
+fun MomentoTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = MomentoTypography,
         shapes = Shapes(
             small = RoundedCornerShape(12.dp),
