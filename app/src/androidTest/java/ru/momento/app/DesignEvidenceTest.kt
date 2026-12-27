@@ -15,6 +15,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import ru.momento.app.data.LocalSpace
+import ru.momento.app.network.MomentoApiClient
+import ru.momento.app.ui.AgeGateScreen
+import ru.momento.app.ui.ConsentScreen
+import ru.momento.app.ui.LifeCalendarScreen
 import ru.momento.app.ui.CreateRoomScreen
 import ru.momento.app.ui.LiveHomeScreen
 import ru.momento.app.ui.MyRoomsScreen
@@ -41,7 +45,10 @@ class DesignEvidenceTest {
                         "empty" -> LiveHomeScreen(emptyList(), null, {}, {}, {}, {})
                         "create" -> CreateRoomScreen({ _, _, _, _, _ -> }, {})
                         "mine" -> MyRoomsScreen(exampleRooms, {}, {})
-                        else -> RoomSearchScreen(exampleRooms, {})
+                        "search" -> RoomSearchScreen(exampleRooms, {})
+                        "age" -> AgeGateScreen({}, {})
+                        "consent" -> ConsentScreen({}, {})
+                        else -> LifeCalendarScreen(emptyList(), api = MomentoApiClient())
                     }
                 }
             }
@@ -51,7 +58,10 @@ class DesignEvidenceTest {
             "empty" to "Комнат пока нет",
             "create" to "Создать комнату",
             "mine" to "Мои комнаты",
-            "search" to "Поиск"
+            "search" to "Поиск",
+            "age" to "Подтверждение возраста",
+            "consent" to "Согласие на обработку данных",
+            "calendar" to "Календарь жизни"
         )
         for (isDark in listOf(false, true)) {
             for ((route, heading) in screens) {

@@ -37,37 +37,32 @@ object ComplianceStore {
 fun AgeGateScreen(onConfirmed: () -> Unit, onRefused: () -> Unit) {
     var birthDate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    Card(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(MomentoTokens.cardRadius),
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Подтверждение возраста", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("MOMENTO — сервис для подростков 13+ и взрослых. Укажи дату рождения, чтобы продолжить.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(
-                value = birthDate,
-                onValueChange = { if (it.length <= 10 && it.all { c -> c in '0'..'9' || c == '.' }) {
-                    birthDate = it
-                    error = null
-                } },
-                label = { Text("Дата рождения") },
-                placeholder = { Text("ДД.ММ.ГГГГ") },
-                singleLine = true,
-                isError = error != null,
-                supportingText = { error?.let { e -> Text(e, color = MaterialTheme.colorScheme.error) } }
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = {
-                    when (AgeEligibility.evaluate(birthDate, java.time.LocalDate.now())) {
-                        AgeEligibility.Result.INVALID_DATE -> error = "Введи дату в формате ДД.ММ.ГГГГ"
-                        AgeEligibility.Result.UNDERAGE -> error = "MOMENTO доступен с 13 лет"
-                        AgeEligibility.Result.ELIGIBLE -> onConfirmed()
-                    }
-                }) { Text("Продолжить") }
-                TextButton(onClick = onRefused) { Text("Мне меньше 13") }
-            }
+    FirstRunPanel {
+        MomentoSectionTitle("Подтверждение возраста")
+        Text("MOMENTO — сервис для подростков 13+ и взрослых. Укажи дату рождения, чтобы продолжить.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            modifier = Modifier.fillMaxWidth(),
+            value = birthDate,
+            onValueChange = { if (it.length <= 10 && it.all { c -> c in '0'..'9' || c == '.' }) {
+                birthDate = it
+                error = null
+            } },
+            label = { Text("Дата рождения") },
+            placeholder = { Text("ДД.ММ.ГГГГ") },
+            singleLine = true,
+            isError = error != null,
+            supportingText = { error?.let { e -> Text(e, color = MaterialTheme.colorScheme.error) } }
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = {
+                when (AgeEligibility.evaluate(birthDate, java.time.LocalDate.now())) {
+                    AgeEligibility.Result.INVALID_DATE -> error = "Введи дату в формате ДД.ММ.ГГГГ"
+                    AgeEligibility.Result.UNDERAGE -> error = "MOMENTO доступен с 13 лет"
+                    AgeEligibility.Result.ELIGIBLE -> onConfirmed()
+                }
+            }) { Text("Продолжить") }
+            TextButton(onClick = onRefused) { Text("Мне меньше 13") }
         }
     }
 }
@@ -75,21 +70,30 @@ fun AgeGateScreen(onConfirmed: () -> Unit, onRefused: () -> Unit) {
 /** Consent screens (ст. 10.1): data processing consent, recorded as a timestamped event. */
 @Composable
 fun ConsentScreen(onAccepted: () -> Unit, onDeclined: () -> Unit) {
-    Card(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(MomentoTokens.cardRadius),
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Согласие на обработку данных", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Чтобы MOMENTO работал, нужно твоё согласие на обработку персональных данных (ст. 10.1 152-ФЗ): хранение моментов, технические логи, работа архива на устройстве.",
-                style = MaterialTheme.typography.bodyMedium)
-            Text("Политика конфиденциальности: momento-privacy-rokh7fa3.agent.mira.tg",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onAccepted) { Text("Согласен") }
-                OutlinedButton(onClick = onDeclined) { Text("Не согласен") }
+    FirstRunPanel {
+        Text("Согласие на обработку данных", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Чтобы MOMENTO работал, нужно твоё согласие на обработку персональных данных (ст. 10.1 152-ФЗ): хранение моментов, технические логи, работа архива на устройстве.",
+            style = MaterialTheme.typography.bodyMedium)
+        Text("Политика конфиденциальности: momento-privacy-rokh7fa3.agent.mira.tg",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onAccepted) { Text("Согласен") }
+            OutlinedButton(onClick = onDeclined) { Text("Не согласен") }
+        }
+    }
+}
+
+@Composable
+private fun FirstRunPanel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(shape = MaterialTheme.shapes.extraLarge) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(72.dp)) {}
             }
+            content()
         }
     }
 }

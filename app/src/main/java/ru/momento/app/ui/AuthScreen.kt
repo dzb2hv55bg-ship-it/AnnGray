@@ -167,36 +167,23 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        androidx.compose.material3.Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(24.dp)
-                        ) {
-                            androidx.compose.material3.Icon(
-                                androidx.compose.material.icons.Icons.Default.Videocam,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(18.dp)
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
+                            RoomCoverArtwork(Modifier.fillMaxWidth().height(116.dp)) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Default.Videocam,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(18.dp)
+                                )
+                            }
                         }
-                        Text("MOMENTO", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-                        Text("Твои моменты. Твоя история.", style = MaterialTheme.typography.headlineSmall)
-                        Text("Снимай 2–5 секунд настоящей жизни и собирай её в мини-влоги вместе с близкими.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        MomentoScreenHeading("MOMENTO", "Личные и совместные видеодневники")
+                        MomentoPrimaryAction("Продолжить на устройстве", onClick = onLocalAccount)
+                        OutlinedButton(onClick = onGuest, modifier = Modifier.fillMaxWidth()) {
+                            Text("Войти как гость")
+                        }
                     }
-                }
-                item {
-                    Button(
-                        onClick = onGuest,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) { Text("Войти как гость", style = MaterialTheme.typography.titleMedium) }
-                }
-                item {
-                    OutlinedButton(
-                        onClick = onLocalAccount,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) { Text("Продолжить без сервера — локальный аккаунт", style = MaterialTheme.typography.titleMedium) }
                 }
                 item { MomentoPrivacyPolicyLink() }
                 if (!apiConfigured) {

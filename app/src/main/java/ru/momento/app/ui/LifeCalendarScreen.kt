@@ -82,15 +82,16 @@ fun LifeCalendarScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Календарь жизни", style = MaterialTheme.typography.headlineSmall)
-        Text("История на устройстве и синхронизированная история аккаунта показаны отдельно.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LifePeriod.entries.forEach { option ->
-                FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MomentoScreenHeading("Календарь жизни", "Дней с моментами: ${calendarDays.size}")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LifePeriod.entries.forEach { option ->
+                        FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })
+                    }
+                }
             }
         }
-        Text("Дней с моментами: ${calendarDays.size}")
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text("Не удалось синхронизировать календарь: $it", color = MaterialTheme.colorScheme.error) }
         if (calendarDays.isEmpty() && !loading) {
@@ -99,7 +100,8 @@ fun LifeCalendarScreen(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(calendarDays, key = { it.day }) { entry ->
                     val date = runCatching { dayFormatter.parse(entry.day) }.getOrNull()
-                    Card(Modifier.fillMaxWidth()) {
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(date?.let { displayFormatter.format(it) } ?: entry.day, style = MaterialTheme.typography.titleMedium)
                             Text("На устройстве: ${entry.localCount}")
