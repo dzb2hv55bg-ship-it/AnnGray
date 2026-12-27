@@ -51,13 +51,13 @@ spaces_api = (backend / "src/spaces.js").read_text()
 server = (backend / "src/server.js").read_text()
 assert "randomBytes(32)" in security and "createHash('sha256')" in security
 assert "FOR UPDATE OF i" in spaces_api
-assert "AGE_PROFILE_REQUIRED" in spaces_api
-assert "LEFT JOIN user_age_profiles" in spaces_api
+assert "AGE_PROFILE_REQUIRED" not in spaces_api
+assert "user_age_profiles" not in spaces_api
 assert "auth_identities" in server and "pg_advisory_xact_lock" in server
 assert "beforeId" in server and "validateTimelineCursor" in spaces_api
 assert "revokeInvite" in server and "DELETE" in server and "alreadyMember" in spaces_api
 assert "discoverSpaces" in server and "joinPublicSpace" in server and "reviewJoinRequest" in server
-assert "s.visibility = 'PUBLIC'" in spaces_api and "AGE_PROFILE_REQUIRED" in spaces_api
+assert "s.visibility = 'PUBLIC'" in spaces_api
 assert "captured_at::text AS captured_at" in spaces_api
 assert "createRemoteJWKSet" in server and "jwtVerify" in server
 auth_core = (backend / "src/auth-core.js").read_text()

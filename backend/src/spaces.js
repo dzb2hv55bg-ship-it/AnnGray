@@ -137,7 +137,7 @@ export async function acceptInvite(pool, userId, token) {
     await client.query('BEGIN');
     const inviteResult = await client.query(
       `SELECT i.id, i.space_id, i.expires_at, i.max_uses, i.use_count, i.revoked_at,
-              s.age_policy_key, s.archived_at
+              s.archived_at
          FROM space_invites i JOIN spaces s ON s.id = i.space_id
         WHERE i.token_hash = $1 FOR UPDATE OF i`,
       [hashInviteToken(token)],
@@ -166,12 +166,6 @@ export async function acceptInvite(pool, userId, token) {
       return { error: 'ACCESS_RESTRICTED' };
     }
 
-    // Fail closed until all participants have a configured, compatible age band.
-    const age = await checkAgeCompatibility(client, userId, invite.space_id);
-    if (age.error) {
-      await client.query('ROLLBACK');
-      return age;
-    }
 
     const membershipInsert = await client.query(
       `INSERT INTO space_members (space_id, user_id, role, role_id)
@@ -215,21 +209,6 @@ export async function discoverSpaces(pool, userId, query = '', limit = 30) {
   return result.rows.map((row) => ({ ...row, memberCount: row.member_count, isMember: Boolean(row.is_member), requestPending: Boolean(row.request_pending) }));
 }
 
-async function checkAgeCompatibility(client, userId, spaceId) {
-  const profiles = await client.query(
-    `SELECT u.id AS user_id, ap.age_band
-       FROM users u LEFT JOIN user_age_profiles ap ON ap.user_id = u.id
-      WHERE u.id = $1 OR u.id IN (SELECT user_id FROM space_members WHERE space_id = $2)`,
-    [userId, spaceId],
-  );
-  const ownProfile = profiles.rows.find((row) => row.user_id === userId);
-  if (!ownProfile || profiles.rows.some((row) => !row.age_band)) return { error: 'AGE_PROFILE_REQUIRED' };
-  if (profiles.rows.some((row) => row.user_id !== userId && row.age_band !== ownProfile.age_band)) {
-    return { error: 'AGE_POLICY_RESTRICTED' };
-  }
-  return { ok: true };
-}
-
 export async function joinPublicSpace(pool, userId, spaceId) {
   const client = await pool.connect();
   try {
@@ -257,11 +236,6 @@ export async function joinPublicSpace(pool, userId, spaceId) {
     if (block.rowCount) {
       await client.query('ROLLBACK');
       return { error: 'ACCESS_RESTRICTED' };
-    }
-    const age = await checkAgeCompatibility(client, userId, spaceId);
-    if (age.error) {
-      await client.query('ROLLBACK');
-      return age;
     }
     if (space.join_policy === 'INVITE_ONLY') {
       await client.query('ROLLBACK');
@@ -341,11 +315,6 @@ export async function reviewJoinRequest(pool, userId, spaceId, requestId, decisi
       if (block.rowCount) {
         await client.query('ROLLBACK');
         return { error: 'ACCESS_RESTRICTED' };
-      }
-      const age = await checkAgeCompatibility(client, applicantId, spaceId);
-      if (age.error) {
-        await client.query('ROLLBACK');
-        return age;
       }
       await client.query(`INSERT INTO space_members (space_id, user_id, role, role_id)
        SELECT $1,$2,'MEMBER',id FROM space_roles WHERE space_id=$1 AND role_key='MEMBER'

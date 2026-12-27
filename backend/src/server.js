@@ -906,7 +906,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && joinMatch) {
       const result = await joinPublicSpace(pool, userId, joinMatch[1]);
       if (result.error === 'SPACE_UNAVAILABLE') return send(res, 404, { error: result.error });
-      if (result.error === 'AGE_PROFILE_REQUIRED' || result.error === 'AGE_POLICY_RESTRICTED' || result.error === 'ACCESS_RESTRICTED') return send(res, 403, { error: result.error });
+      if (result.error === 'ACCESS_RESTRICTED') return send(res, 403, { error: result.error });
       if (result.error === 'INVITE_REQUIRED') return send(res, 403, { error: result.error });
       if (result.error) return send(res, 409, { error: result.error });
       return send(res, 200, result);
@@ -922,7 +922,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const result = await reviewJoinRequest(pool, userId, reviewMatch[1], reviewMatch[2], body.decision);
       if (result.error === 'REQUEST_UNAVAILABLE') return send(res, 404, { error: result.error });
-      if (result.error === 'AGE_PROFILE_REQUIRED' || result.error === 'AGE_POLICY_RESTRICTED' || result.error === 'ACCESS_RESTRICTED') return send(res, 403, { error: result.error });
+      if (result.error === 'ACCESS_RESTRICTED') return send(res, 403, { error: result.error });
       if (result.error === 'INVALID_DECISION') return send(res, 422, { error: result.error });
       if (result.error) return send(res, 403, { error: result.error });
       return send(res, 200, result);
