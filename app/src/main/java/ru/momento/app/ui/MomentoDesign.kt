@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -47,8 +48,8 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
             NavigationBarItem(
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
-                icon = { Icon(icons[index], contentDescription = label) },
-                label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                icon = { Icon(icons[index], contentDescription = null) },
+                label = { Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,

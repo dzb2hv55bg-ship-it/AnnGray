@@ -30,26 +30,6 @@ internal object MomentoPalette {
     val flame = Color(0xFFBE7B5F)
 }
 
-/** 1. Breathing (pulsing) record button like Snapchat. */
-@Composable
-internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "pulse")
-    val scale by infinite.animateFloat(
-        initialValue = 1f, targetValue = if (isRecording) 1.15f else 1.08f,
-        animationSpec = infiniteRepeatable(tween(900, easing = EaseInOutSine), RepeatMode.Reverse),
-        label = "pulseScale"
-    )
-    Box(modifier.size(74.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().scale(scale).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)))
-        FilledIconButton(onClick = onClick, modifier = Modifier.size(62.dp), shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-            Text(if (isRecording) "■" else "●", color = Color.White,
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
 /** 2. Progress ring around the record button showing the 5s limit. */
 @Composable
 internal fun MomentoRecordProgressRing(progress: Float, modifier: Modifier = Modifier) {
@@ -137,10 +117,7 @@ internal fun MomentoEmptyState(emoji: String, title: String, message: String,
                                actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val infinite = rememberInfiniteTransition(label = "empty")
-        val dy by infinite.animateFloat(-6f, 6f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "dy")
-        Text(emoji, style = MaterialTheme.typography.displayMedium,
-            modifier = Modifier.offset(y = dy.dp))
+        Text(emoji, style = MaterialTheme.typography.displayMedium)
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(message, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -58,24 +58,16 @@ fun LiveHomeScreen(
             Text("Живые мини-влоги, истории и события", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                MomentoPulsingRecordButton(isRecording = false, onClick = onRecord)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Записать момент", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Короткий видеомомент — и воспоминание сохранено", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            MomentoPrimaryAction("Записать момент", onClick = onRecord)
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onCreate, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) {
+                    Text("Создать комнату")
                 }
-            }
-        }
-        item {
-            val current = rooms.firstOrNull { it.id == activeRoomId }
-            Text("Комната для записи: ${current?.name ?: "выбери в камере"}", style = MaterialTheme.typography.bodyMedium)
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onCreate, shape = RoundedCornerShape(50)) { Text("＋ Создать комнату") }
-                OutlinedButton(onClick = onMine, shape = RoundedCornerShape(50)) { Text("Мои комнаты") }
+                OutlinedButton(onClick = onMine, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) {
+                    Text("Мои комнаты")
+                }
             }
         }
         item {
@@ -149,7 +141,6 @@ fun LiveHomeScreen(
 fun SubscriptionsPlaceholderScreen() {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Подписки", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text("Здесь появятся продолжения влогов после подключения сервера и авторизации подписок.")
-        Text("Пока публичные комнаты не загружены. Личные комнаты других пользователей недоступны.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Войди в аккаунт, чтобы увидеть подписки на комнаты и авторов.")
     }
 }

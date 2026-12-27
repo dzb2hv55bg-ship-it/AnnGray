@@ -37,7 +37,8 @@ internal fun ProfileExperience(
     authSection: @Composable () -> Unit,
     reminderCard: @Composable () -> Unit,
     reminderSettings: @Composable () -> Unit = {},
-    onOpenSubscriptions: () -> Unit = {},
+    onOpenSubscriptions: () -> Unit,
+    onOpenPlans: () -> Unit,
     onOpenModeration: () -> Unit = {},
     onOpenArchive: () -> Unit,
     onOpenCalendar: () -> Unit,
@@ -53,6 +54,7 @@ internal fun ProfileExperience(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { heading() }
+        item { OutlinedButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth()) { Text("Мои подписки") } }
         item { MomentoProfileIdentityCard(accountId, accessToken, api) }
         item { avatarSection() }
         item { customEmojiSection() }
@@ -66,7 +68,7 @@ internal fun ProfileExperience(
         item { reminderSettings() }
         item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
         item { MomentoSectionTitle("Мои материалы") }
-        item { OutlinedButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
+        item { OutlinedButton(onClick = onOpenPlans, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
         item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
         item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
         item { Button(onClick = onOpenCapsules, modifier = Modifier.fillMaxWidth()) { Text("Капсулы времени") } }

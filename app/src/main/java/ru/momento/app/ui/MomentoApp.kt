@@ -81,7 +81,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class Tab(val label: String) {
-    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы"), MODERATION("Модерация")
+    SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои комнаты"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы"), MODERATION("Модерация")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -496,9 +496,11 @@ fun MomentoApp() {
             )
             Tab.SUBSCRIPTIONS -> {
                 val opened = publicRoomId
-                if (opened == null) SubscriptionsScreen(authSession!!.accessToken, uploadClient,
+                val token = authSession?.accessToken
+                if (token.isNullOrBlank()) SubscriptionsPlaceholderScreen()
+                else if (opened == null) SubscriptionsScreen(token, uploadClient,
                     onOpenRoom = { publicRoomId = it })
-                else PublicRoomScreen(authSession!!.accessToken, opened, uploadClient,
+                else PublicRoomScreen(token, opened, uploadClient,
                     onBack = { publicRoomId = null })
             }
             Tab.PLANS -> {
@@ -925,7 +927,8 @@ fun MomentoApp() {
                         reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
                     }
                 ) },
-                onOpenSubscriptions = { selectedTab = Tab.PLANS },
+                onOpenSubscriptions = { publicRoomId = null; selectedTab = Tab.SUBSCRIPTIONS },
+                onOpenPlans = { selectedTab = Tab.PLANS },
                 onOpenArchive = { selectedTab = Tab.ARCHIVE },
                 onOpenCalendar = { selectedTab = Tab.CALENDAR },
                 onOpenCapsules = { selectedTab = Tab.CAPSULES },
