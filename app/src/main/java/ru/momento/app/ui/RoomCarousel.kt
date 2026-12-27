@@ -173,7 +173,7 @@ internal fun RoomCarousel(
 }
 
 @Composable
-private fun carouselMotionReduced(): Boolean {
+internal fun carouselMotionReduced(): Boolean {
     val resolver = LocalContext.current.contentResolver
     val setting = Settings.Global.ANIMATOR_DURATION_SCALE
     fun reduced() = Settings.Global.getFloat(resolver, setting, 1f) == 0f

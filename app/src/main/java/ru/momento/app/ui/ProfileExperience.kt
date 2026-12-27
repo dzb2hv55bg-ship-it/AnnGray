@@ -57,26 +57,33 @@ internal fun ProfileExperience(
         contentPadding = PaddingValues(MomentoTokens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item { heading() }
+        item { MomentoProfileIdentityCard(accountId, accessToken, api) }
         item {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    heading()
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onOpenArchive) { Text("Личный архив") }
-                        OutlinedButton(onClick = onOpenCalendar) { Text("Календарь жизни") }
-                        TextButton(onClick = onOpenSubscriptions) { Text("Мои подписки") }
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatCell("Моментов", stats.totalMoments.toString(), Modifier.weight(1f))
+                    StatCell("Комнат", roomCount.toString(), Modifier.weight(1f))
+                    StatCell("Дней подряд", stats.streakDays.toString(), Modifier.weight(1f))
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Личный архив" to onOpenArchive, "Календарь жизни" to onOpenCalendar,
+                    "Капсулы времени" to onOpenCapsules, "Мои подписки" to onOpenSubscriptions
+                ).forEach { (label, action) ->
+                    FilledTonalButton(onClick = action, modifier = Modifier.fillMaxWidth()) {
+                        Text(label, Modifier.weight(1f))
+                        Text("›", style = MaterialTheme.typography.titleLarge)
                     }
                 }
             }
         }
-        item { MomentoProfileIdentityCard(accountId, accessToken, api) }
-        item { avatarSection() }
-        item { customEmojiSection() }
         item { ProfileWeekChart(moments) }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
+        item { avatarSection() }
+        item { customEmojiSection() }
         item { DayMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { WeekMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoYearInMoments(moments = moments) }
@@ -87,7 +94,6 @@ internal fun ProfileExperience(
         item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
         item { MomentoSectionTitle("Мои материалы") }
         item { OutlinedButton(onClick = onOpenPlans, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
-        item { Button(onClick = onOpenCapsules, modifier = Modifier.fillMaxWidth()) { Text("Капсулы времени") } }
         item { OutlinedButton(onClick = onOpenTips, modifier = Modifier.fillMaxWidth()) { Text("Советы по съёмке") } }
         item { OutlinedButton(onClick = onOpenChangelog, modifier = Modifier.fillMaxWidth()) { Text("Что изменилось") } }
         item { MomentoReferralCard() }
@@ -350,8 +356,9 @@ internal fun MomentoProfileIdentityCard(
 
     Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Обо мне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(MomentoTokens.screenPadding),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OrbitCover("", name.ifBlank { "✦" }, Modifier.size(76.dp))
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!editing) {
                 Text(if (name.isBlank()) "Без имени" else name,

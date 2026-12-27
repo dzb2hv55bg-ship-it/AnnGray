@@ -24,6 +24,10 @@ internal fun RoomCoverArtwork(modifier: Modifier = Modifier, content: @Composabl
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            for ((x, y) in listOf(.12f to .28f, .22f to .18f, .29f to .34f, .48f to .12f, .91f to .42f)) {
+                drawCircle(colors.onPrimaryContainer.copy(alpha = .8f), size.minDimension * .009f,
+                    Offset(size.width * x, size.height * y))
+            }
             drawCircle(
                 color = colors.primary.copy(alpha = 0.22f),
                 radius = size.minDimension * 0.18f,

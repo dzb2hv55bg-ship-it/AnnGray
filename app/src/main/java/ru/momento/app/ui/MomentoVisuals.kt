@@ -24,10 +24,10 @@ import androidx.compose.ui.unit.dp
  * gradient accents, haptics helper.
  */
 internal object MomentoPalette {
-    val gradientPrimary = listOf(Color(0xFFB98257), Color(0xFFBE7B5F))
-    val gradientWarm = listOf(Color(0xFFB98257), Color(0xFFD9A67E))
-    val storyRing = listOf(Color(0xFFB98257), Color(0xFFD9A67E), Color(0xFFBE7B5F))
-    val flame = Color(0xFFBE7B5F)
+    val gradientPrimary = listOf(Color(0xFF9875E5), Color(0xFFDB9ACC))
+    val gradientWarm = listOf(Color(0xFF9875E5), Color(0xFFD5B9FF))
+    val storyRing = listOf(Color(0xFF9875E5), Color(0xFFD5B9FF), Color(0xFFDB9ACC))
+    val flame = Color(0xFFDB9ACC)
 }
 
 /** 2. Progress ring around the record button showing the 5s limit. */

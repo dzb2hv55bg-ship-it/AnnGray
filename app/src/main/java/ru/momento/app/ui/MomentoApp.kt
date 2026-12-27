@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.credentials.CredentialManager
 import androidx.credentials.ClearCredentialStateRequest
 import com.vk.id.VKID
@@ -83,7 +84,7 @@ private enum class Tab(val label: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MomentoApp() {
+fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     val launchActivity = LocalContext.current as? android.app.Activity
     val initialRoom = launchActivity?.intent?.getStringExtra("record_room_id")
         ?: launchActivity?.intent?.getStringExtra("deep_link")?.removePrefix("momento://room/")?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
@@ -456,13 +457,26 @@ fun MomentoApp() {
     }
 
     val captureSnackbar = remember(accountId) { androidx.compose.material3.SnackbarHostState() }
+    val mainTabs = listOf(Tab.SPACES, Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.PROFILE)
+    val reduced = carouselMotionReduced()
+    val entrance = remember(selectedTab, reduced) {
+        androidx.compose.animation.core.Animatable(if (reduced || selectedTab !in mainTabs) 1f else 0f)
+    }
+    LaunchedEffect(entrance) {
+        if (entrance.value < 1f) entrance.animateTo(1f, androidx.compose.animation.core.tween(210))
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { androidx.compose.material3.SnackbarHost(captureSnackbar) },
         topBar = {
             if (selectedTab != Tab.RECORD) TopAppBar(
                 title = {
-                    Text("MOMENTO", fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("MOMENTO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+                },
+                actions = {
+                    if (selectedTab == Tab.PROFILE) {
+                        TextButton(onClick = toggleTheme) { Text(if (dark) "Светлая тема" else "Тёмная тема") }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -471,7 +485,6 @@ fun MomentoApp() {
             )
         },
         bottomBar = {
-            val mainTabs = listOf(Tab.SPACES, Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.PROFILE)
             val selectedMainTab = mainTabs.indexOf(selectedTab).let { index ->
                 if (index >= 0) index else if (selectedTab in setOf(Tab.SUBSCRIPTIONS, Tab.PLANS, Tab.MODERATION, Tab.ARCHIVE, Tab.CALENDAR, Tab.CAPSULES, Tab.TIPS, Tab.CHANGELOG)) 4 else 0
             }
@@ -480,7 +493,10 @@ fun MomentoApp() {
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).graphicsLayer {
+            alpha = .72f + .28f * entrance.value
+            translationY = 10.dp.toPx() * (1f - entrance.value)
+        }) {
             archiveError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(12.dp))
             }
@@ -541,7 +557,7 @@ fun MomentoApp() {
                 MyRoomsScreen(localSpaces, onCreate = { selectedTab = Tab.CREATE }, onOpen = ::openRoom,
                     engagement = engagementScores,
                     authorLevel = authorLevelText,
-                    referralBadge = true
+                    referralBadge = true, onRecord = { selectedTab = Tab.RECORD }
                 )
             }
             Tab.SEARCH -> RoomSearchScreen(localSpaces, onOpen = ::openRoom)
@@ -841,7 +857,7 @@ fun MomentoApp() {
                 accountId = accountId,
                 accessToken = authSession?.accessToken.orEmpty(),
                 api = uploadClient,
-                heading = { MomentoScreenHeading("Профиль", "Личные моменты и настройки") },
+                heading = { MomentoScreenHeading("Профиль") },
                 onOpenModeration = { selectedTab = Tab.MODERATION },
                 avatarSection = { VideoAvatarSection(savedMoments) },
                 customEmojiSection = {

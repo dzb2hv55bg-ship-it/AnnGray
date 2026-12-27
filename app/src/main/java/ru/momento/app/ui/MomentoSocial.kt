@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.security.SecureRandom
@@ -136,7 +138,7 @@ enum class MomentoFilter(val label: String) {
 
 @Composable
 fun MomentoFilterChips(selected: MomentoFilter, onSelect: (MomentoFilter) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MomentoFilter.entries.forEach { f ->
             FilterChip(selected = selected == f, onClick = { onSelect(f) }, label = { Text(f.label) })
         }

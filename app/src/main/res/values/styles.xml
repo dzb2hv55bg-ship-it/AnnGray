@@ -1,15 +1,14 @@
 <resources>
-    <!-- Native window colors must match the approved warm coffee palette before Compose renders. -->
     <style name="Theme.Momento" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:statusBarColor">#FCF7F3</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">#FCF7F3</item>
+        <item name="android:statusBarColor">#201D35</item>
+        <item name="android:navigationBarColor">#201D35</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#201D35</item>
     </style>
     <!-- Kept aligned for launch flows that opt into the dedicated splash theme. -->
     <style name="Theme.Momento.Splash" parent="Theme.Momento">
         <item name="android:windowBackground">@drawable/splash_background</item>
-        <item name="android:statusBarColor">#FCF7F3</item>
+        <item name="android:statusBarColor">#201D35</item>
     </style>
 </resources>

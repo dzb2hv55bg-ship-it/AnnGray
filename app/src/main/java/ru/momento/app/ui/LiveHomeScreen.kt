@@ -3,13 +3,12 @@ package ru.momento.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,39 +57,18 @@ fun LiveHomeScreen(
         verticalArrangement = Arrangement.spacedBy(MomentoTokens.sectionGap)
     ) {
         item(key = "record") {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(MomentoTokens.cardRadius),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Row(
-                    Modifier.padding(MomentoTokens.screenPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MomentoSectionTitle(
-                            title = "Комнаты",
-                            subtitle = currentRoom?.let { "Запись в комнату «${it.name}»" }
-                                ?: "Выбери комнату в камере"
-                        )
-                        TextButton(onClick = onRecord) { Text("Записать момент") }
-                    }
-                    val colors = MaterialTheme.colorScheme
-                    Surface(Modifier.size(78.dp), shape = CircleShape, color = colors.primaryContainer) {
-                        IconButton(onClick = onRecord) {
-                            TactileDisc(colors.primary, Modifier.size(58.dp)) {
-                                Icon(Icons.Default.Videocam, contentDescription = "Открыть камеру",
-                                    tint = colors.onPrimary)
-                            }
-                        }
-                    }
-                }
+            MomentoScreenHeading("Комнаты")
+            if (rooms.isNotEmpty()) RoomOrbits(rooms, onOpen)
+            Text(currentRoom?.let { "Запись в комнату «${it.name}»" } ?: "Выбери комнату в камере",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.Button(onClick = onRecord, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Videocam, contentDescription = "Открыть камеру")
+                Text("Записать момент", Modifier.padding(start = 10.dp))
             }
         }
         item(key = "room-actions") {
             Column(verticalArrangement = Arrangement.spacedBy(MomentoTokens.contentGap)) {
-                MomentoSectionTitle("Твои комнаты")
+
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MomentoTokens.contentGap)) {
                     OutlinedButton(onClick = onCreate, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Создать комнату")
@@ -137,5 +114,22 @@ fun SubscriptionsPlaceholderScreen() {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Подписки", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Войди в аккаунт, чтобы увидеть подписки на комнаты и авторов.")
+    }
+}
+
+@Composable
+internal fun RoomOrbits(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(vertical = 10.dp)
+    ) {
+        items(rooms, key = { it.id }) { room ->
+            Column(Modifier.width(72.dp).clip(RoundedCornerShape(24.dp)).clickable { onOpen(room.id) },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                OrbitCover(room.iconEmoji, room.name)
+                Text(room.name, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
     }
 }

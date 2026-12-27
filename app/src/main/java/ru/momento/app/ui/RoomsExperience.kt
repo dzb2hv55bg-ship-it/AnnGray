@@ -96,7 +96,7 @@ fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: 
 
 @Composable
 fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String) -> Unit,
-    engagement: Map<String, Int> = emptyMap(), authorLevel: String = "Новичок", referralBadge: Boolean = false
+    engagement: Map<String, Int> = emptyMap(), authorLevel: String = "Новичок", referralBadge: Boolean = false, onRecord: (() -> Unit)? = null
 ) {
     var filter by rememberSaveable { mutableStateOf("Все") }
     val visible = rooms.filter { filter == "Все" || when (filter) {
@@ -113,6 +113,8 @@ fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String
             MomentoScreenHeading("Мои комнаты",
                 "Уровень автора: $authorLevel" + (if (referralBadge) " · Реферальный бейдж" else ""))
         }
+        if (rooms.isNotEmpty()) item { RoomOrbits(rooms, onOpen) }
+        if (onRecord != null) item { MomentoPrimaryAction("Снять момент", onRecord) }
         if (engagement.isNotEmpty()) item {
             Text("Рейтинг комнат по вовлечённости", style = MaterialTheme.typography.titleMedium)
             engagement.entries.sortedByDescending { it.value }.take(5).forEachIndexed { index, (roomId, score) ->
@@ -166,7 +168,20 @@ fun RoomSearchScreen(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
             )
         }
         if (matches.isEmpty()) item { Text("Ничего не найдено") }
-        items(matches, key = { it.id }) { RoomDraftCard(it, onOpen) }
+        if (matches.isNotEmpty()) item {
+            val first = matches.first()
+            Card(onClick = { onOpen(first.id) }, shape = MaterialTheme.shapes.extraLarge) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(132.dp)) {
+                    OrbitCover(first.iconEmoji, first.name)
+                }
+                Column(Modifier.padding(16.dp)) {
+                    Text(first.name, style = MaterialTheme.typography.titleLarge)
+                    Text(first.topic + " · " + if (first.status == "PUBLISHED") "Опубликована" else "На устройстве")
+                    if (first.description.isNotBlank()) Text(first.description, maxLines = 2)
+                }
+            }
+        }
+        items(matches.drop(1), key = { it.id }) { RoomDraftCard(it, onOpen) }
         item { Text("Поиск публичных комнат и авторов требует подключения сервера.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -180,7 +195,17 @@ fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, o
     var icon by rememberSaveable { mutableStateOf("") }
     val roomIcons = listOf("🎬", "☕️", "🏔", "🎮", "💼", "🍳", "🎸", "🌍", "🐾", "💡", "🔥", "⭐️")
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { MomentoScreenHeading("Создать комнату", "Выбери, с кем будешь делиться живыми моментами") }
+        item { MomentoScreenHeading("Создать комнату") }
+        item {
+            Surface(shape = MaterialTheme.shapes.extraLarge) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(144.dp)) {
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        OrbitCover(icon, name.ifBlank { "✦" })
+                        Text(name.ifBlank { topic }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    }
+                }
+            }
+        }
         item {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

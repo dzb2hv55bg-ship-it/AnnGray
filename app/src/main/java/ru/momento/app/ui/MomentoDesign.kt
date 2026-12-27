@@ -1,6 +1,18 @@
 package ru.momento.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +55,38 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
         Icons.Default.Search,
         Icons.Default.PersonOutline
     )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val select = androidx.compose.runtime.rememberUpdatedState(onSelect)
+    fun step(delta: Int) {
+        val next = selectedIndex + delta * direction
+        if (next in labels.indices) select.value(next)
+    }
+    NavigationBar(
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(34.dp))
+            .testTag("main-tabs")
+            .onPreviewKeyEvent { event ->
+                val delta = when (event.key) {
+                    Key.DirectionLeft -> -1
+                    Key.DirectionRight -> 1
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) step(delta)
+                true
+            }
+            .pointerInput(selectedIndex, direction) {
+                var distance = 0f
+                val threshold = 42.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { distance = 0f },
+                    onDragEnd = {
+                        if (distance < -threshold) step(1)
+                        if (distance > threshold) step(-1)
+                    }
+                ) { _, delta -> distance += delta }
+            },
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
         labels.forEachIndexed { index, label ->
             NavigationBarItem(
                 selected = selectedIndex == index,
@@ -89,7 +132,7 @@ internal fun MomentoInfoCard(title: String, message: String, action: String? = n
 /** Single source of spacing, corner radii and motion-independent UI primitives. */
 internal object MomentoTokens {
     val screenPadding = 20.dp
-    val cardRadius = 24.dp
+    val cardRadius = 28.dp
     val controlRadius = 18.dp
     val sectionGap = 16.dp
     val contentGap = 8.dp
@@ -141,29 +184,7 @@ internal fun MomentoRoomTile(
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(width = 88.dp, height = 104.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)
-                            )
-                        ),
-                        RoundedCornerShape(20.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (iconEmoji.isNotBlank()) {
-                        Text(iconEmoji, fontSize = 30.sp)
-                    } else {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
-                    }
-                }
-            }
+            OrbitCover(iconEmoji, title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -303,5 +324,15 @@ fun MomentoInterestChips(selected: String?, onSelect: (String?) -> Unit) {
                 label = { androidx.compose.material3.Text(interest) }
             )
         }
+    }
+}
+
+@Composable
+internal fun OrbitCover(emoji: String, title: String, modifier: Modifier = Modifier) {
+    RoomCoverArtwork(
+        modifier.size(64.dp).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+            .padding(5.dp).clip(CircleShape)
+    ) {
+        Text(emoji.ifBlank { title.trim().take(1).uppercase() }, style = MaterialTheme.typography.titleLarge)
     }
 }
