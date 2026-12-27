@@ -129,6 +129,8 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: bash scripts/run_android_visual_checks.sh
       - name: Upload instrumentation diagnostics
         if: always()

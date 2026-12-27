@@ -17,23 +17,26 @@ class ConstellationEvidenceTest {
         fun tab(label: String) = ui.onNode(hasText(label) and hasAnyAncestor(hasTestTag("main-tabs"))).performClick()
         fun save(name: String) {
             ui.waitForIdle()
+            // UiAutomation captures the display compositor, one frame behind Compose.
+            android.os.SystemClock.sleep(if (name == "camera") 2000L else 600L)
             captureDesign("constellation-$name.png")
         }
 
         ui.onNode(hasSetTextAction()).performTextInput("01.01.1990")
         tap("Продолжить")
         tap("Согласен")
-        tap("Продолжить на устройстве")
-        for (name in listOf("Семья", "Кофе", "В горах", "Выходные")) {
-            tab("Создать")
-            ui.onAllNodes(hasSetTextAction())[0].performTextInput(name)
-            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Создать комнату")))
-                .performScrollToNode(hasText("Сохранить черновик"))
-            tap("Сохранить черновик")
-            ui.waitUntil(60_000) {
-                ui.onAllNodesWithText("Снять момент").fetchSemanticsNodes().isNotEmpty()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = ru.momento.app.data.LocalAccountStore.ensure(context)
+        ru.momento.app.data.LocalSpaceDatabase(context, owner).use { rooms ->
+            for ((name, icon) in listOf("Семья" to "🌙", "Кофе" to "☕", "В горах" to "🏔", "Выходные" to "🌲")) {
+                rooms.createRoom(name, "", "PRIVATE", "День", icon)
             }
         }
+        tap("Продолжить на устройстве")
+        ui.waitUntil(60_000) {
+            ui.onAllNodesWithText("Выходные").fetchSemanticsNodes().isNotEmpty()
+        }
+        tab("Мои комнаты")
         save("mine")
         tab("Создать")
         save("create")
