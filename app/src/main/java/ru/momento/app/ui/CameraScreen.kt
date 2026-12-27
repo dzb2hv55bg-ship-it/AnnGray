@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -67,6 +70,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -284,29 +290,35 @@ fun CameraScreen(
     }
 
     var roomPickerOpen by remember { mutableStateOf(false) }
+    val cameraBackground = Color(0xFF211A17)
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black),
+        modifier = Modifier.fillMaxSize().background(cameraBackground),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Закрыть") }
-            Text(if (isRecording) "Запись: ${secondsLeft}с" else "Момент 2–$maxDurationSeconds секунд", color = Color.White)
-        }
-
-        if (!isBusy && roomNames.isNotEmpty()) {
-            val chosen = roomNames.firstOrNull { it.first == selectedRoomId }?.second ?: "Выбрать комнату"
-            OutlinedButton(onClick = { roomPickerOpen = !roomPickerOpen }) {
-                Text("Комната: $chosen ▾")
-            }
-            if (roomPickerOpen) {
-                roomNames.forEach { (id, title) ->
-                    OutlinedButton(onClick = { onRoomSelected(id); roomPickerOpen = false }) {
-                        Text(title)
+            OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Закрыть", color = Color.White) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                val chosen = roomNames.firstOrNull { it.first == selectedRoomId }?.second
+                if (!isBusy && roomNames.isNotEmpty()) {
+                    OutlinedButton(onClick = { roomPickerOpen = true }) {
+                        Text(chosen ?: "Выбрать комнату", color = Color.White,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    DropdownMenu(expanded = roomPickerOpen, onDismissRequest = { roomPickerOpen = false }) {
+                        roomNames.forEach { (id, title) ->
+                            DropdownMenuItem(text = { Text(title) }, onClick = {
+                                onRoomSelected(id)
+                                roomPickerOpen = false
+                            })
+                        }
+                    }
+                } else {
+                    Text(if (isRecording) "Запись: ${secondsLeft} с" else "До $maxDurationSeconds с",
+                        color = Color.White)
                 }
             }
         }
@@ -394,18 +406,17 @@ fun CameraScreen(
 
         errorMessage?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(8.dp)) }
 
-        MomentoRecordingStatus(isRecording, secondsElapsed)
-        if (isRecording) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MomentoRecordProgressRing(progress = secondsElapsed.toFloat() / maxDurationSeconds.toFloat())
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            OutlinedButton(onClick = { gridVisible = !gridVisible }) {
+                Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл", color = Color.White)
+            }
+            OutlinedButton(onClick = { countdownEnabled = !countdownEnabled }) {
+                Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера", color = Color.White)
             }
         }
-        Text(if (isRecording) "Не закрывай камеру до сохранения" else "Только камера · без загрузки готовых видео",
-            color = Color.LightGray, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { gridVisible = !gridVisible }) { Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл") }
-                OutlinedButton(onClick = { countdownEnabled = !countdownEnabled }) { Text(if (countdownEnabled) "Таймер: 3 с" else "Без таймера") }
-            }
             if (hasCameraPermission && !hasAudioPermission) {
                 OutlinedButton(
                     onClick = { audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
@@ -413,6 +424,7 @@ fun CameraScreen(
                 ) { Text("Разрешить микрофон") }
             }
             MomentoFilterChips(selected = selectedFilter, onSelect = { selectedFilter = it })
+            Box(Modifier.padding(bottom = 12.dp).size(84.dp), contentAlignment = Alignment.Center) {
             Button(
                 onClick = {
                     if (isBusy || countdown > 0) return@Button
@@ -425,15 +437,13 @@ fun CameraScreen(
                     startRecording()
                 },
                 enabled = hasCameraPermission && videoCapture != null && !isBusy && countdown == 0,
-                modifier = Modifier.padding(bottom = 20.dp).size(86.dp),
+                modifier = Modifier.size(72.dp).semantics { contentDescription = "Записать момент" },
                 shape = CircleShape,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(if (isBusy) 32.dp else 54.dp)
-                        .background(if (isBusy) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surface,
-                            if (isBusy) MaterialTheme.shapes.small else CircleShape))
-                }
+                TactileDisc(Color(0xFFF0C3AC), Modifier.size(if (isBusy) 28.dp else 51.dp)) {}
+            }
+            if (isRecording) MomentoRecordProgressRing(progress = secondsElapsed.toFloat() / maxDurationSeconds)
             }
             if (isRecording && secondsElapsed >= 2) {
                 OutlinedButton(onClick = { recording?.stop() }, modifier = Modifier.padding(bottom = 8.dp)) { Text("Завершить момент") }

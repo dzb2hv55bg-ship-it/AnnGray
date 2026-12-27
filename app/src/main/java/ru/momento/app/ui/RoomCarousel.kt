@@ -10,6 +10,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +21,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,27 +113,49 @@ internal fun RoomCarousel(
         }
         Box(Modifier.testTag("room-card-${room.id}").graphicsLayer {
             if (!reduceMotion) {
-                val distance = abs(pagerState.currentPage - page + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                val relative = (pagerState.currentPage - page + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                val distance = abs(relative)
+                cameraDistance = 32f * density
+                rotationY = relative * (if (rtl) -5f else 5f)
                 scaleX = 1f - 0.045f * distance
                 scaleY = scaleX
                 alpha = 1f - 0.12f * distance
             } else {
+                rotationY = 0f
                 scaleX = 1f
                 scaleY = 1f
                 alpha = 1f
             }
         }) {
-            MomentoRoomTile(
-                title = room.name,
-                description = room.description,
-                metadata = "${room.topic} · $visibility",
+            Card(
                 onClick = {
                     if (pagerState.isScrollInProgress || page != settledPage) select(page)
                     else onOpen(room.id)
                 },
-                footer = if (room.status == "PUBLISHED") "Опубликована" else "Черновик · хранится на устройстве",
-                iconEmoji = room.iconEmoji
-            )
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(170.dp)) {
+                    if (room.iconEmoji.isNotBlank()) {
+                        Text(room.iconEmoji, style = MaterialTheme.typography.displaySmall)
+                    } else {
+                        Icon(Icons.Default.VideoLibrary, contentDescription = null,
+                            modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(room.name, style = MaterialTheme.typography.titleLarge)
+                    if (room.description.isNotBlank()) {
+                        Text(room.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    Text("${room.topic} · $visibility", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (room.status == "PUBLISHED") "Опубликована" else "Черновик · хранится на устройстве",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
     if (rooms.size > 1) {

@@ -43,7 +43,7 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
         Icons.Default.Search,
         Icons.Default.PersonOutline
     )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         labels.forEachIndexed { index, label ->
             NavigationBarItem(
                 selected = selectedIndex == index,
@@ -52,7 +52,7 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
                 label = { Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary
                 )
@@ -136,7 +136,7 @@ internal fun MomentoRoomTile(
 ) {
     Card(
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(MomentoTokens.cardRadius),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -162,8 +162,6 @@ internal fun MomentoRoomTile(
                         Icon(Icons.Default.VideoLibrary, contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
                     }
-                    Text("MOMENTO", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -251,7 +249,7 @@ internal fun MomentoReminderSettingsCard(
 internal fun MomentoScreenHeading(title: String, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = MomentoTokens.sectionGap),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(title, style = MaterialTheme.typography.headlineLarge)
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

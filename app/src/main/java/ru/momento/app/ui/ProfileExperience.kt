@@ -53,8 +53,21 @@ internal fun ProfileExperience(
         contentPadding = PaddingValues(MomentoTokens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { heading() }
-        item { OutlinedButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth()) { Text("Мои подписки") } }
+        item {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    heading()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onOpenArchive) { Text("Личный архив") }
+                        OutlinedButton(onClick = onOpenCalendar) { Text("Календарь жизни") }
+                        TextButton(onClick = onOpenSubscriptions) { Text("Мои подписки") }
+                    }
+                }
+            }
+        }
         item { MomentoProfileIdentityCard(accountId, accessToken, api) }
         item { avatarSection() }
         item { customEmojiSection() }
@@ -69,8 +82,6 @@ internal fun ProfileExperience(
         item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
         item { MomentoSectionTitle("Мои материалы") }
         item { OutlinedButton(onClick = onOpenPlans, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
-        item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
-        item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
         item { Button(onClick = onOpenCapsules, modifier = Modifier.fillMaxWidth()) { Text("Капсулы времени") } }
         item { OutlinedButton(onClick = onOpenTips, modifier = Modifier.fillMaxWidth()) { Text("Советы по съёмке") } }
         item { OutlinedButton(onClick = onOpenChangelog, modifier = Modifier.fillMaxWidth()) { Text("Что изменилось") } }

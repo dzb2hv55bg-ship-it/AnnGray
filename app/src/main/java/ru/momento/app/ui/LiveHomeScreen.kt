@@ -3,6 +3,14 @@ package ru.momento.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,16 +64,28 @@ fun LiveHomeScreen(
                 shape = RoundedCornerShape(MomentoTokens.cardRadius),
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
-                Column(
+                Row(
                     Modifier.padding(MomentoTokens.screenPadding),
-                    verticalArrangement = Arrangement.spacedBy(MomentoTokens.contentGap)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    MomentoSectionTitle(
-                        title = "Комнаты",
-                        subtitle = currentRoom?.let { "Запись в комнату «${it.name}»" }
-                            ?: "Выбери комнату в камере"
-                    )
-                    MomentoPrimaryAction("Записать момент", onClick = onRecord)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MomentoSectionTitle(
+                            title = "Комнаты",
+                            subtitle = currentRoom?.let { "Запись в комнату «${it.name}»" }
+                                ?: "Выбери комнату в камере"
+                        )
+                        TextButton(onClick = onRecord) { Text("Записать момент") }
+                    }
+                    val colors = MaterialTheme.colorScheme
+                    Surface(Modifier.size(78.dp), shape = CircleShape, color = colors.primaryContainer) {
+                        IconButton(onClick = onRecord) {
+                            TactileDisc(colors.primary, Modifier.size(58.dp)) {
+                                Icon(Icons.Default.Videocam, contentDescription = "Открыть камеру",
+                                    tint = colors.onPrimary)
+                            }
+                        }
+                    }
                 }
             }
         }

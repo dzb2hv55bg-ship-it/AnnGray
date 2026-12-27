@@ -460,7 +460,7 @@ fun MomentoApp() {
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { androidx.compose.material3.SnackbarHost(captureSnackbar) },
         topBar = {
-            TopAppBar(
+            if (selectedTab != Tab.RECORD) TopAppBar(
                 title = {
                     Text("MOMENTO", fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 },
@@ -475,7 +475,7 @@ fun MomentoApp() {
             val selectedMainTab = mainTabs.indexOf(selectedTab).let { index ->
                 if (index >= 0) index else if (selectedTab in setOf(Tab.SUBSCRIPTIONS, Tab.PLANS, Tab.MODERATION, Tab.ARCHIVE, Tab.CALENDAR, Tab.CAPSULES, Tab.TIPS, Tab.CHANGELOG)) 4 else 0
             }
-            MomentoNavigationBar(selectedMainTab) { index ->
+            if (selectedTab != Tab.RECORD) MomentoNavigationBar(selectedMainTab) { index ->
                 selectedTab = mainTabs[index]
             }
         }
