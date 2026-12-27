@@ -24,8 +24,8 @@ import ru.momento.app.ui.LiveHomeScreen
 import ru.momento.app.ui.MyRoomsScreen
 import ru.momento.app.ui.RoomSearchScreen
 import ru.momento.app.ui.theme.MomentoTheme
-import java.io.File
 
+@androidx.test.filters.SdkSuppress(minSdkVersion = 31)
 class DesignEvidenceTest {
     @get:Rule val composeRule = createComposeRule()
 
@@ -77,20 +77,21 @@ class DesignEvidenceTest {
 
     private fun capture(name: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val directory = File(instrumentation.targetContext.filesDir, "design-audit")
-        check(directory.isDirectory || directory.mkdir())
+        val directory = "/data/local/tmp/momento-design-audit"
+        val output = "$directory/$name"
+        // Transfer directly to shell-owned storage before Gradle tears down the test app.
+        val command = "mkdir -p $directory && cat > $output && test -s $output && echo saved"
+        val (stdout, stdin) = instrumentation.uiAutomation.executeShellCommandRw(command)
         val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
-            File(directory, name).outputStream().use {
+            ParcelFileDescriptor.AutoCloseOutputStream(stdin).use {
                 check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+            ParcelFileDescriptor.AutoCloseInputStream(stdout).bufferedReader().use {
+                check(it.readText().trim() == "saved") { "Screenshot transfer failed: $name" }
             }
         } finally {
             screenshot.recycle()
         }
-        // A Gradle test run may uninstall the target APK before the host collects artifacts.
-        val command = "mkdir -p /data/local/tmp/momento-design-audit && " +
-            "run-as ru.momento.app cat files/design-audit/$name > /data/local/tmp/momento-design-audit/$name"
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .use { it.readBytes() }
     }
 }

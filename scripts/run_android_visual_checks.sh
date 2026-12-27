@@ -7,6 +7,15 @@ status=0
   --stacktrace --no-daemon 2>&1 | tee android-test-run.log || status=$?
 
 if adb shell test -d /data/local/tmp/momento-design-audit; then
-  adb pull /data/local/tmp/momento-design-audit design-audit
+  mkdir -p design-audit
+  adb pull /data/local/tmp/momento-design-audit/. design-audit
+fi
+if (( status == 0 )); then
+  shopt -s nullglob
+  screenshots=(design-audit/*.png)
+  if (( ${#screenshots[@]} != 16 )); then
+    echo "Expected 16 screenshots, collected ${#screenshots[@]}" >&2
+    exit 1
+  fi
 fi
 exit "$status"
