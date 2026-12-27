@@ -2,6 +2,7 @@ package ru.momento.app.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,6 +75,7 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
                 if (event.type == KeyEventType.KeyDown) step(delta)
                 true
             }
+            .focusable()
             .pointerInput(selectedIndex, direction) {
                 var distance = 0f
                 val threshold = 42.dp.toPx()

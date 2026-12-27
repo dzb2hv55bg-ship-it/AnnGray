@@ -18,4 +18,7 @@ if (( status == 0 )); then
     exit 1
   fi
 fi
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  bash scripts/capture_constellation.sh || status=$?
+fi
 exit "$status"

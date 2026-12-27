@@ -61,9 +61,8 @@ class NavigationLabelsTest {
         composeRule.runOnIdle { org.junit.Assert.assertEquals(0, selected.value) }
         bar.performTouchInput { swipeLeft() }
         composeRule.runOnIdle { org.junit.Assert.assertEquals(1, selected.value) }
-        val create = composeRule.onNodeWithText("Создать")
-        create.performSemanticsAction(SemanticsActions.RequestFocus)
-        create.performKeyInput { pressKey(Key.DirectionRight) }
+        bar.performSemanticsAction(SemanticsActions.RequestFocus)
+        bar.performKeyInput { pressKey(Key.DirectionRight) }
         composeRule.runOnIdle { org.junit.Assert.assertEquals(2, selected.value) }
         composeRule.onNodeWithText("Профиль").performClick()
         bar.performTouchInput { swipeLeft() }
