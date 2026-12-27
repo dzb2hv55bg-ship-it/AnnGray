@@ -16,8 +16,8 @@ class LaunchSmokeTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test fun completesFirstRunAndShowsAppTitle() {
-        composeRule.onNodeWithText("Тебе есть 14?").assertIsDisplayed()
-        composeRule.onNode(hasSetTextAction()).performTextInput("1990")
+        composeRule.onNodeWithText("Подтверждение возраста").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).performTextInput("01.01.1990")
         composeRule.onNodeWithText("Продолжить").performClick()
         composeRule.onNodeWithText("Согласие на обработку данных").assertIsDisplayed()
         composeRule.onNodeWithText("Согласен").performClick()

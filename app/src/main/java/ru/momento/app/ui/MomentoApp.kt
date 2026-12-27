@@ -147,7 +147,7 @@ fun MomentoApp() {
             delay(15_000L)
         }
     }
-    // Age gate (14+) and data-processing consent (ст. 10.1): shown once, before anything else.
+    // Age gate (13+) and data-processing consent (ст. 10.1): shown once, before anything else.
     var ageConfirmed by rememberSaveable { mutableStateOf(ComplianceStore.isAgeConfirmed(context)) }
     var consentGiven by rememberSaveable { mutableStateOf(ComplianceStore.isDataConsentGiven(context)) }
     if (!ageConfirmed) {

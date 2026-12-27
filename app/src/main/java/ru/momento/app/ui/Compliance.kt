@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Compliance store: age gate (14+) and consent events (ст. 10.1 152-ФЗ),
+ * Compliance store: age gate (13+) and consent events (ст. 10.1 152-ФЗ),
  * persisted in SharedPreferences. Every consent answer is stored with a
  * timestamp for audit (consent_events).
  */
@@ -20,7 +20,6 @@ object ComplianceStore {
     private const val PREFS = "momento_compliance"
     private const val KEY_AGE_CONFIRMED = "age_confirmed_at"
     private const val KEY_CONSENT_DATA = "consent_data_at"
-    const val MIN_AGE = 14
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -33,10 +32,10 @@ object ComplianceStore {
     fun reset(context: Context) { prefs(context).edit().clear().apply() }
 }
 
-/** Age gate: shown once before the first screen. Refuses under-14s. */
+/** Age gate: shown once before the first screen. Refuses under-13s. */
 @Composable
 fun AgeGateScreen(onConfirmed: () -> Unit, onRefused: () -> Unit) {
-    var birthYear by remember { mutableStateOf("") }
+    var birthDate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     Card(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(MomentoTokens.cardRadius),
@@ -44,30 +43,30 @@ fun AgeGateScreen(onConfirmed: () -> Unit, onRefused: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Тебе есть 14?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("MOMENTO — сервис для подростков 14+ и взрослых. Укажи год рождения, чтобы продолжить.",
+            Text("Подтверждение возраста", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("MOMENTO — сервис для подростков 13+ и взрослых. Укажи дату рождения, чтобы продолжить.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
-                value = birthYear,
-                onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) birthYear = it },
-                label = { Text("Год рождения") },
+                value = birthDate,
+                onValueChange = { if (it.length <= 10 && it.all { c -> c in '0'..'9' || c == '.' }) {
+                    birthDate = it
+                    error = null
+                } },
+                label = { Text("Дата рождения") },
+                placeholder = { Text("ДД.ММ.ГГГГ") },
                 singleLine = true,
                 isError = error != null,
                 supportingText = { error?.let { e -> Text(e, color = MaterialTheme.colorScheme.error) } }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = {
-                    val year = birthYear.toIntOrNull()
-                    val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-                    if (year == null || year < 1900 || year > currentYear) {
-                        error = "Введи корректный год рождения"
-                    } else if (currentYear - year < ComplianceStore.MIN_AGE) {
-                        error = "MOMENTO доступен с 14 лет. До встречи позже!"
-                    } else {
-                        onConfirmed()
+                    when (AgeEligibility.evaluate(birthDate, java.time.LocalDate.now())) {
+                        AgeEligibility.Result.INVALID_DATE -> error = "Введи дату в формате ДД.ММ.ГГГГ"
+                        AgeEligibility.Result.UNDERAGE -> error = "MOMENTO доступен с 13 лет"
+                        AgeEligibility.Result.ELIGIBLE -> onConfirmed()
                     }
                 }) { Text("Продолжить") }
-                TextButton(onClick = onRefused) { Text("Мне меньше 14") }
+                TextButton(onClick = onRefused) { Text("Мне меньше 13") }
             }
         }
     }
