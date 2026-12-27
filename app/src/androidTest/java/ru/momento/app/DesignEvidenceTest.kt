@@ -80,16 +80,20 @@ class DesignEvidenceTest {
         val directory = "/data/local/tmp/momento-design-audit"
         val output = "$directory/$name"
         // Transfer directly to shell-owned storage before Gradle tears down the test app.
-        val command = "mkdir -p $directory && cat > $output && test -s $output && echo saved"
-        val (stdout, stdin) = instrumentation.uiAutomation.executeShellCommandRw(command)
+        val automation = instrumentation.uiAutomation
+        fun shell(command: String): String =
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+                .bufferedReader().use { it.readText().trim() }
+        shell("mkdir -p $directory")
+        val (stdout, stdin) = automation.executeShellCommandRw("dd of=$output")
         val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
             ParcelFileDescriptor.AutoCloseOutputStream(stdin).use {
                 check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
-            ParcelFileDescriptor.AutoCloseInputStream(stdout).bufferedReader().use {
-                check(it.readText().trim() == "saved") { "Screenshot transfer failed: $name" }
-            }
+            ParcelFileDescriptor.AutoCloseInputStream(stdout).use { it.readBytes() }
+            val bytes = shell("stat -c %s $output").toLongOrNull() ?: 0
+            check(bytes > 0) { "Screenshot transfer failed: $name" }
         } finally {
             screenshot.recycle()
         }
