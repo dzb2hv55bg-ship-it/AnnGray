@@ -119,13 +119,28 @@ jobs:
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - run: bash scripts/restore_gradle_wrapper.sh
+      - name: Compile instrumented test APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebugAndroidTest -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --no-daemon 2>&1 | tee android-test-build.log
       - name: Run instrumented tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: ./gradlew :app:connectedDebugAndroidTest -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --no-daemon
+          script: bash -o pipefail -c './gradlew :app:connectedDebugAndroidTest -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --no-daemon 2>&1 | tee android-test-run.log'
+      - name: Upload instrumentation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOMENTO-instrumentation
+          path: |
+            android-test-build.log
+            android-test-run.log
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
+          if-no-files-found: warn
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.build_signed_release
     needs: debug
