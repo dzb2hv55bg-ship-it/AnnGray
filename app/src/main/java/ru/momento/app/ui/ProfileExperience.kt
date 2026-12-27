@@ -52,12 +52,24 @@ internal fun ProfileExperience(
     onRecord: () -> Unit
 ) {
     val stats = remember(moments) { computeProfileStats(moments) }
+    var settingsOpen by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(MomentoTokens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { heading() }
+        item {
+            heading()
+            OutlinedButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (settingsOpen) "Скрыть настройки" else "Настройки")
+            }
+        }
+        if (settingsOpen) {
+            item { authSection() }
+            item { reminderCard() }
+            item { reminderSettings() }
+            item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
+        }
         item { MomentoProfileIdentityCard(accountId, accessToken, api) }
         item {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -88,10 +100,6 @@ internal fun ProfileExperience(
         item { WeekMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoYearInMoments(moments = moments) }
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
-        item { authSection() }
-        item { reminderCard() }
-        item { reminderSettings() }
-        item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
         item { MomentoSectionTitle("Мои материалы") }
         item { OutlinedButton(onClick = onOpenPlans, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
         item { OutlinedButton(onClick = onOpenTips, modifier = Modifier.fillMaxWidth()) { Text("Советы по съёмке") } }
@@ -307,6 +315,17 @@ internal object ProfileIdentity {
             android.content.Context.MODE_PRIVATE
         )
 
+    fun birthDate(context: android.content.Context, accountId: String): String =
+        preferences(context, accountId).getString("birthDate", "").orEmpty()
+
+    fun saveBirthDate(context: android.content.Context, accountId: String, value: String) {
+        preferences(context, accountId).edit().putString("birthDate", value.ifEmpty { null }).apply()
+    }
+
+    fun clear(context: android.content.Context, accountId: String) {
+        preferences(context, accountId).edit().clear().apply()
+    }
+
     fun read(context: android.content.Context, accountId: String): Pair<String, String> {
         val p = preferences(context, accountId)
         return p.getString("displayName", "").orEmpty() to p.getString("bio", "").orEmpty()
@@ -373,7 +392,9 @@ internal fun MomentoProfileIdentityCard(
                         Text("Подписчики: ${stats.third}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                Text("Профиль: " + when (visibility) {
+                ProfileBirthDate(accountId)
+                if (accessToken.isBlank()) Text("Только на этом устройстве", style = MaterialTheme.typography.bodySmall)
+                else Text("Профиль: " + when (visibility) {
                     "PRIVATE" -> "только ты"
                     "FRIENDS" -> "друзья"
                     else -> "публичный"
@@ -386,16 +407,18 @@ internal fun MomentoProfileIdentityCard(
                 OutlinedTextField(value = bio, onValueChange = { bio = it.take(160) },
                     label = { Text("О себе") }, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${bio.length} / 160") })
-                Text("Кто видит профиль", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("PUBLIC" to "Все", "FRIENDS" to "Друзья", "PRIVATE" to "Только я").forEach { (key, label) ->
-                        FilterChip(selected = visibility == key, onClick = { visibility = key }, label = { Text(label) })
+                if (accessToken.isNotBlank()) {
+                    Text("Кто видит профиль", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("PUBLIC" to "Все", "FRIENDS" to "Друзья", "PRIVATE" to "Только я").forEach { (key, label) ->
+                            FilterChip(selected = visibility == key, onClick = { visibility = key }, label = { Text(label) })
+                        }
                     }
-                }
-                Text("Кто может написать", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("EVERYONE" to "Все", "FRIENDS" to "Друзья", "NOBODY" to "Никто").forEach { (key, label) ->
-                        FilterChip(selected = dmPolicy == key, onClick = { dmPolicy = key }, label = { Text(label) })
+                    Text("Кто может написать", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("EVERYONE" to "Все", "FRIENDS" to "Друзья", "NOBODY" to "Никто").forEach { (key, label) ->
+                            FilterChip(selected = dmPolicy == key, onClick = { dmPolicy = key }, label = { Text(label) })
+                        }
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

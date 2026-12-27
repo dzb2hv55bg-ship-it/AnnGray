@@ -29,6 +29,14 @@ object LocalAccountStore {
         return id
     }
 
+    // A guest must never inherit a signed-out user's drafts, archive or profile.
+    fun guestId(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences("momento_guest", Context.MODE_PRIVATE)
+        return prefs.getString("id", null) ?: UUID.randomUUID().toString().also {
+            prefs.edit().putString("id", it).apply()
+        }
+    }
+
     fun clear(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().clear().apply()

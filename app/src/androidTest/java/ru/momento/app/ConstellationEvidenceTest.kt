@@ -22,8 +22,6 @@ class ConstellationEvidenceTest {
             captureDesign("constellation-$name.png")
         }
 
-        ui.onNode(hasSetTextAction()).performTextInput("01.01.1990")
-        tap("Продолжить")
         tap("Согласен")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val owner = ru.momento.app.data.LocalAccountStore.ensure(context)

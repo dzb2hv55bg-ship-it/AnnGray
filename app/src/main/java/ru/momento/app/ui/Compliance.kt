@@ -11,60 +11,68 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * Compliance store: age gate (13+) and consent events (ст. 10.1 152-ФЗ),
- * persisted in SharedPreferences. Every consent answer is stored with a
- * timestamp for audit (consent_events).
- */
+/** First launch only records consent. Birth dates belong to individual profiles. */
 object ComplianceStore {
     private const val PREFS = "momento_compliance"
-    private const val KEY_AGE_CONFIRMED = "age_confirmed_at"
     private const val KEY_CONSENT_DATA = "consent_data_at"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun isAgeConfirmed(context: Context): Boolean = prefs(context).getLong(KEY_AGE_CONFIRMED, 0L) > 0
     fun isDataConsentGiven(context: Context): Boolean = prefs(context).getLong(KEY_CONSENT_DATA, 0L) > 0
 
-    fun confirmAge(context: Context) { prefs(context).edit().putLong(KEY_AGE_CONFIRMED, System.currentTimeMillis()).apply() }
     fun giveDataConsent(context: Context) { prefs(context).edit().putLong(KEY_CONSENT_DATA, System.currentTimeMillis()).apply() }
     fun reset(context: Context) { prefs(context).edit().clear().apply() }
 }
 
-/** Age gate: shown once before the first screen. Refuses under-13s. */
 @Composable
-fun AgeGateScreen(onConfirmed: () -> Unit, onRefused: () -> Unit) {
-    var birthDate by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    FirstRunPanel {
-        MomentoSectionTitle("Подтверждение возраста")
-        Text("MOMENTO — сервис для подростков 13+ и взрослых. Укажи дату рождения, чтобы продолжить.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = birthDate,
-            onValueChange = { if (it.length <= 10 && it.all { c -> c in '0'..'9' || c == '.' }) {
-                birthDate = it
-                error = null
-            } },
-            label = { Text("Дата рождения") },
-            placeholder = { Text("ДД.ММ.ГГГГ") },
-            singleLine = true,
-            isError = error != null,
-            supportingText = { error?.let { e -> Text(e, color = MaterialTheme.colorScheme.error) } }
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = {
-                when (AgeEligibility.evaluate(birthDate, java.time.LocalDate.now())) {
-                    AgeEligibility.Result.INVALID_DATE -> error = "Введи дату в формате ДД.ММ.ГГГГ"
-                    AgeEligibility.Result.UNDERAGE -> error = "MOMENTO доступен с 13 лет"
-                    AgeEligibility.Result.ELIGIBLE -> onConfirmed()
-                }
-            }) { Text("Продолжить") }
-            TextButton(onClick = onRefused) { Text("Мне меньше 13") }
-        }
+internal fun ProfileBirthDate(accountId: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var saved by remember(accountId) { mutableStateOf(ProfileIdentity.birthDate(context, accountId)) }
+    var editing by remember(accountId) { mutableStateOf(false) }
+    TextButton(onClick = { editing = true }) {
+        Text(if (saved.isBlank()) "Дата рождения" else "Дата рождения · $saved")
     }
+    if (!editing) return
+    var input by remember(accountId) { mutableStateOf(saved) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { editing = false },
+        title = { Text("Дата рождения") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Необязательно. Видна только тебе на этом устройстве. Чтобы удалить дату, очисти поле и сохрани.")
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { value ->
+                        if (value.length <= 10 && value.all { it in '0'..'9' || it == '.' }) {
+                            input = value
+                            error = null
+                        }
+                    },
+                    label = { Text("ДД.ММ.ГГГГ") },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = { error?.let { Text(it) } }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                error = if (input.isEmpty()) null else when (AgeEligibility.evaluate(input, java.time.LocalDate.now())) {
+                    AgeEligibility.Result.INVALID_DATE -> "Проверь дату и формат ДД.ММ.ГГГГ"
+                    AgeEligibility.Result.UNDERAGE -> "MOMENTO доступен с 13 лет"
+                    AgeEligibility.Result.ELIGIBLE -> null
+                }
+                if (error == null) {
+                    ProfileIdentity.saveBirthDate(context, accountId, input)
+                    saved = input
+                    editing = false
+                }
+            }) { Text("Сохранить дату") }
+        },
+        dismissButton = { TextButton(onClick = { editing = false }) { Text("Отмена") } }
+    )
 }
 
 /** Consent screens (ст. 10.1): data processing consent, recorded as a timestamped event. */
@@ -108,7 +116,7 @@ object AccountDeletion {
             context.deleteDatabase(ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(accountId))
             // 2. Spaces database
             context.deleteDatabase("spaces_${ru.momento.app.data.LocalMomentDatabase.databaseNameForAccount(accountId)}")
-            // 3. Compliance state (age gate + consents) — a fresh start for a new user
+            ProfileIdentity.clear(context, accountId)
             ComplianceStore.reset(context)
             true
         }.getOrDefault(false)

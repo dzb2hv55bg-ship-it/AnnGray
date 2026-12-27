@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -77,6 +78,8 @@ import ru.momento.app.network.MomentoAuthClient
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private enum class DeviceMode { GUEST, LOCAL }
 
 private enum class Tab(val label: String) {
     SPACES("Комнаты"), SUBSCRIPTIONS("Подписки"), CREATE("Создать"), MINE("Мои комнаты"), SEARCH("Поиск"), PROFILE("Профиль"), ARCHIVE("Архив"), CALENDAR("Календарь"), CAPSULES("Капсулы"), RECORD("Момент"), ROOM_DETAIL("Комната"), ROOM_PLAYER("Просмотр"), TIPS("Советы"), CHANGELOG("Обновления"), PLANS("Тарифы"), MODERATION("Модерация")
@@ -145,96 +148,27 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             delay(15_000L)
         }
     }
-    // Age gate (13+) and data-processing consent (ст. 10.1): shown once, before anything else.
-    var ageConfirmed by rememberSaveable { mutableStateOf(ComplianceStore.isAgeConfirmed(context)) }
-    var consentGiven by rememberSaveable { mutableStateOf(ComplianceStore.isDataConsentGiven(context)) }
-    if (!ageConfirmed) {
-        AgeGateScreen(
-            onConfirmed = { ComplianceStore.confirmAge(context); ageConfirmed = true },
-            onRefused = {}
-        )
-        return
-    }
+    var consentGiven by remember { mutableStateOf(ComplianceStore.isDataConsentGiven(context)) }
     if (!consentGiven) {
         ConsentScreen(
             onAccepted = { ComplianceStore.giveDataConsent(context); consentGiven = true },
-            onDeclined = {}
+            onDeclined = { launchActivity?.finish() }
         )
         return
     }
-    var guestMode by rememberSaveable { mutableStateOf(false) }
-    var guestRecording by rememberSaveable { mutableStateOf(false) }
-    var guestArchive by rememberSaveable { mutableStateOf(false) }
-    var guestPublishing by rememberSaveable { mutableStateOf(false) }
-    var guestLoginOnly by rememberSaveable { mutableStateOf(false) }
-    // Device-only local account: full offline access before a server exists.
-    var localMode by rememberSaveable { mutableStateOf(false) }
-    if (authSession == null && guestMode && !guestPublishing) {
-        // Guest records into a device-only local account: full camera and archive access, no server.
-        val guestAccountId = ru.momento.app.data.LocalAccountStore.ensure(context)
-        val guestDatabase = remember(context, guestAccountId) { LocalMomentDatabase(context, guestAccountId) }
-        var guestMoments by remember(guestAccountId) { mutableStateOf(emptyList<ru.momento.app.data.LocalMoment>()) }
-        LaunchedEffect(guestDatabase) {
-            guestMoments = withContext(Dispatchers.IO) { guestDatabase.recoverUnindexedCaptures(context); guestDatabase.getMoments() }
-        }
-        if (guestRecording) {
-            CameraScreen(
-                verifiedOwnerId = guestAccountId,
-                roomNames = emptyList(),
-                selectedRoomId = null,
-                onSaved = { file, durationMillis ->
-                    withContext(Dispatchers.IO) { guestDatabase.insertMoment(file, durationMillis) }
-                    guestMoments = withContext(Dispatchers.IO) { guestDatabase.getMoments() }
-                    guestRecording = false
-                },
-                onClose = { guestRecording = false }
-            )
-            return
-        }
-        if (guestArchive) {
-            Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = { guestArchive = false }) { Text("← Назад") }
-                    MomentoSectionTitle("Гостевой архив", "Моменты хранятся только на этом устройстве")
-                    if (guestMoments.isEmpty()) {
-                        Text("Пока нет записей. Сними первый момент — он сохранится прямо здесь, без аккаунта.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(guestMoments, key = { it.id }) { moment ->
-                                MomentoRoomTile(
-                                    title = java.text.SimpleDateFormat("d MMMM, HH:mm", java.util.Locale("ru")).format(java.util.Date(moment.capturedAtMillis)),
-                                    description = "Локальный момент · ${moment.durationMillis / 1000} с",
-                                    metadata = "Сохранено на устройстве",
-                                    onClick = { guestRecording = true }
-                                )
-                            }
-                        }
-                    }
-                    MomentoPrimaryAction("Записать момент", onClick = { guestRecording = true })
-                }
-            }
-            return
-        }
-        GuestHomeScreen(
-            onPublish = { guestPublishing = true; guestLoginOnly = false },
-            onSignIn = { guestPublishing = true; guestLoginOnly = true },
-            onLeave = { guestMode = false },
-            onRecord = { guestRecording = true }
-        )
-        return
+    var deviceMode by rememberSaveable { mutableStateOf<DeviceMode?>(null) }
+    val guestMode = authSession == null && deviceMode == DeviceMode.GUEST
+    val localMode = authSession == null && deviceMode != null
+    fun chooseMode(mode: DeviceMode?) {
+        deviceMode = mode
+        selectedTab = Tab.SPACES
+        archiveError = null
     }
     if (authSession == null && !localMode) {
-        if (guestPublishing) {
-            androidx.compose.material3.TextButton(onClick = { guestPublishing = false }) {
-                Text("Отмена — вернуться в гостевой режим")
-            }
-            if (!guestLoginOnly) Text("Чтобы записывать и публиковать моменты, сначала войди в аккаунт.", modifier = Modifier.padding(16.dp))
-        }
         AuthScreen(vault = sessionVault,
-            onAuthenticated = { authSession = it; if (guestPublishing && !guestLoginOnly) selectedTab = Tab.CREATE; guestPublishing = false; guestMode = false },
-            onGuest = { guestMode = true; guestPublishing = false },
-            onLocalAccount = { localMode = true; guestPublishing = false; guestMode = false })
+            onAuthenticated = { chooseMode(null); authSession = it },
+            onGuest = { chooseMode(DeviceMode.GUEST) },
+            onLocalAccount = { chooseMode(DeviceMode.LOCAL) })
         return
     }
     // Fail closed until /auth/me verifies which account owns the local archive.
@@ -266,12 +200,27 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             modifier = Modifier.padding(24.dp))
         return
     }
-    val accountId = if (localMode) ru.momento.app.data.LocalAccountStore.ensure(context) else verifiedAccountId!!
+    val accountId = when {
+        guestMode -> ru.momento.app.data.LocalAccountStore.guestId(context)
+        localMode -> ru.momento.app.data.LocalAccountStore.ensure(context)
+        else -> verifiedAccountId!!
+    }
+    var roomPrompt by remember(accountId) { mutableStateOf(false) }
+    if (roomPrompt) {
+        AlertDialog(
+            onDismissRequest = { roomPrompt = false },
+            title = { Text("Вход в комнату") },
+            text = { Text("Гостю доступен каталог. Чтобы открыть комнату, войди в аккаунт.") },
+            confirmButton = { TextButton(onClick = { chooseMode(null) }) { Text("Войти") } },
+            dismissButton = { TextButton(onClick = { roomPrompt = false }) { Text("Остаться гостем") } }
+        )
+    }
     var remindersEnabled by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)) }
     var reminderSettings by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)) }
     LaunchedEffect(accountId) {
         ru.momento.app.data.RoomAlarmScheduler.setAccount(context, accountId)
         remindersEnabled = ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)
+        reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
     }
     val database = remember(context, accountId) { LocalMomentDatabase(context, accountId) }
     val spacesDatabase = remember(context, accountId) { LocalSpaceDatabase(context, accountId) }
@@ -327,11 +276,13 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         }
     }
     fun openRoom(roomId: String) {
+        if (guestMode) { roomPrompt = true; return }
         activeRoomId = roomId
         refreshRoomLinks(roomId)
         selectedTab = Tab.ROOM_DETAIL
     }
     LaunchedEffect(pendingNotificationRoom, localSpaces.map { it.id to it.remoteId }) {
+        if (guestMode) return@LaunchedEffect
         val requestedRoom = pendingNotificationRoom ?: return@LaunchedEffect
         val room = localSpaces.firstOrNull { it.id == requestedRoom || it.remoteId == requestedRoom }
             ?: return@LaunchedEffect
@@ -371,6 +322,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     }
     // Resume only owner-approved QUEUED uploads; no automatic publication to rooms.
     LaunchedEffect(database, accountId) {
+        if (guestMode) return@LaunchedEffect
         val queued = withContext(Dispatchers.IO) { database.queuedMoments().isNotEmpty() }
         if (queued) ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
     }
@@ -380,6 +332,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         savedMoments.addAll(records)
     }
     LaunchedEffect(spacesDatabase, authSession?.accessToken, localMode) {
+        if (guestMode) return@LaunchedEffect
         var rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
         val token = authSession?.accessToken
         if (!localMode && !token.isNullOrBlank()) {
@@ -501,7 +454,9 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(12.dp))
             }
             when (selectedTab) {
-            Tab.SPACES -> LiveHomeScreen(
+            Tab.SPACES -> if (guestMode) GuestCatalog(
+                search = false, onRestricted = { roomPrompt = true }, onRecord = { selectedTab = Tab.RECORD }
+            ) else LiveHomeScreen(
                 rooms = localSpaces,
                 activeRoomId = activeRoomId,
                 onRecord = { selectedTab = Tab.RECORD },
@@ -545,7 +500,16 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                     }
                 }
             }
-            Tab.MINE -> {
+            Tab.MINE -> if (guestMode) {
+                Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MomentoScreenHeading("Мои комнаты", "Личные моменты хранятся на этом устройстве.")
+                    MomentoPrimaryAction("Снять момент", { selectedTab = Tab.RECORD })
+                    OutlinedButton(onClick = { selectedTab = Tab.ARCHIVE }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Личный архив (${savedMoments.size})")
+                    }
+                    TextButton(onClick = { selectedTab = Tab.CREATE }) { Text("Посмотреть создание комнаты") }
+                }
+            } else {
                 var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
                 var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
                 LaunchedEffect(localSpaces, savedMoments.size) {
@@ -560,9 +524,13 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                     referralBadge = true, onRecord = { selectedTab = Tab.RECORD }
                 )
             }
-            Tab.SEARCH -> RoomSearchScreen(localSpaces, onOpen = ::openRoom)
+            Tab.SEARCH -> if (guestMode) GuestCatalog(
+                search = true, onRestricted = { roomPrompt = true }, onRecord = { selectedTab = Tab.RECORD }
+            ) else RoomSearchScreen(localSpaces, onOpen = ::openRoom)
             Tab.CREATE -> CreateRoomScreen(
+                onSignIn = if (guestMode) ({ chooseMode(null) }) else null,
                 onSave = { name, description, visibility, topic, icon ->
+                    if (guestMode) return@CreateRoomScreen
                     scope.launch {
                         val result = runCatching {
                             withContext(Dispatchers.IO) { spacesDatabase.createRoom(name, description, visibility, topic, icon) }
@@ -596,7 +564,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                 onCancel = { selectedTab = Tab.SPACES }
             )
             Tab.ROOM_DETAIL -> {
-                val room = localSpaces.firstOrNull { it.id == activeRoomId }
+                val room = localSpaces.firstOrNull { !guestMode && it.id == activeRoomId }
                 if (room != null) {
                     LaunchedEffect(room.id, room.remoteId, authSession?.accessToken, localMode) {
                         val token = authSession?.accessToken
@@ -787,14 +755,18 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                 ) }
             }
             Tab.ROOM_PLAYER -> {
-                val room = localSpaces.firstOrNull { it.id == activeRoomId }
+                val room = localSpaces.firstOrNull { !guestMode && it.id == activeRoomId }
                 if (room == null) Text("Комната не найдена") else RoomVlogPlayer(
                     room, activeRoomLinks.mapNotNull { link -> savedMoments.firstOrNull { it.id == link.momentId } },
                     onBack = { selectedTab = Tab.ROOM_DETAIL }
                 )
             }
             Tab.ARCHIVE -> ArchiveScreen(PaddingValues(0.dp), savedMoments.toList(), uploadingMomentId) { moment ->
-                if (uploadingMomentId != null || authSession?.accessToken.isNullOrBlank()) return@ArchiveScreen
+                if (authSession?.accessToken.isNullOrBlank()) {
+                    archiveError = "Момент сохранён на устройстве. Для загрузки в облако войди в аккаунт."
+                    return@ArchiveScreen
+                }
+                if (uploadingMomentId != null) return@ArchiveScreen
                 uploadingMomentId = moment.id
                 scope.launch {
                     val result = runCatching {
@@ -812,18 +784,18 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             Tab.CALENDAR -> LifeCalendarScreen(savedMoments, authSession?.accessToken.orEmpty(), uploadClient)
             Tab.TIPS -> ShootingTipsScreen(onBack = { selectedTab = Tab.PROFILE })
             Tab.CHANGELOG -> ChangelogScreen(onBack = { selectedTab = Tab.PROFILE })
-            Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), remember { ru.momento.app.network.MomentoApiClient() })
+            Tab.CAPSULES -> CapsulesScreen(authSession?.accessToken.orEmpty(), uploadClient, guestMode)
             Tab.RECORD -> CameraScreen(
                 verifiedOwnerId = accountId,
                 maxDurationMs = maxMomentDurationMs.toLong(),
                 roomNames = localSpaces.map { it.id to it.name },
-                selectedRoomId = activeRoomId,
+                selectedRoomId = activeRoomId.takeUnless { guestMode },
                 onRoomSelected = { activeRoomId = it },
                 onSaved = { file, durationMillis ->
                     val record = withContext(Dispatchers.IO) { database.insertMoment(file, durationMillis) }
                     archiveError = null
                     savedMoments.add(0, record)
-                    if (activeRoomId != null) {
+                    if (!guestMode && activeRoomId != null) {
                         val roomId = activeRoomId!!
                         val attached = runCatching { withContext(Dispatchers.IO) { spacesDatabase.addMoment(roomId, record.id) } }
                             .onFailure { archiveError = "Видео сохранено, но не добавлено в комнату" }.isSuccess
@@ -848,7 +820,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                         scope.launch { captureSnackbar.showSnackbar("Сохранено в личном архиве") }
                     }
                 },
-                onClose = { selectedTab = if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
+                onClose = { selectedTab = if (guestMode) Tab.SPACES else if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
             )
             Tab.PROFILE -> ProfileExperience(
                 moments = savedMoments,
@@ -857,7 +829,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                 accountId = accountId,
                 accessToken = authSession?.accessToken.orEmpty(),
                 api = uploadClient,
-                heading = { MomentoScreenHeading("Профиль") },
+                heading = { MomentoScreenHeading("Профиль", if (guestMode) "Гостевой режим" else null) },
                 onOpenModeration = { selectedTab = Tab.MODERATION },
                 avatarSection = { VideoAvatarSection(savedMoments) },
                 customEmojiSection = {
@@ -869,18 +841,21 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
-                authSection = { if (localMode) {
+                authSection = { if (guestMode) {
+                    MomentoInfoCard("Гостевой режим", "Твой профиль и личные моменты остаются на этом устройстве.",
+                        "Перейти ко входу") { chooseMode(null) }
+                } else if (localMode) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Локальный аккаунт", style = MaterialTheme.typography.titleMedium)
                         Text("Приложение работает без сервера: запись, комнаты и архив сохраняются на устройстве. Публикация и подписки появятся после подключения сервера.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(onClick = { localMode = false }, modifier = Modifier.fillMaxWidth()) { Text("Выйти из локального аккаунта") }
+                        Button(onClick = { chooseMode(null) }, modifier = Modifier.fillMaxWidth()) { Text("Выйти из локального аккаунта") }
                         var confirmDelete by remember { mutableStateOf(false) }
                         if (confirmDelete) {
                             Text("Удалить аккаунт и все данные без возможности восстановления?", color = MaterialTheme.colorScheme.error)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     val ok = AccountDeletion.deleteEverything(context, accountId)
-                                    if (ok) { localMode = false; guestMode = false; ageConfirmed = false; consentGiven = false }
+                                    if (ok) { chooseMode(null); consentGiven = false }
                                 }) { Text("Да, удалить всё") }
                                 TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
                             }

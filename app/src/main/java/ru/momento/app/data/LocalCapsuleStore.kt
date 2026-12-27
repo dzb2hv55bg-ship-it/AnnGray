@@ -6,13 +6,13 @@ import org.json.JSONObject
 import java.io.File
 
 /** Local time capsules: a moment sealed until the open date. No server needed. */
-object LocalCapsuleStore {
-    private const val PREFS = "momento_local_capsules"
+class LocalCapsuleStore(guest: Boolean = false) {
+    private val preferenceName = if (guest) "momento_guest_capsules" else "momento_local_capsules"
 
     data class Capsule(val id: String, val momentId: String, val title: String,
                        val createdAt: Long, val openAt: Long, val opened: Boolean)
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
 
     fun list(context: Context): List<Capsule> {
         val arr = runCatching { JSONArray(prefs(context).getString("capsules", "[]")) }.getOrDefault(JSONArray())

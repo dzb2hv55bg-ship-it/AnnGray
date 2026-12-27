@@ -12,7 +12,7 @@ if adb shell test -d /data/local/tmp/momento-design-audit; then
 fi
 if (( status == 0 )); then
   shopt -s nullglob
-  screenshots=(design-audit/*.png)
+  screenshots=(design-audit/*-light.png design-audit/*-dark.png)
   if (( ${#screenshots[@]} != 16 )); then
     echo "Expected 16 screenshots, collected ${#screenshots[@]}" >&2
     exit 1

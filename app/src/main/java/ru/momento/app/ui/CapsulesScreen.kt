@@ -12,10 +12,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteCapsule
+import ru.momento.app.data.LocalCapsuleStore
 
 /** Read-only until video upload produces server-side moment IDs. */
 @Composable
-fun CapsulesScreen(accessToken: String, client: MomentoApiClient) {
+fun CapsulesScreen(accessToken: String, client: MomentoApiClient, guest: Boolean = false) {
+    val store = remember(guest) { LocalCapsuleStore(guest) }
+    if (accessToken.isBlank()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp)) {
+            item { MomentoScreenHeading("Капсулы времени") }
+            item { LocalCapsulesSection(store) }
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     var capsules by remember(accessToken) { mutableStateOf<List<RemoteCapsule>>(emptyList()) }
     var busy by remember(accessToken) { mutableStateOf(true) }
@@ -55,7 +64,7 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedButton(onClick = { refresh++ }, enabled = !busy) { Text("Обновить") }
-        LocalCapsulesSection()
+        LocalCapsulesSection(store)
         if (!busy && error == null && capsules.isEmpty()) Text("Пока нет капсул времени")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(capsules, key = { it.id }) { capsule ->
@@ -77,10 +86,10 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient) {
 
 
 @Composable
-private fun LocalCapsulesSection() {
+private fun LocalCapsulesSection(store: LocalCapsuleStore) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
-    val local = remember(refresh) { ru.momento.app.data.LocalCapsuleStore.list(context) }
+    val local = remember(refresh) { store.list(context) }
     var showCreate by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Локальные капсулы", style = MaterialTheme.typography.titleLarge)
@@ -96,14 +105,14 @@ private fun LocalCapsulesSection() {
                     Text("Открытие: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(capsule.openAt))}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ready && !capsule.opened) {
-                        Button(onClick = { ru.momento.app.data.LocalCapsuleStore.markOpened(context, capsule.id); refresh++ }) {
+                        Button(onClick = { store.markOpened(context, capsule.id); refresh++ }) {
                             Text("🔓 Вскрыть капсулу")
                         }
                     } else if (!ready) {
                         val days = ((capsule.openAt - now) / 86_400_000L) + 1
                         Text("Запечатано ещё $days дн.", style = MaterialTheme.typography.bodyMedium)
                     } else Text("Вскрыта ✅", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { ru.momento.app.data.LocalCapsuleStore.delete(context, capsule.id); refresh++ }) {
+                    TextButton(onClick = { store.delete(context, capsule.id); refresh++ }) {
                         Text("Удалить", color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -112,11 +121,11 @@ private fun LocalCapsulesSection() {
         if (local.isEmpty() && !showCreate) Text("Локальных капсул пока нет",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (showCreate) LocalCapsuleCreateDialog(onDismiss = { showCreate = false }, onCreated = { showCreate = false; refresh++ })
+    if (showCreate) LocalCapsuleCreateDialog(store, onDismiss = { showCreate = false }, onCreated = { showCreate = false; refresh++ })
 }
 
 @Composable
-private fun LocalCapsuleCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
+private fun LocalCapsuleCreateDialog(store: LocalCapsuleStore, onDismiss: () -> Unit, onCreated: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var title by remember { mutableStateOf("") }
     var years by remember { mutableStateOf(1f) }
@@ -135,7 +144,7 @@ private fun LocalCapsuleCreateDialog(onDismiss: () -> Unit, onCreated: () -> Uni
         confirmButton = {
             TextButton(onClick = {
                 val openAt = System.currentTimeMillis() + (years.toLong() * 365 * 86_400_000L)
-                ru.momento.app.data.LocalCapsuleStore.create(context, "latest", title.ifBlank { "Капсула времени" }, openAt)
+                store.create(context, "latest", title.ifBlank { "Капсула времени" }, openAt)
                 onCreated()
             }) { Text("Запечатать") }
         },

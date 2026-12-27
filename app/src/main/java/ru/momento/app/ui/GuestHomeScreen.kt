@@ -2,38 +2,26 @@ package ru.momento.app.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.CollectionsBookmark
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.momento.app.BuildConfig
 import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteSpace
-import ru.momento.app.data.LocalAccountStore
-import ru.momento.app.data.LocalMomentDatabase
 
 /** Guest is a UI state, never an implicit account or a substitute for an access token. */
 @Composable
-fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> Unit, onRecord: () -> Unit = {}) {
+internal fun GuestCatalog(search: Boolean, onRestricted: () -> Unit, onRecord: () -> Unit) {
     var rooms by remember { mutableStateOf<List<RemoteSpace>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(false) } // demo catalog fills in when API is absent
-    var openedRoom by remember { mutableStateOf<String?>(null) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedInterest by rememberSaveable { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -60,93 +48,25 @@ fun GuestHomeScreen(onPublish: () -> Unit, onSignIn: () -> Unit, onLeave: () -> 
             rooms = emptyList()
         } finally { loading = false }
     }
-    if (openedRoom != null) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MomentoScreenHeading(if (search) "Поиск" else "Комнаты")
+        if (search) {
+            OutlinedTextField(
+                value = searchQuery, onValueChange = { searchQuery = it.take(120) },
+                label = { Text("Название, автор или тема") },
+                singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            InterestChips(selectedInterest) {
+                selectedInterest = it
+                if (it != null) searchQuery = it else if (searchQuery in interests) searchQuery = ""
+            }
+        } else {
+            MomentoPrimaryAction("Записать личный момент", onRecord)
+        }
         if (!BuildConfig.MOMENTO_API_CONFIGURED) {
-            // Demo room: show a preview card instead of hitting the absent server.
-            Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = { openedRoom = null }) { Text("← Назад") }
-                    Text("Демо-комната", style = MaterialTheme.typography.headlineSmall)
-                    Text("Это демо-каталог без сервера. Настоящие комнаты появятся, когда сервер MOMENTO будет подключён.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            return
+            Text("Демо-каталог", style = MaterialTheme.typography.labelLarge)
         }
-        PublicRoomScreen("", openedRoom!!, api, onBack = { openedRoom = null })
-        return
-    }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { MomentoNavigationBar(selectedTab) { selectedTab = it } }
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text("MOMENTO", style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            when (selectedTab) {
-                0 -> {
-                    MomentoSectionTitle("Комнаты", "Живые мини-влоги и истории людей")
-                    Text("Открывай комнаты по интересам и смотри моменты в их последовательности.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, false)
-                }
-                1 -> {
-                    MomentoSectionTitle("Создать комнату", "Начни собственную историю")
-                    MomentoInfoCard(
-                        title = "Твоя комната начинается с идеи",
-                        message = "Создание черновика и публикация комнаты доступны после входа. Личные моменты можно записывать и хранить на устройстве.",
-                        action = "Войти и создать комнату",
-                        onAction = onPublish
-                    )
-                    MomentoPrimaryAction("Записать личный момент", onRecord)
-                }
-                2 -> {
-                    MomentoSectionTitle("Мои комнаты", "Личные записи и комнаты")
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    var guestStats by remember { mutableStateOf<Pair<Int, Long>?>(null) }
-                    LaunchedEffect(Unit) {
-                        val accountId = LocalAccountStore.ensure(context)
-                        val db = LocalMomentDatabase(context, accountId)
-                        guestStats = withContext(Dispatchers.IO) {
-                            val moments = db.getMoments()
-                            val newest = moments.maxOfOrNull { it.capturedAtMillis } ?: 0L
-                            moments.size to newest
-                        }
-                    }
-                    guestStats?.let { (count, newest) ->
-                        MomentoInfoCard(
-                            title = "Мой гостевой архив",
-                            message = "Моментов записано: $count" +
-                                (if (newest > 0) "\nПоследняя запись: " + java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(newest)) else "")
-                        )
-                    }
-                    Text("Войди в аккаунт, чтобы синхронизировать комнаты и продолжить на других устройствах.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
-                }
-                3 -> {
-                    MomentoSectionTitle("Поиск", "Найди комнату по теме или интересу")
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it.take(120) },
-                        label = { Text("Название, автор или тема") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    InterestChips(selectedInterest, { selectedInterest = it; if (it != null) searchQuery = it else if (searchQuery in interests) searchQuery = "" })
-                    PublicRooms(rooms, loading, unavailable, { retry++ }, { openedRoom = it }, true)
-                }
-                else -> {
-                    MomentoSectionTitle("Профиль", "Твои настройки и личные данные")
-                    Text("Ты пользуешься MOMENTO без регистрации: запись и архив работают на устройстве. Аккаунт нужен для публикации, комнат и подписок.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Войти в аккаунт") }
-                    OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) { Text("Вернуться ко входу") }
-                }
-            }
-        }
+        PublicRooms(rooms, loading, unavailable, { retry++ }, onRestricted, search)
     }
 }
 
@@ -168,7 +88,7 @@ private fun demoRooms(): List<RemoteSpace> = listOf(
 @Composable
 private fun ColumnScope.PublicRooms(
     rooms: List<RemoteSpace>, loading: Boolean, unavailable: Boolean,
-    onRetry: () -> Unit, onOpen: (String) -> Unit, isSearching: Boolean
+    onRetry: () -> Unit, onOpen: () -> Unit, isSearching: Boolean
 ) {
     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (unavailable) {
@@ -189,7 +109,7 @@ private fun ColumnScope.PublicRooms(
         items(rooms, key = { it.id }) { room ->
             MomentoRoomTile(
                 title = room.name, description = room.description,
-                metadata = "Открытая комната · Смотреть влог", onClick = { onOpen(room.id) }
+                metadata = "Для просмотра войди в аккаунт", onClick = onOpen
             )
         }
     }

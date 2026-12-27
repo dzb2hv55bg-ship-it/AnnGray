@@ -187,7 +187,7 @@ fun RoomSearchScreen(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
 }
 
 @Composable
-fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, onCancel: () -> Unit) {
+fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, onCancel: () -> Unit, onSignIn: (() -> Unit)? = null) {
     var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var visibility by rememberSaveable { mutableStateOf("PRIVATE") }
@@ -195,7 +195,8 @@ fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, o
     var icon by rememberSaveable { mutableStateOf("") }
     val roomIcons = listOf("🎬", "☕️", "🏔", "🎮", "💼", "🍳", "🎸", "🌍", "🐾", "💡", "🔥", "⭐️")
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { MomentoScreenHeading("Создать комнату") }
+        item { MomentoScreenHeading("Создать комнату",
+            if (onSignIn != null) "Предпросмотр для гостя. Чтобы сохранить комнату, войди в аккаунт." else null) }
         item {
             Surface(shape = MaterialTheme.shapes.extraLarge) {
                 RoomCoverArtwork(Modifier.fillMaxWidth().height(144.dp)) {
@@ -249,8 +250,12 @@ fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, o
                 }
             }
         }
-        item { MomentoStatePanel("Сначала черновик", when (visibility) { "PRIVATE" -> "Личная комната видна только тебе. Публикация не выполняется автоматически."; "LINK" -> "Совместная комната требует приглашения и серверной проверки доступа."; else -> "Открытая комната станет доступна другим только после отдельной публикации на сервере." }) }
-        item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic, icon) }, enabled = name.trim().isNotEmpty()) }
+        if (onSignIn != null) {
+            item { MomentoPrimaryAction("Войти для создания комнаты", onSignIn) }
+        } else {
+            item { MomentoStatePanel("Сначала черновик", when (visibility) { "PRIVATE" -> "Личная комната видна только тебе. Публикация не выполняется автоматически."; "LINK" -> "Совместная комната требует приглашения и серверной проверки доступа."; else -> "Открытая комната станет доступна другим только после отдельной публикации на сервере." }) }
+            item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic, icon) }, enabled = name.trim().isNotEmpty()) }
+        }
         item { OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Отмена") } }
     }
 }
