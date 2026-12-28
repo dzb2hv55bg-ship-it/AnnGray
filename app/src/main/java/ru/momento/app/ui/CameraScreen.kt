@@ -131,6 +131,31 @@ fun CameraScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf(MomentoFilter.NONE) }
 
+    DisposableEffect(previewSurface, selectedFilter) {
+        val preview = previewSurface
+        val paint = if (selectedFilter == MomentoFilter.NONE) null else android.graphics.Paint().apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(selectedFilter.previewMatrix())
+        }
+        // COMPATIBLE mode uses a TextureView. Apply grading only to that surface.
+        var graded: android.view.TextureView? = null
+        fun applyGrade() {
+            if (preview == null) return
+            val texture = (0 until preview.childCount).map { preview.getChildAt(it) }
+                .filterIsInstance<android.view.TextureView>().firstOrNull()
+            if (texture != null && graded !== texture) {
+                texture.setLayerPaint(paint)
+                graded = texture
+            }
+        }
+        val listener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGrade() }
+        preview?.addOnLayoutChangeListener(listener)
+        applyGrade()
+        onDispose {
+            preview?.removeOnLayoutChangeListener(listener)
+            graded?.setLayerPaint(null)
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCameraPermission = granted
         cameraRequestCompleted = true
@@ -292,7 +317,7 @@ fun CameraScreen(
                 val elapsed = SystemClock.elapsedRealtime() - startedAt
                 secondsElapsed = (elapsed / 1_000).toInt().coerceAtMost(maxDurationSeconds)
                 secondsLeft = (maxDurationSeconds - secondsElapsed).coerceAtLeast(0)
-                delay(100)
+                delay(250)
             }
         }
     }
@@ -333,7 +358,7 @@ fun CameraScreen(
                         Text(chosen ?: "Выбрать комнату", color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    DropdownMenu(expanded = roomPickerOpen, onDismissRequest = { roomPickerOpen = false }) {
+                    DropdownMenu(shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, expanded = roomPickerOpen, onDismissRequest = { roomPickerOpen = false }) {
                         roomNames.forEach { (id, title) ->
                             DropdownMenuItem(text = { Text(title) }, onClick = {
                                 onRoomSelected(id)

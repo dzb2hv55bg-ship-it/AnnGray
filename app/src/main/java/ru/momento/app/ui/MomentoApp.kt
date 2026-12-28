@@ -40,6 +40,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -200,14 +201,17 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             modifier = Modifier.padding(24.dp))
         return
     }
-    val accountId = when {
+    val accountId = remember(context, guestMode, localMode, verifiedAccountId) { when {
         guestMode -> ru.momento.app.data.LocalAccountStore.guestId(context)
         localMode -> ru.momento.app.data.LocalAccountStore.ensure(context)
         else -> verifiedAccountId!!
-    }
+    } }
     var roomPrompt by remember(accountId) { mutableStateOf(false) }
     if (roomPrompt) {
         AlertDialog(
+            icon = { JournalDialogLabel("Гостевой режим", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { roomPrompt = false },
             title = { Text("Вход в комнату") },
             text = { Text("Гостю доступен каталог. Чтобы открыть комнату, войди в аккаунт.") },
@@ -218,12 +222,15 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     var remindersEnabled by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)) }
     var reminderSettings by remember(accountId) { mutableStateOf(ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)) }
     LaunchedEffect(accountId) {
-        ru.momento.app.data.RoomAlarmScheduler.setAccount(context, accountId)
+        withContext(Dispatchers.IO) { ru.momento.app.data.RoomAlarmScheduler.setAccount(context, accountId) }
         remindersEnabled = ru.momento.app.data.RoomAlarmScheduler.isAccountEnabled(context)
         reminderSettings = ru.momento.app.data.RoomAlarmScheduler.currentSettings(context)
     }
     val database = remember(context, accountId) { LocalMomentDatabase(context, accountId) }
     val spacesDatabase = remember(context, accountId) { LocalSpaceDatabase(context, accountId) }
+    androidx.compose.runtime.DisposableEffect(database, spacesDatabase) {
+        onDispose { database.close(); spacesDatabase.close() }
+    }
     val savedMoments = remember(accountId) { mutableStateListOf<LocalMoment>() }
     val uploadClient = remember { MomentoApiClient() }
     var maxMomentDurationMs by remember(accountId) { mutableStateOf(2000) }
@@ -357,12 +364,12 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             }
             rooms = withContext(Dispatchers.IO) { spacesDatabase.getSpaces() }
             val shouldEnqueueRoomSync = withContext(Dispatchers.IO) {
-                val records = database.getMoments()
+                val records = database.getMoments().associateBy { it.id }
                 val pending = database.roomSyncItems().toSet()
                 var queued = false
                 rooms.forEach { room ->
                     spacesDatabase.momentsForRoom(room.id).forEach linkLoop@ { link ->
-                        val moment = records.firstOrNull { it.id == link.momentId } ?: return@linkLoop
+                        val moment = records[link.momentId] ?: return@linkLoop
                         val syncKey = moment.id to room.id
                         if (syncKey in pending) return@linkLoop
                         if (moment.remoteMomentId != null) {
@@ -390,21 +397,28 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         if (activeRoomId == null || rooms.none { it.id == activeRoomId }) {
             activeRoomId = rooms.firstOrNull { it.status != "COMPLETED" && it.status != "DELETED" }?.id
         }
-        ru.momento.app.data.RoomAlarmScheduler.reconcile(
-            context, rooms.filter { it.status != "COMPLETED" && it.status != "DELETED" }.map { it.id }.toSet()
-        )
+        withContext(Dispatchers.IO) {
+            ru.momento.app.data.RoomAlarmScheduler.reconcile(
+                context, rooms.filter { it.status != "COMPLETED" && it.status != "DELETED" }.map { it.id }.toSet()
+            )
+        }
     }
     // WorkManager writes to SQLite outside Compose state. Refresh only while the
     // archive is visible and uploads are pending; otherwise the UI can show
     // "Отправляется" forever after the background worker has finished.
     LaunchedEffect(database, selectedTab) {
         if (selectedTab != Tab.ARCHIVE) return@LaunchedEffect
-        while (true) {
-            delay(2_000L)
-            val latest = withContext(Dispatchers.IO) { database.getMoments() }
-            if (latest != savedMoments.toList()) {
-                savedMoments.clear()
-                savedMoments.addAll(latest)
+        androidx.compose.runtime.snapshotFlow {
+            savedMoments.any { it.uploadState == LocalMomentDatabase.UPLOAD_QUEUED ||
+                it.uploadState == LocalMomentDatabase.UPLOAD_UPLOADING }
+        }.collectLatest { pending ->
+            while (pending) {
+                delay(2_000L)
+                val latest = withContext(Dispatchers.IO) { database.getMoments() }
+                if (latest != savedMoments.toList()) {
+                    savedMoments.clear()
+                    savedMoments.addAll(latest)
+                }
             }
         }
     }
@@ -447,6 +461,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).graphicsLayer {
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             alpha = .72f + .28f * entrance.value
             translationY = 10.dp.toPx() * (1f - entrance.value)
         }) {
@@ -512,7 +527,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             } else {
                 var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
                 var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
-                LaunchedEffect(localSpaces, savedMoments.size) {
+                LaunchedEffect(localSpaces.toList(), savedMoments.size) {
                     engagementScores = withContext(Dispatchers.IO) {
                         localSpaces.associate { room -> room.id to spacesDatabase.engagementScore(room.id) }
                     }
@@ -587,7 +602,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                     }
                 }
                 if (room == null) Text("Комната не найдена") else key(accountId, room.id, room.remoteId) { RoomMomentsScreen(
-                    room, savedMoments, activeRoomLinks,
+                    room, savedMoments.toList(), activeRoomLinks,
                     onRemove = { id -> scope.launch {
                         withContext(Dispatchers.IO) { spacesDatabase.removeMoment(room.id, id) }; refreshRoomLinks(room.id)
                     } },
@@ -776,8 +791,9 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                         ru.momento.app.data.MomentUploadWorker.enqueue(context, accountId)
                     }
                     archiveError = if (result.isFailure) "Не удалось поставить момент в очередь." else null
+                    val updated = withContext(Dispatchers.IO) { database.getMoments() }
                     savedMoments.clear()
-                    savedMoments.addAll(withContext(Dispatchers.IO) { database.recoverUnindexedCaptures(context); database.getMoments() })
+                    savedMoments.addAll(updated)
                     uploadingMomentId = null
                 }
             }
@@ -823,7 +839,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                 onClose = { selectedTab = if (guestMode) Tab.SPACES else if (activeRoomId != null) Tab.ROOM_DETAIL else Tab.PROFILE }
             )
             Tab.PROFILE -> ProfileExperience(
-                moments = savedMoments,
+                moments = savedMoments.toList(),
                 roomCount = localSpaces.size,
                 publicRoomCount = localSpaces.count { it.visibility == "PUBLIC" },
                 accountId = accountId,
@@ -1010,7 +1026,10 @@ internal fun ArchiveScreen(
     onUpload: (LocalMoment) -> Unit
 ) {
     if (moments.isEmpty()) {
-        SimpleScreen(padding, "Мой архив", "Здесь будут храниться твои моменты по датам. Запиши первый момент — он появится здесь.")
+        Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+            JournalHeading("Дневник", "Мой архив")
+            MomentoEmptyState("☀", "Пока нет записей", "Запиши первый момент, и он появится здесь под датой съёмки")
+        }
         return
     }
     val thumbnails = remember { ArchiveThumbnails() }
@@ -1022,7 +1041,7 @@ internal fun ArchiveScreen(
     var selectedMomentId by remember { mutableStateOf<String?>(null) }
     var selectedDay by remember { mutableStateOf<java.time.LocalDate?>(null) }
     val playbackMoments = selectedDay?.let { days[it].orEmpty() } ?: moments
-    val selectedIndex = playbackMoments.indexOfFirst { it.id == selectedMomentId }
+    val selectedIndex = if (selectedMomentId == null) -1 else playbackMoments.indexOfFirst { it.id == selectedMomentId }
     playbackMoments.getOrNull(selectedIndex)?.let { moment ->
         val previous = playbackMoments.getOrNull(selectedIndex - 1)
         val next = playbackMoments.getOrNull(selectedIndex + 1)
@@ -1041,7 +1060,7 @@ internal fun ArchiveScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Мой архив", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item { JournalHeading("Дневник", "Мой архив", "Дней с записями · ${days.size}") }
         days.forEach { (day, clips) ->
             item(key = "day-$day") {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1103,6 +1122,9 @@ private fun SpacesScreen(
 
     if (showCreateDialog) {
         AlertDialog(
+            icon = { JournalDialogLabel("Комнаты", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { showCreateDialog = false },
             title = { Text("Новая комната") },
             text = {

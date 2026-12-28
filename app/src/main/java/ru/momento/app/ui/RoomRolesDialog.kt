@@ -92,6 +92,9 @@ fun RoomRolesDialog(
     LaunchedEffect(accessToken, roomId) { reload() }
 
     AlertDialog(
+        icon = { JournalDialogLabel("Участники", false) },
+        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text("Роли и права комнаты") },
         text = {
@@ -207,6 +210,9 @@ fun RoomRolesDialog(
 
     memberToRemove?.let { member ->
         AlertDialog(
+            icon = { JournalDialogLabel("Изменение доступа", true) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { memberToRemove = null },
             title = { Text("Удалить участника?") },
             text = { Text("Участник потеряет доступ к этой комнате. Его аккаунт и личные моменты останутся.") },
@@ -245,7 +251,7 @@ private fun MemberRoleRow(
         if (canManage) {
             Box {
                 TextButton(onClick = onExpand) { Text("Назначить") }
-                DropdownMenu(expanded = expanded, onDismissRequest = onExpand) {
+                DropdownMenu(shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, expanded = expanded, onDismissRequest = onExpand) {
                     roles.forEach { role ->
                         DropdownMenuItem(text = { Text(role.name) }, onClick = { onAssign(role) })
                     }

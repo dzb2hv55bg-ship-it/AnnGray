@@ -117,9 +117,12 @@ internal fun ArchiveMomentPlayer(
     val player = remember(context) {
         ExoPlayer.Builder(context).setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true).build()
     }
-    val original = remember(file) { ru.momento.app.data.LocalMomentDatabase.originalOf(file).takeIf { it.isFile } }
+    val original by produceState<File?>(null, file) {
+        value = null
+        value = withContext(Dispatchers.IO) { ru.momento.app.data.LocalMomentDatabase.originalOf(file).takeIf { it.isFile } }
+    }
     var compare by remember(file) { mutableStateOf(false) }
-    val source = if (compare && original != null) original else file
+    val source = if (compare) original ?: file else file
     val advance by rememberUpdatedState(onEnded)
     var failedPath by remember(player) { mutableStateOf<String?>(null) }
     DisposableEffect(player, lifecycle) {
@@ -150,6 +153,9 @@ internal fun ArchiveMomentPlayer(
         player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
     AlertDialog(
+        icon = { JournalDialogLabel("Личный архив", false) },
+        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {

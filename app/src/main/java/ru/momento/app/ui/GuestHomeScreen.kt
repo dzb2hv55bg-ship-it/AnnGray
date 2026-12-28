@@ -28,6 +28,10 @@ internal fun GuestCatalog(search: Boolean, onRestricted: () -> Unit, onRecord: (
     val api = remember { MomentoApiClient() }
     LaunchedEffect(retry, searchQuery) {
         if (!BuildConfig.MOMENTO_API_CONFIGURED) {
+            if (!BuildConfig.DEBUG) {
+                rooms = emptyList()
+                return@LaunchedEffect
+            }
             // Demo catalog: lets guests explore the UI before a server exists.
             val q = searchQuery.trim()
             rooms = demoRooms().filter { q.isBlank() || it.name.contains(q, true) || it.description.contains(q, true) }
@@ -64,7 +68,11 @@ internal fun GuestCatalog(search: Boolean, onRestricted: () -> Unit, onRecord: (
             MomentoPrimaryAction("Записать личный момент", onRecord)
         }
         if (!BuildConfig.MOMENTO_API_CONFIGURED) {
-            Text("Демо-каталог", style = MaterialTheme.typography.labelLarge)
+            if (BuildConfig.DEBUG) Text("Демо-каталог", style = MaterialTheme.typography.labelLarge)
+            else {
+                MomentoEmptyState("☁", "Каталог недоступен", "Личные записи доступны в архиве на устройстве")
+                return@Column
+            }
         }
         PublicRooms(rooms, loading, unavailable, { retry++ }, onRestricted, search)
     }

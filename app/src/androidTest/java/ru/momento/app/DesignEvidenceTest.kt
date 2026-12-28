@@ -1,6 +1,12 @@
 package ru.momento.app
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import ru.momento.app.ui.*
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.dp
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -48,6 +54,12 @@ class DesignEvidenceTest {
                         "search" -> RoomSearchScreen(exampleRooms, {})
                         "birthday" -> ProfileBirthDate("example")
                         "consent" -> ConsentScreen({}, {})
+                        "archive" -> ArchiveScreen(PaddingValues(0.dp), emptyList(), null) {}
+                        "capsules" -> CapsulesScreen("", MomentoApiClient(), true)
+                        "tips" -> ShootingTipsScreen {}
+                        "changes" -> ChangelogScreen {}
+                        "plans" -> RuStoreSubscriptionScreen("", "isolated", MomentoApiClient()) {}
+                        "grades" -> MomentoFilterChips(MomentoFilter.FILM) {}
                         else -> LifeCalendarScreen(emptyList(), api = MomentoApiClient())
                     }
                 }
@@ -61,6 +73,12 @@ class DesignEvidenceTest {
             "search" to "Поиск",
             "birthday" to "Дата рождения",
             "consent" to "Согласие на обработку данных",
+            "archive" to "Мой архив",
+            "capsules" to "Капсулы времени",
+            "tips" to "Советы по съёмке",
+            "changes" to "Обновления",
+            "plans" to "Подписки MOMENTO",
+            "grades" to "Без фильтра",
             "calendar" to "Календарь жизни"
         )
         for (isDark in listOf(false, true)) {
@@ -71,14 +89,13 @@ class DesignEvidenceTest {
                 }
                 composeRule.onNodeWithText(heading).assertIsDisplayed()
                 composeRule.waitForIdle()
-                android.os.SystemClock.sleep(300)
-                captureDesign("$route-${if (isDark) "dark" else "light"}.png")
+                captureDesign("$route-${if (isDark) "dark" else "light"}.png", composeRule.onRoot().captureToImage().asAndroidBitmap())
             }
         }
     }
 }
 
-internal fun captureDesign(name: String) {
+internal fun captureDesign(name: String, frame: Bitmap? = null) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val directory = "/data/local/tmp/momento-design-audit"
     val output = "$directory/$name"
@@ -89,7 +106,7 @@ internal fun captureDesign(name: String) {
             .bufferedReader().use { it.readText().trim() }
     shell("mkdir -p $directory")
     val (stdout, stdin) = automation.executeShellCommandRw("dd of=$output")
-    val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+    val screenshot = frame ?: checkNotNull(instrumentation.uiAutomation.takeScreenshot())
     try {
         ParcelFileDescriptor.AutoCloseOutputStream(stdin).use {
             check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))

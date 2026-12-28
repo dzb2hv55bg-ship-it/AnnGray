@@ -61,6 +61,9 @@ fun RoomPinnedMomentsDialog(
     LaunchedEffect(accessToken,roomId) { reload() }
 
     AlertDialog(
+        icon = { JournalDialogLabel("Подборка комнаты", false) },
+        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest=onDismiss,
         title={Text("Закреплённые моменты")},
         text={

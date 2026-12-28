@@ -20,7 +20,7 @@ fun VideoAvatarSection(moments: List<LocalMoment>) {
     val chosen = eligible.firstOrNull { it.id == chosenId }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Живой видеоаватар", style = MaterialTheme.typography.titleLarge)
+        JournalHeading("Профиль", "Живой видеоаватар")
         Text("Выбери свой момент длительностью 2–5 секунд. Пока это только предпросмотр на этом устройстве.", style = MaterialTheme.typography.bodySmall)
         if (chosen != null) {
             key(chosen.id) {
@@ -42,6 +42,9 @@ fun VideoAvatarSection(moments: List<LocalMoment>) {
     }
     if (showPicker) {
         AlertDialog(
+            icon = { JournalDialogLabel("Видеоаватар", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { showPicker = false },
             title = { Text("Выбери момент") },
             text = {

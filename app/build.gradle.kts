@@ -55,8 +55,8 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 38
-        versionName = "0.55.0"
+        versionCode = 39
+        versionName = "0.56.0"
         buildConfigField("String", "MOMENTO_API_BASE_URL", "\"$escapedMomentoApiBaseUrl\"")
         buildConfigField("boolean", "MOMENTO_API_CONFIGURED", apiConfigured.toString())
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")

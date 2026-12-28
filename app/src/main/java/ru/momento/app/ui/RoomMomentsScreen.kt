@@ -231,7 +231,7 @@ fun RoomMomentsScreen(
                             runCatching { client.downloadCustomEmojiImage(token, emoji.id) }
                                 .getOrNull()?.let { loaded[emoji.id] = it }
                         }
-                        customEmojiBitmaps = loaded
+                        customEmojiBitmaps = customEmojiBitmaps + loaded
                     }
                 }
                 .onFailure { customEmojiError = it.message ?: "Не удалось загрузить эмодзи" }
@@ -249,7 +249,7 @@ fun RoomMomentsScreen(
                     runCatching { client.downloadCustomEmojiImage(token, emojiId) }
                         .getOrNull()?.let { loaded[emojiId] = it }
                 }
-                if (loaded.isNotEmpty()) customEmojiBitmaps = customEmojiBitmaps + loaded
+                if (loaded.isNotEmpty()) customEmojiBitmaps = (customEmojiBitmaps + loaded).entries.toList().takeLast(125).associate { it.key to it.value }
             }
         }
     }
@@ -257,7 +257,7 @@ fun RoomMomentsScreen(
     var showFilm by remember(room.id) { mutableStateOf(false) }
     var showPins by remember(room.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(room.name, style = MaterialTheme.typography.headlineSmall)
+        JournalHeading("Комната", room.name, "Моментов · ${links.size}")
         Text("${room.topic} · ${links.size} моментов · ${if (room.status == "DRAFT") "Черновик" else room.status}")
         Text("Только живая запись камерой. Моменты идут в хронологическом порядке. Публикация выполняется только по явному подтверждению.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -401,7 +401,8 @@ fun RoomMomentsScreen(
                 }
             }
             remoteError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            val localRemoteIds = links.mapNotNull { link -> moments.firstOrNull { it.id == link.momentId }?.remoteMomentId }.toSet()
+            val byId = remember(moments) { moments.associateBy { it.id } }
+            val localRemoteIds = links.mapNotNull { link -> byId[link.momentId]?.remoteMomentId }.toSet()
             val remoteOnlyMoments = remoteTimeline.filterNot { it.id in localRemoteIds }
             if (remoteOnlyMoments.isEmpty() && !remoteLoading && remoteError == null) {
                 Text("Новых серверных моментов пока нет.", style = MaterialTheme.typography.bodySmall,
@@ -494,7 +495,15 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
     LaunchedEffect(ordered.size) {
         index = index.coerceIn(0, (ordered.lastIndex).coerceAtLeast(0))
     }
-    val player = remember(context, room.id) { ExoPlayer.Builder(context).build() }
+    val player = remember(context, room.id) { ExoPlayer.Builder(context).setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true).build() }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, player) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) { playing = false; player.pause() }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -516,7 +525,7 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
         if (moment == null) player.clearMediaItems()
         else {
             val file = java.io.File(moment.localPath)
-            if (!file.isFile) { error = "Видео отсутствует на устройстве"; player.clearMediaItems() }
+            if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { file.isFile }) { error = "Видео отсутствует на устройстве"; player.clearMediaItems() }
             else {
                 player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
                 player.prepare()
@@ -529,7 +538,7 @@ fun RoomVlogPlayer(room: LocalSpace, moments: List<LocalMoment>, onBack: () -> U
         player.volume = if (muted) 0f else 1f
     }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(room.name, style = MaterialTheme.typography.titleLarge)
+        JournalHeading("Просмотр", room.name)
         Text("Момент ${if (ordered.isEmpty()) 0 else index + 1} из ${ordered.size}")
         if (ordered.isEmpty()) Text("В комнате пока нет доступных видео") else {
             AndroidView(
@@ -567,7 +576,7 @@ private fun RemoteMomentPlayerDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val player = remember(file.absolutePath) { ExoPlayer.Builder(context).build() }
+    val player = remember(file.absolutePath) { ExoPlayer.Builder(context).setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true).build() }
     DisposableEffect(player) {
         onDispose { player.release() }
     }
@@ -577,6 +586,9 @@ private fun RemoteMomentPlayerDialog(
         player.playWhenReady = true
     }
     AlertDialog(
+        icon = { JournalDialogLabel("Воспроизведение", false) },
+        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text(roomName) },
         text = {

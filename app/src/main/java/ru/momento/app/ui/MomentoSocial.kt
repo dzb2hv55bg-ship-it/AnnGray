@@ -132,9 +132,6 @@ object MomentoGalleryImport {
 }
 
 // ---------- 4) Camera filters ----------
-enum class MomentoFilter(val label: String) {
-    NONE("Без фильтра"), WARM("Тёплый"), MONO("Ч/Б"), VINTAGE("Винтаж")
-}
 
 @Composable
 fun MomentoFilterChips(selected: MomentoFilter, onSelect: (MomentoFilter) -> Unit) {

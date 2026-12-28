@@ -84,7 +84,7 @@ fun LifeCalendarScreen(
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MomentoScreenHeading("Календарь жизни", "Дней с моментами: ${calendarDays.size}")
+                JournalHeading("Дневник", "Календарь жизни", "Дней с моментами: ${calendarDays.size}")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LifePeriod.entries.forEach { option ->
                         FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })
@@ -95,8 +95,9 @@ fun LifeCalendarScreen(
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text("Не удалось синхронизировать календарь: $it", color = MaterialTheme.colorScheme.error) }
         if (calendarDays.isEmpty() && !loading) {
-            Text("В выбранном периоде пока нет моментов")
+            MomentoEmptyState("☀", "В выбранном периоде пока нет моментов", "Выбери другой период или запиши момент")
         } else {
+            val peak = calendarDays.maxOfOrNull { maxOf(it.localCount, it.accountCount) }?.coerceAtLeast(1) ?: 1
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(calendarDays, key = { it.day }) { entry ->
                     val date = runCatching { dayFormatter.parse(entry.day) }.getOrNull()
@@ -104,6 +105,10 @@ fun LifeCalendarScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(date?.let { displayFormatter.format(it) } ?: entry.day, style = MaterialTheme.typography.titleMedium)
+                            LinearProgressIndicator(
+                                progress = { maxOf(entry.localCount, entry.accountCount).toFloat() / peak },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Text("На устройстве: ${entry.localCount}")
                             if (accessToken.isNotBlank()) Text("В аккаунте: ${entry.accountCount}")
                         }

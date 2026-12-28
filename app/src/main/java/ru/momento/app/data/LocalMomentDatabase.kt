@@ -166,7 +166,6 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         val files = directory.listFiles().orEmpty()
         val pendingPattern = Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.pending")
         val finalPattern = Regex("moment_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.mp4")
-        val staleAfterMs = 24L * 60L * 60L * 1000L
         fun readDuration(file: File): Long? {
             if (!file.isFile || file.length() == 0L) return null
             val retriever = android.media.MediaMetadataRetriever()
@@ -179,20 +178,16 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         // CameraX writes to .pending until Finalize. A process can die after the
         // container is finalized but before the atomic rename, so validate and
         // promote recoverable pending files instead of deleting them on sight.
-        files.filter { it.isFile && pendingPattern.matches(it.name) }.forEach { pending ->
+        files.filter { pendingPattern.matches(it.name) && it.isFile }.forEach { pending ->
             val duration = readDuration(pending)?.let { CaptureDuration.canonicalDuration(it, MAX_DURATION_MS) }
             val finalFile = File(directory, pending.name.removeSuffix(".pending") + ".mp4")
             if (duration != null &&
                 !finalFile.exists() && pending.renameTo(finalFile)) {
                 if (runCatching { insertMoment(finalFile, duration, finalFile.lastModified()) }.isSuccess) recovered++
-            } else if (System.currentTimeMillis() - pending.lastModified() >= staleAfterMs) {
-                // Invalid/incomplete recordings are retained for a grace period
-                // to avoid deleting a file during transient metadata-read failures.
-                pending.delete()
             }
         }
 
-        files.filter { it.isFile && finalPattern.matches(it.name) && it.absolutePath !in indexed }
+        files.filter { finalPattern.matches(it.name) && it.absolutePath !in indexed && it.isFile }
             .forEach { file ->
                 val duration = readDuration(file)?.let { CaptureDuration.canonicalDuration(it, MAX_DURATION_MS) }
                 if (duration != null) {

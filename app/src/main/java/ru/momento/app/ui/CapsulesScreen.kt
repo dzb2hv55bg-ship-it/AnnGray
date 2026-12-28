@@ -42,6 +42,9 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient, guest: Boolean
     }
     pendingCancel?.let { capsule ->
         AlertDialog(
+            icon = { JournalDialogLabel("Подтверждение", true) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { pendingCancel = null },
             title = { Text("Отменить капсулу?") },
             text = { Text("Капсула будет отменена. Сам видеомомент останется в архиве.") },
@@ -57,25 +60,31 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient, guest: Boolean
             dismissButton = { TextButton(onClick = { pendingCancel = null }) { Text("Назад") } }
         )
     }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Капсула времени", style = MaterialTheme.typography.headlineSmall)
-        Text("Сохраняй короткие видеомоменты на будущее. Открытие — не раньше чем через год.")
-        Text("Создание капсул появится после синхронизации видео с сервером.", style = MaterialTheme.typography.bodySmall)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        OutlinedButton(onClick = { refresh++ }, enabled = !busy) { Text("Обновить") }
-        LocalCapsulesSection(store)
-        if (!busy && error == null && capsules.isEmpty()) Text("Пока нет капсул времени")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(capsules, key = { it.id }) { capsule ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (capsule.unlocked) "Капсула открыта" else "Капсула закрыта")
-                        Text("Дата открытия: ${capsule.releaseAt.take(10)}")
-                        if (!capsule.unlocked) {
-                            TextButton(onClick = { pendingCancel = capsule }, enabled = !busy) {
-                                Text("Отменить")
-                            }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                JournalHeading("В будущее", "Капсула времени")
+                Text("Сохраняй короткие видеомоменты на будущее. Открытие — не раньше чем через год.")
+                Text("Создание капсул появится после синхронизации видео с сервером.", style = MaterialTheme.typography.bodySmall)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                OutlinedButton(onClick = { refresh++ }, enabled = !busy) { Text("Обновить") }
+                LocalCapsulesSection(store)
+                if (!busy && error == null && capsules.isEmpty()) MomentoEmptyState("⌛", "Пока нет капсул времени", "Здесь появятся записи с датой открытия")
+            }
+        }
+        items(capsules, key = { it.id }) { capsule ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (capsule.unlocked) "Капсула открыта" else "Капсула закрыта")
+                    Text("Дата открытия: ${capsule.releaseAt.take(10)}")
+                    if (!capsule.unlocked) {
+                        TextButton(onClick = { pendingCancel = capsule }, enabled = !busy) {
+                            Text("Отменить")
                         }
                     }
                 }
@@ -92,7 +101,7 @@ private fun LocalCapsulesSection(store: LocalCapsuleStore) {
     val local = remember(refresh) { store.list(context) }
     var showCreate by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Локальные капсулы", style = MaterialTheme.typography.titleLarge)
+        JournalHeading("На устройстве", "Локальные капсулы")
         Text("Запечатай момент с устройства — откроется только в назначенную дату.",
             style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { showCreate = true }) { Text("+ Запечатать момент") }
@@ -130,6 +139,9 @@ private fun LocalCapsuleCreateDialog(store: LocalCapsuleStore, onDismiss: () -> 
     var title by remember { mutableStateOf("") }
     var years by remember { mutableStateOf(1f) }
     AlertDialog(
+        icon = { JournalDialogLabel("Доставка в будущее", false) },
+        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text("Новая капсула") },
         text = {

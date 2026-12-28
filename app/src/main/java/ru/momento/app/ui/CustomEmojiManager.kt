@@ -74,7 +74,8 @@ internal fun CustomEmojiManager(accessToken: String, apiClient: MomentoApiClient
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Кастомные эмодзи", style = MaterialTheme.typography.titleMedium)
+            JournalHeading("Реакции", "Кастомные эмодзи")
+            if (limit > 0) LinearProgressIndicator(progress = { (used.toFloat() / limit).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
             Text("Использовано: $used из $limit. Новые эмодзи появляются после проверки модератором.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(value = shortcode, onValueChange = { shortcode = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(32) },

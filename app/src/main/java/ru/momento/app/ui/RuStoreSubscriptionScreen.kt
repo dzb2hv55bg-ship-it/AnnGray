@@ -49,7 +49,7 @@ fun RuStoreSubscriptionScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var currentTier by remember { mutableStateOf("FREE") }
+    var currentTier by remember { mutableStateOf("") }
     var expiresAt by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var purchasing by remember { mutableStateOf<String?>(null) }
@@ -69,6 +69,11 @@ fun RuStoreSubscriptionScreen(
     }
 
     LaunchedEffect(accessToken) {
+        if (accessToken.isBlank()) {
+            loading = false
+            currentTier = ""
+            return@LaunchedEffect
+        }
         loading = true
         try {
             val entitlement = api.getMyEntitlement(accessToken)
@@ -170,48 +175,57 @@ fun RuStoreSubscriptionScreen(
             }
     }
 
-    Column(Modifier.fillMaxSize().padding(MomentoTokens.screenPadding)) {
-        TextButton(onClick = onBack) { Text("Назад в профиль") }
-        MomentoScreenHeading("Подписки MOMENTO", "Тариф и возможности аккаунта")
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Текущий тариф", style = MaterialTheme.typography.titleSmall)
-                Text(currentTier.replace('_', ' '), style = MaterialTheme.typography.headlineSmall)
-                if (expiresAt.isNotBlank()) Text("Действует до: $expiresAt", style = MaterialTheme.typography.bodySmall)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton(onClick = onBack) { Text("Назад в профиль") }
+                JournalHeading("RuStore", "Подписки MOMENTO", "Тариф и возможности аккаунта")
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Текущий тариф", style = MaterialTheme.typography.titleSmall)
+                        Text(currentTier.replace('_', ' ').ifBlank { if (accessToken.isBlank()) "Войди для проверки" else "Проверяем тариф" }, style = MaterialTheme.typography.headlineSmall)
+                        if (expiresAt.isNotBlank()) Text("Действует до: $expiresAt", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                TextButton(enabled = BuildConfig.RUSTORE_CONFIGURED && accessToken.isNotBlank() && purchasing == null, onClick = { restorePurchases() }, modifier = Modifier.fillMaxWidth()) { Text(if (purchasing == "RESTORE") "Проверяю покупки…" else "Восстановить покупки") }
+                if (!BuildConfig.RUSTORE_CONFIGURED) {
+                    Text(
+                        "В этой версии можно сравнить тарифы. Покупки через RuStore недоступны.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        TextButton(enabled = BuildConfig.RUSTORE_CONFIGURED && accessToken.isNotBlank() && purchasing == null, onClick = { restorePurchases() }, modifier = Modifier.fillMaxWidth()) { Text(if (purchasing == "RESTORE") "Проверяю покупки…" else "Восстановить покупки") }
-        if (!BuildConfig.RUSTORE_CONFIGURED) {
-            Text(
-                "Оплата пока не активирована: нужно зарегистрировать MOMENTO в RuStore Console, создать три товара-подписки и добавить Console ID и product ID в защищённые настройки сборки. До этого аккаунты остаются на бесплатном тарифе.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(plans, key = { it.tier }) { plan ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text(plan.title, style = MaterialTheme.typography.titleLarge)
-                            if (currentTier == plan.tier) Text("Активен", color = MaterialTheme.colorScheme.primary)
-                        }
-                        plan.highlights.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                        productPrices[plan.productId]?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
-                        Button(
-                            enabled = BuildConfig.RUSTORE_CONFIGURED && accessToken.isNotBlank() &&
-                                purchasing == null && currentTier != plan.tier,
-                            onClick = { startPurchase(plan) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (purchasing == plan.tier) "Открываю оплату…" else "Оформить в RuStore")
-                        }
+        items(plans, key = { it.tier }) { plan ->
+            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor =
+                    if (currentTier == plan.tier) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(plan.title, style = MaterialTheme.typography.titleLarge)
+                        if (currentTier == plan.tier) Text("Активен", color = MaterialTheme.colorScheme.primary)
+                    }
+                    plan.highlights.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                    productPrices[plan.productId]?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                    Button(
+                        enabled = BuildConfig.RUSTORE_CONFIGURED && accessToken.isNotBlank() &&
+                            purchasing == null && currentTier != plan.tier,
+                        onClick = { startPurchase(plan) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (purchasing == plan.tier) "Открываю оплату…" else "Оформить в RuStore")
                     }
                 }
             }

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -336,5 +337,32 @@ internal fun OrbitCover(emoji: String, title: String, modifier: Modifier = Modif
             .padding(5.dp).clip(CircleShape), title.hashCode()
     ) {
         Text(emoji.ifBlank { title.trim().take(1).uppercase() }, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** Section label remains readable without artwork, colour or motion. */
+@Composable
+internal fun JournalHeading(section: String, title: String, detail: String? = null) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(18.dp, 5.dp).background(colors.primary, CircleShape))
+            Text(section, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        }
+        Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+    }
+}
+
+@Composable
+internal fun JournalDialogLabel(label: String, destructive: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        color = if (destructive) colors.errorContainer else colors.primaryContainer,
+        contentColor = if (destructive) colors.onErrorContainer else colors.onPrimaryContainer,
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Text(label, Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }

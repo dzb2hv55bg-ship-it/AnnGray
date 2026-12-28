@@ -78,7 +78,7 @@ fun SafetyModerationScreen(accessToken: String, api: MomentoApiClient, onBack: (
     Column(Modifier.fillMaxSize().padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("Назад в профиль") }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Модерация безопасности", style = MaterialTheme.typography.titleLarge)
+            JournalHeading("Безопасность", "Модерация безопасности")
             Text("Очередь жалоб MOMENTO", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -108,6 +108,9 @@ fun SafetyModerationScreen(accessToken: String, api: MomentoApiClient, onBack: (
 
     confirm?.let { (reportId, decision) ->
         AlertDialog(
+            icon = { JournalDialogLabel("Решение модератора", true) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (busyId == null) confirm = null },
             title = { Text(if (decision == "RESOLVED") "Закрыть жалобу?" else "Отклонить жалобу?") },
             text = { Text("Действие будет записано в журнале модерации.") },

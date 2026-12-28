@@ -24,8 +24,8 @@ fun ShootingTipsScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { TextButton(onClick = onBack) { Text("← Назад") } }
-            item { MomentoSectionTitle("Советы по съёмке", "Шесть правил хорошего момента") }
+            item { TextButton(onClick = onBack) { Text("Назад") } }
+            item { JournalHeading("MOMENTO", "Советы по съёмке", "Шесть правил хорошего момента") }
             items(tips.size) { i ->
                 val (title, body, icon) = tips[i]
                 Card(shape = androidx.compose.foundation.shape.RoundedCornerShape(MomentoTokens.cardRadius),
@@ -49,6 +49,7 @@ fun ShootingTipsScreen(onBack: () -> Unit) {
 @Composable
 fun ChangelogScreen(onBack: () -> Unit) {
     val entries = listOf(
+        "Фильтры 35 мм, Холодный и Дымка. Оригинал можно посмотреть в архиве." to "0.56.0",
         "Гостевой режим: запись и архив без регистрации — моменты хранятся на устройстве" to "25.12.2026",
         "Статистика месяца в профиле: клипы, активные дни и секунды за 30 дней" to "25.12.2026",
         "Советы по съёмке: шесть правил настоящего момента" to "25.12.2026",
@@ -62,8 +63,8 @@ fun ChangelogScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { TextButton(onClick = onBack) { Text("← Назад") } }
-            item { MomentoSectionTitle("Что изменилось", "История обновлений MOMENTO") }
+            item { TextButton(onClick = onBack) { Text("Назад") } }
+            item { JournalHeading("MOMENTO", "Обновления", "Что изменилось в приложении") }
             items(entries.size) { i ->
                 val (text, date) = entries[i]
                 Card(shape = androidx.compose.foundation.shape.RoundedCornerShape(MomentoTokens.cardRadius),

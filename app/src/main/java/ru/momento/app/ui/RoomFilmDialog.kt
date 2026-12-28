@@ -104,6 +104,9 @@ fun RoomFilmDialog(
     LaunchedEffect(accessToken,roomId) { reload() }
 
     AlertDialog(
+        icon = { JournalDialogLabel("Монтаж", false) },
+        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text("Общий фильм комнаты") },
         text = {

@@ -13,8 +13,8 @@ fi
 if (( status == 0 )); then
   shopt -s nullglob
   screenshots=(design-audit/*-light.png design-audit/*-dark.png)
-  if (( ${#screenshots[@]} != 16 )); then
-    echo "Expected 16 screenshots, collected ${#screenshots[@]}" >&2
+  if (( ${#screenshots[@]} != 28 )); then
+    echo "Expected 28 screenshots, collected ${#screenshots[@]}" >&2
     exit 1
   fi
 fi

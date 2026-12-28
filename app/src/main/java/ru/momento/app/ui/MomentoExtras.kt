@@ -211,21 +211,19 @@ object MomentoFilterExporter {
         )
 
         try {
-            val effects = androidx.media3.effect.Presentation.createForHeight(1280)
-            val rgb: androidx.media3.effect.GlEffect = when (filter) {
-                MomentoFilter.WARM -> androidx.media3.effect.RgbAdjustment.Builder()
-                    .setRedScale(1.12f).setGreenScale(1.05f).build()
-                MomentoFilter.MONO -> androidx.media3.effect.RgbFilter.createGrayscaleFilter()
-                MomentoFilter.VINTAGE -> androidx.media3.effect.HslAdjustment.Builder()
-                    .adjustSaturation(-30f).build()
-                MomentoFilter.NONE -> return@withContext input
+            val coefficients = filter.glMatrix()
+            val rgb = object : androidx.media3.effect.RgbMatrix {
+                override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
+                    require(!useHdr) { "Only SDR grading is supported" }
+                    return coefficients
+                }
             }
             val edited = androidx.media3.transformer.EditedMediaItem.Builder(
                 androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(input))
             ).setEffects(
                 androidx.media3.transformer.Effects(
                     emptyList<androidx.media3.common.audio.AudioProcessor>(),
-                    listOf<androidx.media3.common.Effect>(rgb, effects)
+                    listOf<androidx.media3.common.Effect>(rgb)
                 )
             ).build()
             val composition = androidx.media3.transformer.Composition.Builder(
@@ -253,6 +251,11 @@ object MomentoFilterExporter {
                         }
                     }
                         val transformer = androidx.media3.transformer.Transformer.Builder(context.applicationContext)
+                            .setVideoFrameProcessorFactory(
+                                androidx.media3.effect.DefaultVideoFrameProcessor.Factory.Builder()
+                                    .setSdrWorkingColorSpace(androidx.media3.effect.DefaultVideoFrameProcessor.WORKING_COLOR_SPACE_ORIGINAL)
+                                    .build()
+                            )
                             .build().also { it.addListener(listener) }
                         continuation.invokeOnCancellation {
                             android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -285,7 +288,7 @@ private fun QuietHour(label: String, value: Int, select: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }) { Text("$label $value:00") }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, expanded = expanded, onDismissRequest = { expanded = false }) {
             for (hour in 0..23) {
                 DropdownMenuItem(text = { Text("$hour:00") }, onClick = {
                     expanded = false

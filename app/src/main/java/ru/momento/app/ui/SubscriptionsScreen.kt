@@ -11,7 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import java.security.MessageDigest
+import kotlinx.coroutines.awaitCancellation
 import ru.momento.app.network.MomentoApiException
 import java.io.File
 import androidx.compose.foundation.lazy.LazyColumn
@@ -121,7 +121,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         } finally { loading = false }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = MomentoTokens.screenPadding)) {
-        MomentoScreenHeading("Подписки", "Обновления комнат и авторов")
+        JournalHeading("Лента", "Подписки", "Обновления комнат и авторов")
         OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Найти комнаты и авторов") }, singleLine = true)
         MomentoInterestChips(selectedInterest, { selectedInterest = it; if (it != null) search = it else if (search in momentoInterests) search = "" })
@@ -385,6 +385,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     if (selectedProfileId != null) {
         val profile = selectedProfile
         AlertDialog(
+            icon = { JournalDialogLabel("Автор", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { selectedProfileId = null; selectedProfile = null; profileError = null },
             title = { Text(profile?.optString("displayName").orEmpty().ifBlank { "Профиль MOMENTO" }) },
             text = {
@@ -417,6 +420,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     }
     blockConfirmId?.let { targetId ->
         AlertDialog(
+            icon = { JournalDialogLabel("Безопасность", true) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (!safetyActionBusy) blockConfirmId = null },
             title = { Text("Заблокировать пользователя?") },
             text = { Text("Пользователь не сможет взаимодействовать с тобой в MOMENTO. Его публичный профиль и контент будут скрыты.") },
@@ -449,6 +455,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             "OTHER" to "Другое"
         )
         AlertDialog(
+            icon = { JournalDialogLabel("Модерация", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (!safetyActionBusy) reportTargetId = null },
             title = { Text("Причина жалобы") },
             text = {
@@ -479,7 +488,11 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         )
     }
     profileActionMessage?.let { message ->
-        AlertDialog(onDismissRequest = { profileActionMessage = null }, title = { Text("MOMENTO") },
+        AlertDialog(
+            icon = { JournalDialogLabel("Профиль", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+            onDismissRequest = { profileActionMessage = null }, title = { Text("MOMENTO") },
             text = { Text(message) }, confirmButton = { TextButton(onClick = { profileActionMessage = null }) { Text("Хорошо") } })
     }
 }
@@ -505,10 +518,18 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     var videoRetry by remember(roomId) { mutableIntStateOf(0) }
     var videoError by remember(roomId) { mutableStateOf<String?>(null) }
     var videoProgress by remember(roomId) { mutableIntStateOf(0) }
-    val player = remember(context, roomId) { ExoPlayer.Builder(context).build() }
+    val player = remember(context, roomId) { ExoPlayer.Builder(context).setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true).build() }
     // The player listener outlives individual recompositions; read the latest timeline state.
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
     val latestLastIndex by rememberUpdatedState(moments.lastIndex)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, player) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) { paused = true; player.pause() }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -522,9 +543,6 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         onDispose {
             player.removeListener(listener)
             player.release()
-            // Server video cache is temporary; never leave private clips on disk after viewing.
-            context.cacheDir.listFiles()?.filter { it.name.startsWith("momento_") && it.name.endsWith(".mp4") }
-                ?.forEach { it.delete() }
         }
     }
     LaunchedEffect(paused, muted, player) {
@@ -538,23 +556,24 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         videoError = null
         videoProgress = 0
         val selected = moments.getOrNull(currentIndex) ?: return@LaunchedEffect
-        // Never share cached private video across accounts. The token itself is not logged or stored.
-        val identity = if (accessToken.isBlank()) "guest" else MessageDigest.getInstance("SHA-256")
-            .digest(accessToken.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
-        val file = File(context.cacheDir, "momento_${identity}_${selected.id}.mp4")
+        // A unique short-lived path per playback. Always reauthorize before use.
+        val file = File(context.cacheDir, "momento_${java.util.UUID.randomUUID()}.mp4")
         try {
-            // Always reauthorize server videos, including previously cached private videos.
-            // Offline playback of private server content is deliberately disabled.
-            file.delete()
             videoProgress = 0
             cachedVideo = api.downloadMomentVideo(accessToken, selected.id, file) { percent -> videoProgress = percent }
             player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
             player.prepare()
-            player.playWhenReady = !paused
-        }
-        catch (e: Exception) {
+            player.playWhenReady = !paused && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            awaitCancellation()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
             videoError = if (e is MomentoApiException && e.statusCode == 401) "Сессия истекла. Войди снова"
                 else e.message ?: "Не удалось получить видео"
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                file.delete()
+            }
         }
     }
     LaunchedEffect(roomId, retry) {
@@ -566,7 +585,7 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         TextButton(onClick = onBack) { Text(if (accessToken.isBlank()) "Назад к комнатам" else "Назад к подпискам") }
-        MomentoScreenHeading("Моменты комнаты")
+        JournalHeading("Подписки", "Моменты комнаты")
         TextButton(onClick = { reportTargetType = "targetSpaceId"; reportTargetId = roomId }) { Text("Пожаловаться на комнату") }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { MomentoStatePanel("Не удалось получить влог", it, "Повторить", { retry++ }, isError = true) }
@@ -615,7 +634,11 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         }
     }
     reportMessage?.let { message ->
-        AlertDialog(onDismissRequest = { reportMessage = null }, title = { Text(if (reportFailed) "Не удалось отправить жалобу" else "Жалоба отправлена") },
+        AlertDialog(
+            icon = { JournalDialogLabel("Обращение", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+            onDismissRequest = { reportMessage = null }, title = { Text(if (reportFailed) "Не удалось отправить жалобу" else "Жалоба отправлена") },
             text = { Text(message) }, confirmButton = { TextButton(onClick = { reportMessage = null; reportFailed = false }) { Text("Хорошо") } })
     }
     val targetType = reportTargetType
@@ -630,6 +653,9 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
             "OTHER" to "Другое"
         )
         AlertDialog(
+            icon = { JournalDialogLabel("Модерация", false) },
+            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (!reportBusy) { reportTargetType = null; reportTargetId = null } },
             title = { Text("Причина жалобы") },
             text = {
