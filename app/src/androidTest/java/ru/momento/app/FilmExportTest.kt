@@ -63,6 +63,12 @@ class FilmExportTest {
         try {
             val bytes = instrumentation.context.assets.open("grade-portrait.mp4").use { it.readBytes() }
             source.writeBytes(bytes)
+            val input = MediaMetadataRetriever()
+            try {
+                input.setDataSource(source.path)
+                val rotation = input.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                check(rotation == "90" || rotation == "270") { "Expected quarter-turn fixture, got $rotation" }
+            } finally { input.release() }
             val output = runBlocking { MomentoFilterExporter.apply(context, source, MomentoFilter.FILM) }
             val reader = MediaMetadataRetriever()
             try {
