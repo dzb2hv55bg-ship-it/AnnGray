@@ -29,7 +29,7 @@ jobs:
         if: matrix.version == 'before'
         run: |
           cp "$RUNNER_TEMP/proguard-rules.pro" app/
-          sed -i '/isMinifyEnabled = true/a\            proguardFiles("proguard-rules.pro")' app/build.gradle.kts
+          sed -i '/isMinifyEnabled = true/a\            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")' app/build.gradle.kts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
