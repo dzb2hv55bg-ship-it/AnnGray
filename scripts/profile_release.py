@@ -20,23 +20,33 @@ if os.getenv("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu").s
     raise RuntimeError("Only isolated CI emulators are allowed")
 if app in shell("pm", "list", "packages"):
     raise RuntimeError("Existing installation detected")
+# Wait for the first boot broadcasts, package compilation and launcher setup.
+time.sleep(40)
+shell("wm", "dismiss-keyguard")
 adb("install", "profile.apk")
 for permission in ["CAMERA", "RECORD_AUDIO"]:
     shell("pm", "grant", app, "android.permission." + permission)
-launch = shell("am", "start", "-W", "-n", app + "/.MainActivity")
+time.sleep(5)
+launch = shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
+               "-c", "android.intent.category.LAUNCHER", "-n", app + "/.MainActivity")
 Path("profile-start.txt").write_text(launch)
 
 
 def bounds(label):
-    for _ in range(8):
+    for _ in range(10):
         if "dumped" not in shell("uiautomator", "dump", "/data/local/tmp/profile.xml"):
             time.sleep(1)
             continue
         tree = ElementTree.fromstring(shell("cat", "/data/local/tmp/profile.xml"))
-        for node in reversed(list(tree.iter("node"))):
+        candidates = []
+        for node in tree.iter("node"):
             if node.get("package") == app and label in [node.get("text"), node.get("content-desc")]:
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-                return str((x1+x2)//2), str((y1+y2)//2)
+                candidates.append(((y1+y2)//2, (x1+x2)//2))
+        if candidates:
+            y, x = max(candidates)
+            return str(x), str(y)
+        time.sleep(1)
     raise RuntimeError("Missing accessibility label " + label)
 
 
@@ -64,3 +74,8 @@ try:
     Path("profile-camera.txt").write_text(shell("dumpsys", "meminfo", app))
 finally:
     snapshot("end")
+    # Only the synthetic QA emulator is in scope. Never collect generic application logs.
+    crash = shell("logcat", "-b", "crash", "-d", "-t", "150", "-v", "brief")
+    if app in crash:
+        Path("profile-crash.txt").write_text(crash)
+        raise RuntimeError("Crash during release profile")

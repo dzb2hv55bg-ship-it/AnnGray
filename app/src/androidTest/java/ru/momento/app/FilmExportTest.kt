@@ -55,4 +55,27 @@ class FilmExportTest {
             }
         } finally { source.delete() }
     }
+
+    @Test fun rotatedClipStaysPortrait() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("rotated", ".mp4", context.cacheDir)
+        try {
+            val bytes = instrumentation.context.assets.open("grade-portrait.mp4").use { it.readBytes() }
+            source.writeBytes(bytes)
+            val output = runBlocking { MomentoFilterExporter.apply(context, source, MomentoFilter.FILM) }
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(output.path)
+                val image = checkNotNull(reader.getFrameAtTime(500000L))
+                try {
+                    check(image.width == 240 && image.height == 320) { "Portrait became ${image.width}x${image.height}" }
+                    check(source.readBytes().contentEquals(bytes))
+                } finally { image.recycle() }
+            } finally {
+                reader.release()
+                if (source != output) output.delete()
+            }
+        } finally { source.delete() }
+    }
 }

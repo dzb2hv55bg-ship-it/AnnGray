@@ -252,6 +252,7 @@ fun CameraScreen(
                                         errorMessage = "Видео не прошло проверку длительности. Попробуй записать ещё раз."
                                         return@launch
                                     }
+                                    var applied = false
                                     val savedDuration = if (filterForRecording != MomentoFilter.NONE) {
                                         try {
                                             val filtered = MomentoFilterExporter.apply(context, finalOutput, filterForRecording)
@@ -261,6 +262,7 @@ fun CameraScreen(
                                                     if (filteredDuration != null) {
                                                         preserveOriginal(finalOutput)
                                                         publishMomentoFileAtomically(filtered, finalOutput)
+                                                        applied = true
                                                     }
                                                     filteredDuration ?: duration
                                                 } finally {
@@ -273,6 +275,9 @@ fun CameraScreen(
                                             duration
                                         }
                                     } else duration
+                                    if (!applied && filterForRecording != MomentoFilter.NONE) {
+                                        android.widget.Toast.makeText(context, "Не удалось применить фильтр. Сохранён оригинал.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
                                     onSaved(finalOutput, savedDuration)
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
