@@ -97,6 +97,7 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
+            proguardFiles("proguard-rules.pro")
             isShrinkResources = true
             if (!providers.environmentVariable("MOMENTO_KEYSTORE").orNull.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("momentoRelease")

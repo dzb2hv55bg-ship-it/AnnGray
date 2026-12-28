@@ -19,12 +19,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - run: cp scripts/profile_release.py "$RUNNER_TEMP/"
+      - run: cp scripts/profile_release.py app/proguard-rules.pro "$RUNNER_TEMP/"
       - uses: actions/checkout@v4
         if: matrix.version == 'before'
         with:
           ref: 3d6c48ed6c014710c256a5b51ba4a9507717f537
           persist-credentials: false
+      - name: Apply only the Room startup fix to the historical comparison
+        if: matrix.version == 'before'
+        run: |
+          cp "$RUNNER_TEMP/proguard-rules.pro" app/
+          sed -i '/isMinifyEnabled = true/a\            proguardFiles("proguard-rules.pro")' app/build.gradle.kts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,6 +39,7 @@ jobs:
         run: |
           bash scripts/restore_gradle_wrapper.sh
           git rev-parse HEAD > revision.txt
+          git diff -- app/build.gradle.kts >> revision.txt
           export LINT_PRINT_STACKTRACE=true
           flags=(--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace)
           ./gradlew :app:lintVitalAnalyzeRelease --rerun :app:lintVitalRelease "${flags[@]}"
