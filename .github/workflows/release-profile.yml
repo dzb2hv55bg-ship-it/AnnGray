@@ -19,7 +19,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - run: cp scripts/profile_release.py "$RUNNER_TEMP/"
+      - name: Extract only the offline catalog adapter for the historical build
+        if: matrix.version == 'before'
+        run: |
+          adapter=c533b1870dc103754bf4f109e5aa24e70b4dd053
+          git diff "$adapter^" "$adapter" -- app > "$RUNNER_TEMP/offline.patch"
       - uses: actions/checkout@v4
         if: matrix.version == 'before'
         with:
@@ -34,7 +40,11 @@ jobs:
         run: |
           bash scripts/restore_gradle_wrapper.sh
           git rev-parse HEAD > revision.txt
-          git diff -- app/build.gradle.kts >> revision.txt
+          if [[ "${{ matrix.version }}" == before ]]; then
+            git apply --index "$RUNNER_TEMP/offline.patch"
+            echo "Plus offline billing adapter c533b1870dc103754bf4f109e5aa24e70b4dd053" >> revision.txt
+            git diff --cached --stat >> revision.txt
+          fi
           export LINT_PRINT_STACKTRACE=true
           flags=(--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace)
           ./gradlew :app:lintVitalAnalyzeRelease --rerun :app:lintVitalRelease "${flags[@]}"
