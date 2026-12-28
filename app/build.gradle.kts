@@ -54,9 +54,9 @@ android {
     sourceSets.getByName("main") {
         kotlin.srcDir("src/$billingSource/kotlin")
     }
-    if (offlineCatalog) {
+    if (!offlineCatalog) {
         listOf("release", "debug").forEach { variant ->
-            sourceSets.getByName(variant).manifest.srcFile("src/preview/AndroidManifest.xml")
+            sourceSets.getByName(variant).manifest.srcFile("src/store/AndroidManifest.xml")
         }
     }
     namespace = "ru.momento.app"
