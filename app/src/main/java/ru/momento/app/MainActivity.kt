@@ -9,7 +9,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import ru.rustore.sdk.pay.RuStorePayClient
+import ru.momento.app.ui.handlePayment
 import ru.momento.app.ui.MomentoApp
 import ru.momento.app.ui.theme.MomentoTheme
 
@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (BuildConfig.RUSTORE_CONFIGURED) {
-            runCatching { RuStorePayClient.instance.getIntentInteractor().proceedIntent(intent) }
+            runCatching { handlePayment(intent) }
         }
         if (intent.hasExtra("deep_link") || intent.hasExtra("record_room_id") || (intent.data?.scheme == "momento" && intent.data?.host == "invite")) recreate()
     }
@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (BuildConfig.RUSTORE_CONFIGURED && savedInstanceState == null) {
-            runCatching { RuStorePayClient.instance.getIntentInteractor().proceedIntent(intent) }
+            runCatching { handlePayment(intent) }
         }
         val appearance = getSharedPreferences("appearance", MODE_PRIVATE)
         setContent {

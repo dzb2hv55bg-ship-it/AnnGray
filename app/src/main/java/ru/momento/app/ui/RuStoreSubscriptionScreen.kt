@@ -16,30 +16,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import ru.momento.app.BuildConfig
 import ru.momento.app.network.MomentoApiClient
-import ru.rustore.sdk.pay.RuStorePayClient
-import ru.rustore.sdk.pay.model.ProductPurchaseParams
-import ru.rustore.sdk.pay.model.AcknowledgementState
-import ru.rustore.sdk.pay.model.AppUserId
-import ru.rustore.sdk.pay.model.ProductId
-import ru.rustore.sdk.pay.model.SubscriptionPurchase
-
-private data class MomentoPlan(
+internal data class MomentoPlan(
     val tier: String,
     val title: String,
     val productId: String,
     val highlights: List<String>
 )
+
+internal abstract class SubscriptionState {
+    var currentTier by mutableStateOf("")
+    var expiresAt by mutableStateOf("")
+    var loading by mutableStateOf(false)
+    var purchasing by mutableStateOf<String?>(null)
+    var error by mutableStateOf<String?>(null)
+    var message by mutableStateOf<String?>(null)
+    var productPrices by mutableStateOf<Map<String, String>>(emptyMap())
+
+    abstract fun restorePurchases()
+    abstract fun startPurchase(plan: MomentoPlan)
+}
 
 @Composable
 fun RuStoreSubscriptionScreen(
@@ -48,15 +51,6 @@ fun RuStoreSubscriptionScreen(
     api: MomentoApiClient,
     onBack: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    var currentTier by remember { mutableStateOf("") }
-    var expiresAt by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
-    var purchasing by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var productPrices by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-
     val plans = remember {
         listOf(
             MomentoPlan("PLUS", "Plus", BuildConfig.RUSTORE_PRODUCT_PLUS_ID,
@@ -68,113 +62,18 @@ fun RuStoreSubscriptionScreen(
         )
     }
 
-    LaunchedEffect(accessToken) {
-        if (accessToken.isBlank()) {
-            loading = false
-            currentTier = ""
-            return@LaunchedEffect
-        }
-        loading = true
-        try {
-            val entitlement = api.getMyEntitlement(accessToken)
-            currentTier = entitlement.optString("tier", "FREE")
-            expiresAt = entitlement.optString("expiresAt")
-            if (BuildConfig.RUSTORE_CONFIGURED) {
-                val productIds = plans.map { it.productId }.filter { it.isNotBlank() }.map { ProductId(it) }
-                if (productIds.isNotEmpty()) {
-                    RuStorePayClient.instance.getProductInteractor().getProducts(productsId = productIds)
-                        .addOnSuccessListener { products -> productPrices = products.associate { it.productId.value to it.amountLabel.value } }
-                }
-            }
-            error = null
-        } catch (failure: Exception) {
-            error = failure.message ?: "Не удалось загрузить текущий тариф"
-        } finally { loading = false }
+    val state = rememberSubscriptionState(accessToken, accountId, api, plans)
+    with(state) {
+        SubscriptionContent(accessToken, plans, onBack)
     }
+}
 
-    fun restorePurchases() {
-        if (purchasing != null || !BuildConfig.RUSTORE_CONFIGURED) return
-        purchasing = "RESTORE"
-        error = null
-        message = null
-        RuStorePayClient.instance.getPurchaseInteractor().getPurchases()
-            .addOnSuccessListener { purchases ->
-                val validProducts = plans.map { it.productId }.filter { it.isNotBlank() }.toSet()
-                val subscription = purchases.filterIsInstance<SubscriptionPurchase>()
-                    .filter { it.productId.value in validProducts && it.status.name == "ACTIVE" }
-                    .maxByOrNull { it.expirationDate?.time ?: 0L }
-                if (subscription == null) {
-                    purchasing = null
-                    message = "Активных покупок MOMENTO в RuStore не найдено."
-                } else {
-                    scope.launch {
-                        try {
-                            api.validateRustoreSubscription(accessToken, subscription.productId.value, subscription.purchaseId.value)
-                            val entitlement = api.getMyEntitlement(accessToken)
-                            currentTier = entitlement.optString("tier", "FREE")
-                            expiresAt = entitlement.optString("expiresAt")
-                            RuStorePayClient.instance.getPurchaseInteractor().updateAcknowledgementState(
-                                purchaseId = subscription.purchaseId,
-                                state = AcknowledgementState.ACKNOWLEDGED,
-                                developerPayload = null
-                            ).addOnFailureListener { }
-                            message = "Подписка восстановлена и повторно проверена сервером."
-                        } catch (failure: Exception) {
-                            error = failure.message ?: "Не удалось восстановить подписку через сервер"
-                        } finally { purchasing = null }
-                    }
-                }
-            }
-            .addOnFailureListener { failure ->
-                purchasing = null
-                error = failure.message ?: "RuStore не смог получить список покупок"
-            }
-    }
-
-    fun startPurchase(plan: MomentoPlan) {
-        if (!BuildConfig.RUSTORE_CONFIGURED || purchasing != null || plan.productId.isBlank()) return
-        purchasing = plan.tier
-        error = null
-        message = null
-        val params = ProductPurchaseParams(
-            productId = ProductId(plan.productId),
-            quantity = null,
-            orderId = null,
-            developerPayload = null,
-            appUserId = AppUserId(accountId),
-            appUserEmail = null
-        )
-        RuStorePayClient.instance.getPurchaseInteractor()
-            .purchase(params = params)
-            .addOnSuccessListener { result ->
-                if (result.productType.name != "SUBSCRIPTION") {
-                    purchasing = null
-                    error = "В RuStore Console для этого товара выбран неверный тип. Нужна подписка."
-                } else {
-                    scope.launch {
-                        try {
-                            api.validateRustoreSubscription(accessToken, result.productId.value, result.purchaseId.value)
-                            val entitlement = api.getMyEntitlement(accessToken)
-                            currentTier = entitlement.optString("tier", "FREE")
-                            expiresAt = entitlement.optString("expiresAt")
-                            RuStorePayClient.instance.getPurchaseInteractor().updateAcknowledgementState(
-                                purchaseId = result.purchaseId,
-                                state = AcknowledgementState.ACKNOWLEDGED,
-                                developerPayload = null
-                            ).addOnFailureListener { }
-                            message = "Покупка проверена сервером. Тариф активирован."
-                        } catch (failure: Exception) {
-                            error = failure.message ?: "Платёж прошёл, но серверная проверка не завершилась. Повтори восстановление позже."
-                        } finally { purchasing = null }
-                    }
-                }
-            }
-            .addOnFailureListener { failure ->
-                purchasing = null
-                error = failure.message ?: "Не удалось завершить оплату"
-            }
-    }
-
+@Composable
+private fun SubscriptionState.SubscriptionContent(
+    accessToken: String,
+    plans: List<MomentoPlan>,
+    onBack: () -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),

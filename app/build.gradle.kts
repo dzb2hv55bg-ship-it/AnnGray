@@ -46,7 +46,19 @@ val escapedMomentoApiBaseUrl = momentoApiBaseUrl
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
 
+val offlineCatalog = allowOfflinePreview && !requireLiveAuth && !apiConfigured &&
+    listOf(rustoreConsoleAppId, rustorePlusProductId, rustoreProProductId, rustoreProMaxProductId).all { it.isBlank() }
+val billingSource = if (offlineCatalog) "preview" else "store"
+
 android {
+    sourceSets.getByName("main") {
+        kotlin.srcDir("src/$billingSource/kotlin")
+    }
+    if (offlineCatalog) {
+        listOf("release", "debug").forEach { variant ->
+            sourceSets.getByName(variant).manifest.srcFile("src/preview/AndroidManifest.xml")
+        }
+    }
     namespace = "ru.momento.app"
     compileSdk = 37
 
@@ -145,8 +157,10 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.8.0")
     // FCM push notifications; initialized manually from BuildConfig, no google-services.json needed at build time.
     implementation("com.google.firebase:firebase-messaging:24.1.0")
-    implementation(platform("ru.rustore.sdk:bom:2026.12.01"))
-    implementation("ru.rustore.sdk:pay")
+    if (!offlineCatalog) {
+        implementation(platform("ru.rustore.sdk:bom:2026.12.01"))
+        implementation("ru.rustore.sdk:pay")
+    }
     implementation("androidx.media3:media3-effect:1.8.0")
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.camera.view)
