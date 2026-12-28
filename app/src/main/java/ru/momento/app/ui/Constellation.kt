@@ -71,7 +71,9 @@ internal fun Planetarium(scene: SkyScene, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val light = colors.background.luminance() > .5f
     val ink = colors.primary
-    Box(modifier.drawWithCache {
+    // Keep the decorative paths in one bounded layer during tab transitions.
+    // Avoid caching the full viewport or allocating a bitmap per room.
+    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         val center = Offset(size.width / 2f, size.height / 2f)
         val r = size.minDimension * .27f
         val planet = Brush.linearGradient(

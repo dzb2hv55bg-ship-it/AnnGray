@@ -11,12 +11,13 @@ if adb shell test -d /data/local/tmp/momento-design-audit; then
   adb pull /data/local/tmp/momento-design-audit/. design-audit
 fi
 if (( status == 0 )); then
-  shopt -s nullglob
-  screenshots=(design-audit/*-light.png design-audit/*-dark.png)
-  if (( ${#screenshots[@]} != 28 )); then
-    echo "Expected 28 screenshots, collected ${#screenshots[@]}" >&2
-    exit 1
-  fi
+  routes=(detail avatar rooms empty create mine search birthday consent archive capsules tips changes plans grades calendar)
+  for route in "${routes[@]}"; do
+    for theme in light dark; do
+      file="design-audit/$route-$theme.png"
+      [[ -s "$file" ]] || { echo "Missing $file" >&2; exit 1; }
+    done
+  done
 fi
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   bash scripts/capture_constellation.sh || status=$?

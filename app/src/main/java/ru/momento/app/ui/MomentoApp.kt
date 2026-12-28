@@ -193,11 +193,14 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     }
     // Fail closed until /auth/me verifies which account owns the local archive.
     val appContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(authSession?.accessToken) {
+    var verificationAttempt by remember { mutableStateOf(0) }
+    var checkingIdentity by remember { mutableStateOf(false) }
+    LaunchedEffect(authSession?.accessToken, verificationAttempt) {
         ru.momento.app.data.PushTokenStore.detach()
         val token = authSession?.accessToken ?: return@LaunchedEffect
         // A cached, server-verified identity permits offline use of this account's archive.
         // Never replace it with an unverified JWT claim or a different server identity.
+        checkingIdentity = true
         val verified = withContext(Dispatchers.IO) {
             runCatching { authClient.authenticatedUserId(token) }.getOrNull()
         }
@@ -214,10 +217,25 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                 ru.momento.app.data.PushTokenStore.attach(appContext, token)
             }
         }
+        checkingIdentity = false
     }
     if (verifiedAccountId == null && !localMode) {
-        Text("Для первого входа в архив нужен интернет. После подтверждения аккаунта архив будет доступен офлайн.",
-            modifier = Modifier.padding(24.dp))
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+            if (checkingIdentity) {
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Проверяем аккаунт…")
+            } else {
+                MomentoStatePanel("Архив закрыт", "Для первого входа нужен интернет. После подтверждения аккаунта архив будет доступен офлайн.",
+                    "Повторить проверку", { verificationAttempt++ })
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { sessionVault.clear() }
+                        authSession = null
+                        chooseMode(null)
+                    }
+                }) { Text("Вернуться ко входу") }
+            }
+        }
         return
     }
     val accountId = remember(context, guestMode, localMode, verifiedAccountId) { when {

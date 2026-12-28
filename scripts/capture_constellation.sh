@@ -22,4 +22,4 @@ for screen in rooms create mine search profile camera; do
   adb pull "/data/local/tmp/momento-design-audit/$file" "design-audit/$file"
   test -s "design-audit/$file"
 done
-sha256sum "$apk" design-audit/constellation-*.png > design-audit/SHA256SUMS
+sha256sum "$apk" design-audit/*.png > design-audit/SHA256SUMS
