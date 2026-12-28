@@ -44,11 +44,31 @@ class ConstellationEvidenceTest {
         save("profile")
         tab("Комнаты")
         save("rooms")
+        val start = android.os.SystemClock.elapsedRealtime()
         tap("Записать момент")
         ui.onNodeWithText("Закрыть").assertIsDisplayed()
         ui.waitUntil(60_000) {
             ui.onAllNodes(hasContentDescription("Записать момент") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
+        val ready = android.os.SystemClock.elapsedRealtime() - start
         save("camera")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val metrics = android.os.Bundle()
+        metrics.putString("stream", "Camera button ready ms=$ready, PSS KiB=" + android.os.Debug.getPss() + "\n")
+        instrumentation.sendStatus(0, metrics)
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("dumpsys gfxinfo ru.momento.app")
+        ).bufferedReader().useLines { lines ->
+            for (line in lines.filter { it.startsWith("Total frames") || it.contains("percentile:") || it.startsWith("Janky frames") }) {
+                metrics.putString("stream", "$line\n")
+                instrumentation.sendStatus(0, metrics)
+            }
+        }
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        check(ru.momento.app.data.RoomAlarmReceiver().post(context, test = true))
+        ui.waitUntil(10_000) {
+            manager.activeNotifications.any { it.id == 84133 && it.notification.channelId == "momento_record" }
+        }
+        manager.cancel(84133)
     }
 }

@@ -2,8 +2,9 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <gradient android:startColor="#201D35" android:endColor="#473B66"
+            <gradient android:startColor="#27211B" android:endColor="#51352B"
                 android:angle="315"/>
         </shape>
     </item>
+    <item android:gravity="center" android:drawable="@drawable/horizon"/>
 </layer-list>

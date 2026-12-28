@@ -107,6 +107,9 @@ fun CameraScreen(
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var cameraRequestCompleted by remember { mutableStateOf(false) }
+    val shutterView = androidx.compose.ui.platform.LocalView.current
+    var front by remember { mutableStateOf(false) }
+    var torch by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var activeCamera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
     val cameraState = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
@@ -194,7 +197,9 @@ fun CameraScreen(
             if (hasAudioPermission) pending.withAudioEnabled()
             recording = pending.start(mainExecutor) { event ->
                 when (event) {
-                    is VideoRecordEvent.Start -> { startedAt = SystemClock.elapsedRealtime(); isRecording = true }
+                    is VideoRecordEvent.Start -> {
+                        shutterView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        startedAt = SystemClock.elapsedRealtime(); isRecording = true }
                     is VideoRecordEvent.Finalize -> {
                         isRecording = false
                         recording = null
@@ -351,6 +356,9 @@ fun CameraScreen(
             }) {
             when {
                 hasCameraPermission -> {
+                    androidx.compose.runtime.key(front, lifecycleOwner) {
+                    val alive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+                    DisposableEffect(Unit) { onDispose { alive.set(false) } }
                     AndroidView(
                         factory = { viewContext ->
                             PreviewView(viewContext).also { previewView ->
@@ -359,6 +367,7 @@ fun CameraScreen(
                                 val future = ProcessCameraProvider.getInstance(viewContext)
                                 future.addListener({
                                     try {
+                                        if (!alive.get()) return@addListener
                                         val provider = future.get()
                                         val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                                         val recorder = Recorder.Builder()
@@ -366,7 +375,7 @@ fun CameraScreen(
                                             .build()
                                         val capture = VideoCapture.withOutput(recorder)
                                         provider.unbindAll()
-                                        val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                                        val camera = provider.bindToLifecycle(lifecycleOwner, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                                         camera.cameraControl.setZoomRatio(cameraState.floatValue)
                                         videoCapture = capture
                                         cameraProvider = provider
@@ -379,6 +388,7 @@ fun CameraScreen(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
+                    }
                 }
                 else -> Column(
                     Modifier.align(Alignment.Center).padding(16.dp),
@@ -430,6 +440,28 @@ fun CameraScreen(
                     modifier = Modifier.padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                 ) {
+                    val other = if (front) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+                    if (remember(cameraProvider, front) { runCatching { cameraProvider?.hasCamera(other) == true }.getOrDefault(false) }) {
+                        OutlinedButton(enabled = countdown == 0, onClick = {
+                            activeCamera?.cameraControl?.enableTorch(false)
+                            torch = false
+                            activeCamera = null
+                            videoCapture = null
+                            cameraState.floatValue = 1f
+                            front = !front
+                        }) { Text(if (front) "Основная" else "Фронтальная") }
+                    }
+                    activeCamera?.takeIf { it.cameraInfo.hasFlashUnit() }?.let { cam ->
+                        OutlinedButton(onClick = {
+                            val result = cam.cameraControl.enableTorch(!torch)
+                            result.addListener({
+                                if (activeCamera === cam) {
+                                    runCatching { result.get() }.onFailure { errorMessage = "Фонарик недоступен" }
+                                    torch = cam.cameraInfo.torchState.value == androidx.camera.core.TorchState.ON
+                                }
+                            }, mainExecutor)
+                        }) { Text(if (torch) "Погасить" else "Фонарик") }
+                    }
                     OutlinedButton(onClick = { gridVisible = !gridVisible }) {
                         Text(if (gridVisible) "Сетка: вкл" else "Сетка: выкл")
                     }

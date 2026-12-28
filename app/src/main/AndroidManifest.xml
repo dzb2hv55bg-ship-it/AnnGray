@@ -9,6 +9,7 @@
     <application android:name=".MomentoApplication"
         android:allowBackup="false"
         android:label="MOMENTO"
+        android:icon="@mipmap/momento"
         android:supportsRtl="true"
         android:theme="@style/Theme.Momento">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />

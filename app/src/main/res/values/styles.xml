@@ -1,14 +1,14 @@
 <resources>
     <style name="Theme.Momento" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:statusBarColor">#201D35</item>
-        <item name="android:navigationBarColor">#201D35</item>
+        <item name="android:statusBarColor">#27211B</item>
+        <item name="android:navigationBarColor">#27211B</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowBackground">#201D35</item>
+        <item name="android:windowBackground">#27211B</item>
     </style>
     <!-- Kept aligned for launch flows that opt into the dedicated splash theme. -->
     <style name="Theme.Momento.Splash" parent="Theme.Momento">
         <item name="android:windowBackground">@drawable/splash_background</item>
-        <item name="android:statusBarColor">#201D35</item>
+        <item name="android:statusBarColor">#27211B</item>
     </style>
 </resources>

@@ -11,6 +11,7 @@ adb install "$apk"
 adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant ru.momento.app android.permission.CAMERA
 adb shell pm grant ru.momento.app android.permission.RECORD_AUDIO
+adb shell pm grant ru.momento.app android.permission.POST_NOTIFICATIONS
 adb shell am instrument -w -e constellation true -e class ru.momento.app.ConstellationEvidenceTest \
   ru.momento.app.test/androidx.test.runner.AndroidJUnitRunner | tee constellation-test.log
 adb pull /data/local/tmp/momento-design-audit/. design-audit

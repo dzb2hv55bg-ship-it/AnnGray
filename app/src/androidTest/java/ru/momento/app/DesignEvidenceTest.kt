@@ -70,6 +70,8 @@ class DesignEvidenceTest {
                     dark = isDark
                 }
                 composeRule.onNodeWithText(heading).assertIsDisplayed()
+                composeRule.waitForIdle()
+                android.os.SystemClock.sleep(300)
                 captureDesign("$route-${if (isDark) "dark" else "light"}.png")
             }
         }

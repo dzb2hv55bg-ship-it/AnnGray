@@ -20,6 +20,8 @@ import ru.momento.app.network.MomentoSessionRefresh
 /** Only uploads previously queued moments for the server-verified owner. */
 class MomentUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // Leave the durable queue intact for the next explicit sync.
+        if (runAttemptCount >= 8) return@withContext Result.failure()
         val expectedOwner = inputData.getString(OWNER_KEY) ?: return@withContext Result.failure()
         val vault = MomentoSessionVault(applicationContext)
         if (vault.readVerifiedAccountId() != expectedOwner) return@withContext Result.failure()
@@ -145,6 +147,7 @@ class MomentUploadWorker(context: Context, params: WorkerParameters) : Coroutine
         private const val OWNER_KEY = "verified_owner_id"
         fun enqueue(context: Context, verifiedOwnerId: String) {
             val request = OneTimeWorkRequestBuilder<MomentUploadWorker>()
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, java.util.concurrent.TimeUnit.SECONDS)
                 .setInputData(workDataOf(OWNER_KEY to verifiedOwnerId))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()

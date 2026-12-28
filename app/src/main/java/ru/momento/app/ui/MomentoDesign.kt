@@ -230,7 +230,7 @@ internal fun MomentoReminderPolicyCard(enabled: Boolean, onToggle: (Boolean) -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Напоминания о моменте", style = MaterialTheme.typography.titleMedium)
-                    Text("5 случайных напоминаний в день, 09:00–21:00. Между ними не менее 45 минут.",
+                    Text("По умолчанию до 5 раз с 09:00 до 21:00. Расписание можно изменить.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics {

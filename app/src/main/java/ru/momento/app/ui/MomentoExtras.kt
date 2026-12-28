@@ -11,6 +11,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import ru.momento.app.data.MomentoReminderPrefs
+import ru.momento.app.data.RoomAlarmScheduler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
@@ -44,65 +46,6 @@ internal fun publishMomentoFileAtomically(staged: File, destination: File) {
         try { android.system.Os.fsync(directory) } finally { android.system.Os.close(directory) }
     }
 }
-
-object MomentoReminderPrefs {
-    private const val PREFS = "momento_reminder_prefs"
-
-    fun hourlyEnabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("hourly_enabled", false)
-
-    fun setHourlyEnabled(context: Context, enabled: Boolean) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("hourly_enabled", enabled).apply()
-
-    fun quietFrom(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("quiet_from", 23)
-
-    fun quietTo(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("quiet_to", 8)
-
-    fun setQuietHours(context: Context, from: Int, to: Int) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt("quiet_from", from).putInt("quiet_to", to).apply()
-
-    fun isQuietNow(context: Context): Boolean {
-        val hour = java.time.LocalTime.now().hour
-        val from = quietFrom(context); val to = quietTo(context)
-        return if (from <= to) hour in from until to else hour >= from || hour < to
-    }
-}
-
-/** Gentle hourly nudge: shows a low-importance notification once per hour when enabled
- *  and outside quiet hours. Called from MomentoApplication on an hourly check. */
-object MomentoHourlyReminder {
-    private const val PREFS = "momento_hourly"
-    private const val NOTIF_ID = 84190
-
-    fun maybeNotify(context: Context) {
-        if (!MomentoReminderPrefs.hourlyEnabled(context)) return
-        if (MomentoReminderPrefs.isQuietNow(context)) return
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val last = prefs.getLong("last_fire", 0L)
-        val now = System.currentTimeMillis()
-        if (now - last < 55 * 60 * 1000L) return
-        prefs.edit().putLong("last_fire", now).apply()
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(android.app.NotificationChannel(
-                "momento_hourly", "Часовые напоминания", android.app.NotificationManager.IMPORTANCE_LOW))
-        }
-        val open = android.content.Intent(context, ru.momento.app.MainActivity::class.java).apply {
-            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val click = android.app.PendingIntent.getActivity(context, NOTIF_ID, open,
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(NOTIF_ID, androidx.core.app.NotificationCompat.Builder(context, "momento_hourly")
-            .setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("Момент часа")
-            .setContentText("Один клип — и день не потерян. Стрик продолжает жить.")
-            .setContentIntent(click).setAutoCancel(true).build())
-    }
-}
-
 /** Settings screen: hourly reminders toggle, quiet hours, streak nudge. */
 @Composable
 fun MomentoNotificationSettings(context: Context, accessToken: String, api: MomentoApiClient) {
@@ -123,9 +66,20 @@ fun MomentoNotificationSettings(context: Context, accessToken: String, api: Mome
         }
         pushSettingsLoading = false
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    var notificationsAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    var feedback by remember { mutableStateOf("") }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notificationsAllowed = it }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                feedback = ""
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Настройки уведомлений", style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -148,33 +102,44 @@ fun MomentoNotificationSettings(context: Context, accessToken: String, api: Mome
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (!ru.momento.app.BuildConfig.FCM_CONFIGURED) {
+            Text("В этой сборке push от комнат недоступны. Напоминания о записи работают на телефоне.")
+        }
         if (pushSettingsLoading || pushSaving) LinearProgressIndicator(Modifier.fillMaxWidth())
         pushError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!notificationsAllowed) {
             OutlinedButton(onClick = {
                 if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else {
-                    val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName))
                     context.startActivity(intent)
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Разрешить уведомления MOMENTO") }
         } else {
-            Text("Push-уведомления разрешены на устройстве", style = MaterialTheme.typography.bodySmall,
+            OutlinedButton(onClick = {
+                feedback = if (ru.momento.app.data.RoomAlarmReceiver().post(context, test = true))
+                    "Проверьте шторку уведомлений" else "Проверьте разрешение и канал напоминаний"
+            }) { Text("Проверить уведомление") }
+            if (feedback.isNotEmpty()) Text(feedback)
+            Text("Android разрешает уведомления", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = hourly, onCheckedChange = {
                 hourly = it; MomentoReminderPrefs.setHourlyEnabled(context, it)
             })
-            Text("Часовое напоминание «момент часа»")
+            Text("Каждый час вместо случайных напоминаний, когда они включены")
         }
-        Text("Тихие часы: уведомления не приходят", style = MaterialTheme.typography.bodyMedium)
+        Text("Тихие часы для напоминаний о записи", style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = quietFrom.toString(), onValueChange = { it.toIntOrNull()?.let { v -> if (v in 0..23) { quietFrom = v; MomentoReminderPrefs.setQuietHours(context, v, quietTo) } } },
-                label = { Text("с (час)") }, modifier = Modifier.width(110.dp))
-            OutlinedTextField(value = quietTo.toString(), onValueChange = { it.toIntOrNull()?.let { v -> if (v in 0..23) { quietTo = v; MomentoReminderPrefs.setQuietHours(context, quietFrom, v) } } },
-                label = { Text("до (час)") }, modifier = Modifier.width(110.dp))
+            QuietHour("С", quietFrom) {
+                quietFrom = it
+                MomentoReminderPrefs.setQuietHours(context, it, quietTo)
+            }
+            QuietHour("До", quietTo) {
+                quietTo = it
+                MomentoReminderPrefs.setQuietHours(context, quietFrom, it)
+            }
         }
         Text("Стрик «не пропусти день» считается по дням с хотя бы одним моментом.", style = MaterialTheme.typography.bodySmall)
     }
@@ -292,6 +257,22 @@ object MomentoFilterExporter {
         } catch (exception: Exception) {
             staging.delete()
             throw exception
+        }
+    }
+}
+
+@Composable
+private fun QuietHour(label: String, value: Int, select: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("$label $value:00") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (hour in 0..23) {
+                DropdownMenuItem(text = { Text("$hour:00") }, onClick = {
+                    expanded = false
+                    select(hour)
+                })
+            }
         }
     }
 }

@@ -14,31 +14,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF67449B), onPrimary = Color.White,
-    primaryContainer = Color(0xFFEADCFB), onPrimaryContainer = Color(0xFF291640),
-    secondary = Color(0xFF605675), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8DFF6), onSecondaryContainer = Color(0xFF312344),
-    background = Color(0xFFFAF6FF), onBackground = Color(0xFF221C32),
-    surface = Color(0xFFFFFBFF), onSurface = Color(0xFF221C32),
-    surfaceVariant = Color(0xFFEDE6F7), onSurfaceVariant = Color(0xFF514762),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF6F0FE),
-    surfaceContainer = Color(0xFFEFE8FB), surfaceContainerHigh = Color(0xFFEBE2F9),
-    surfaceContainerHighest = Color(0xFFE3D9F4),
-    outline = Color(0xFF756A86), outlineVariant = Color(0xFFD5C9E6)
+    primary = Color(0xFFB16B42), onPrimary = Color(0xFF120A02),
+    primaryContainer = Color(0xFFF4DCCB), onPrimaryContainer = Color(0xFF361B0F),
+    secondary = Color(0xFF695344), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF1E1D2), onSecondaryContainer = Color(0xFF39291E),
+    background = Color(0xFFF7F0E7), onBackground = Color(0xFF30251D),
+    surface = Color(0xFFFFFBF6), onSurface = Color(0xFF30251D),
+    surfaceVariant = Color(0xFFF2E5D9), onSurfaceVariant = Color(0xFF59493D),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFBF3EA),
+    surfaceContainer = Color(0xFFF5EADF), surfaceContainerHigh = Color(0xFFEFDFD0),
+    surfaceContainerHighest = Color(0xFFEAD8C7),
+    outline = Color(0xFF826E60), outlineVariant = Color(0xFFDDCABA)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFD5B9FF), onPrimary = Color(0xFF201D35),
-    primaryContainer = Color(0xFF523A78), onPrimaryContainer = Color(0xFFF3E8FF),
-    secondary = Color(0xFFC6BCF9), onSecondary = Color(0xFF292042),
-    secondaryContainer = Color(0xFF473B66), onSecondaryContainer = Color(0xFFF4EBFF),
-    background = Color(0xFF201D35), onBackground = Color(0xFFFFFAFF),
-    surface = Color(0xFF201D35), onSurface = Color(0xFFFFFAFF),
-    surfaceVariant = Color(0xFF34304E), onSurfaceVariant = Color(0xFFD1C9E4),
-    surfaceContainerLowest = Color(0xFF151227), surfaceContainerLow = Color(0xFF292640),
-    surfaceContainer = Color(0xFF34304E), surfaceContainerHigh = Color(0xFF40395B),
-    surfaceContainerHighest = Color(0xFF4A4367),
-    outline = Color(0xFFA69DBF), outlineVariant = Color(0xFF514A69)
+    primary = Color(0xFFC87C4C), onPrimary = Color(0xFF180C03),
+    primaryContainer = Color(0xFF633C26), onPrimaryContainer = Color(0xFFFFE8D6),
+    secondary = Color(0xFFE0BEA6), onSecondary = Color(0xFF39271C),
+    secondaryContainer = Color(0xFF594336), onSecondaryContainer = Color(0xFFFFECE0),
+    background = Color(0xFF27211B), onBackground = Color(0xFFFFF4EA),
+    surface = Color(0xFF27211B), onSurface = Color(0xFFFFF4EA),
+    surfaceVariant = Color(0xFF42362C), onSurfaceVariant = Color(0xFFE1CEBD),
+    surfaceContainerLowest = Color(0xFF1C1713), surfaceContainerLow = Color(0xFF302922),
+    surfaceContainer = Color(0xFF392F27), surfaceContainerHigh = Color(0xFF493A30),
+    surfaceContainerHighest = Color(0xFF514237),
+    outline = Color(0xFFBBA898), outlineVariant = Color(0xFF685547)
 )
 
 private val baseTypography = Typography()

@@ -24,10 +24,10 @@ import androidx.compose.ui.unit.dp
  * gradient accents, haptics helper.
  */
 internal object MomentoPalette {
-    val gradientPrimary = listOf(Color(0xFF9875E5), Color(0xFFDB9ACC))
-    val gradientWarm = listOf(Color(0xFF9875E5), Color(0xFFD5B9FF))
-    val storyRing = listOf(Color(0xFF9875E5), Color(0xFFD5B9FF), Color(0xFFDB9ACC))
-    val flame = Color(0xFFDB9ACC)
+    val gradientPrimary = listOf(Color(0xFFB16B42), Color(0xFFE8AD77))
+    val gradientWarm = listOf(Color(0xFFB16B42), Color(0xFFE7A270))
+    val storyRing = listOf(Color(0xFFB16B42), Color(0xFFE7A270), Color(0xFFE8AD77))
+    val flame = Color(0xFFE8AD77)
 }
 
 /** 2. Progress ring around the record button showing the 5s limit. */
@@ -43,9 +43,11 @@ internal fun MomentoRecordProgressRing(progress: Float, modifier: Modifier = Mod
 /** 9. Shimmer skeleton placeholder while content loads. */
 @Composable
 internal fun MomentoShimmerCard(modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "shimmer")
-    val alpha by infinite.animateFloat(0.35f, 0.75f,
-        infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "shimmerAlpha")
+    val alpha = if (carouselMotionReduced()) 0.48f else {
+        val infinite = rememberInfiniteTransition(label = "shimmer")
+        infinite.animateFloat(0.35f, 0.75f,
+            infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "shimmerAlpha").value
+    }
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(MomentoTokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -69,9 +71,11 @@ internal fun MomentoShimmerCard(modifier: Modifier = Modifier) {
 internal fun MomentoStoryRing(hasNew: Boolean, content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         if (hasNew) {
-            val infinite = rememberInfiniteTransition(label = "ring")
-            val rotate by infinite.animateFloat(0f, 360f,
-                infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "ringRot")
+            val rotate = if (carouselMotionReduced()) 0f else {
+                val infinite = rememberInfiniteTransition(label = "ring")
+                infinite.animateFloat(0f, 360f,
+                    infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "ringRot").value
+            }
             Box(Modifier.fillMaxSize().rotate(rotate)
                 .background(Brush.sweepGradient(MomentoPalette.storyRing), CircleShape))
         } else {
@@ -97,7 +101,7 @@ internal fun MomentoStreakBadge(days: Int, modifier: Modifier = Modifier) {
 /** 19. Confetti burst on achievement unlock. */
 @Composable
 internal fun MomentoConfettiBurst(visible: Boolean, modifier: Modifier = Modifier) {
-    if (!visible) return
+    if (!visible || carouselMotionReduced()) return
     val infinite = rememberInfiniteTransition(label = "confetti")
     val progress by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "confettiP")
     val colors = listOf(Color(0xFFFF6B6B), Color(0xFFFFD93D), Color(0xFF6BCB77), Color(0xFF4D96FF))
@@ -117,7 +121,12 @@ internal fun MomentoEmptyState(emoji: String, title: String, message: String,
                                actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(emoji, style = MaterialTheme.typography.displayMedium)
+        val landscape = when (Math.floorMod(emoji.hashCode(), 3)) {
+            0 -> ru.momento.app.R.drawable.dawn
+            1 -> ru.momento.app.R.drawable.dusk
+            else -> ru.momento.app.R.drawable.forest
+        }
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(landscape), null, Modifier.size(112.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(message, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,7 +149,9 @@ internal fun MomentoGradientBanner(text: String, modifier: Modifier = Modifier) 
 /** 16. "Recording now" pulsing dot indicator. */
 @Composable
 internal fun MomentoLiveDot(modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "live")
-    val alpha by infinite.animateFloat(0.3f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "liveA")
+    val alpha = if (carouselMotionReduced()) 1f else {
+        val infinite = rememberInfiniteTransition(label = "live")
+        infinite.animateFloat(0.3f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "liveA").value
+    }
     Box(modifier.size(10.dp).background(Color(0xFFFF3B30).copy(alpha = alpha), CircleShape))
 }

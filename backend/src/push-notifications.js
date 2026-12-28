@@ -100,7 +100,7 @@ export async function getFcmAccessToken() {
     .setExpirationTime('1h')
     .sign(key);
   const response = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
+    method: 'POST', signal: AbortSignal.timeout(10_000),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -128,10 +128,13 @@ export async function sendFcmPush(accessToken, tokens, title, body, deepLink) {
   try { bearer = await getFcmAccessToken() || accessToken; } catch { return 0; }
   if (!bearer) return 0;
   let sent = 0;
-  for (const token of tokens) {
+  const unique = [...new Set(tokens)];
+  const iterator = unique.values();
+  async function worker() {
+    for (const token of iterator) {
     try {
       const response = await fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send', {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(10_000),
         headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: {
@@ -143,7 +146,10 @@ export async function sendFcmPush(accessToken, tokens, title, body, deepLink) {
         })
       });
       if (response.ok) sent += 1;
+      await response.body?.cancel();
     } catch { /* push is best-effort; delivery failures never break publishing */ }
+    }
   }
+  await Promise.all(Array.from({ length: Math.min(4, unique.length) }, worker));
   return sent;
 }
