@@ -26,6 +26,7 @@ class LaunchSmokeTest {
         ui.onNodeWithText("Согласие на обработку данных").assertIsDisplayed()
         capture("consent")
         tap("Согласен")
+        ui.waitUntil(15_000L) { ui.onAllNodesWithText("Войти как гость").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("MOMENTO").assertIsDisplayed()
         tap("Войти как гость")
         ui.onNodeWithText("Записать личный момент").assertIsDisplayed()

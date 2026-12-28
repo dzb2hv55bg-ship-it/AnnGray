@@ -7,3 +7,4 @@ python3 scripts/audit_android_build.py
 python3 scripts/check_reference_integrity.py
 
 python3 scripts/test_rooms_schema.py
+python3 -B scripts/test_check_upgrade.py

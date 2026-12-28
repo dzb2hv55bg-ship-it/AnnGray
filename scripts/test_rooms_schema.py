@@ -57,3 +57,17 @@ with sqlite3.connect(':memory:') as db:
     db.execute("DELETE FROM spaces WHERE id='new'")
     assert db.execute("SELECT COUNT(*) FROM remote_room_moments").fetchone()[0] == 0
 print('Room migration smoke test OK: legacy rows, room moments, and remote timeline cache supported.')
+
+# Exercise the exact query used on the Mine tab. More than 999 IDs must work
+# without depending on SQLite variable limits or multiplying joined counts.
+query = source.split('fun engagementScores()', 1)[1].split('"""', 2)[1]
+with sqlite3.connect(':memory:') as scores:
+    scores.execute('CREATE TABLE room_moments (room_id TEXT, moment_id TEXT UNIQUE)')
+    for name in ('view_events', 'moment_reactions', 'moment_comments'):
+        scores.execute(f'CREATE TABLE {name} (moment_id TEXT)')
+    scores.executemany('INSERT INTO room_moments VALUES (?,?)', [('A', str(i)) for i in range(1200)] + [('B', 'b')])
+    scores.executemany('INSERT INTO view_events VALUES (?)', [('1',), ('1',), ('1199',), ('b',), ('orphan',)])
+    scores.execute("INSERT INTO moment_reactions VALUES ('1'),('1')")
+    scores.execute("INSERT INTO moment_comments VALUES ('1'), ('1'), ('b')")
+    assert dict(scores.execute(query)) == {'A': 19, 'B': 6}
+print('Room engagement aggregation OK')

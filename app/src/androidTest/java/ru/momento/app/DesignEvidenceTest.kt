@@ -62,6 +62,9 @@ class DesignEvidenceTest {
                 }
                 Surface(Modifier.fillMaxSize()) {
                     when (screen) {
+                        "detail" -> RoomMomentsScreen(exampleRooms.first(), emptyList(), emptyList(),
+                            {}, { _, _ -> }, {}, {}, {}, {})
+                        "avatar" -> VideoAvatarSection(emptyList())
                         "rooms" -> LiveHomeScreen(exampleRooms, "trip", {}, {}, {}, {})
                         "empty" -> LiveHomeScreen(emptyList(), null, {}, {}, {}, {})
                         "create" -> CreateRoomScreen({ _, _, _, _, _ -> }, {})
@@ -81,6 +84,8 @@ class DesignEvidenceTest {
             }
         }
         val screens = mapOf(
+            "detail" to "Выходные",
+            "avatar" to "Живой видеоаватар",
             "rooms" to "Комнаты",
             "empty" to "Комнат пока нет",
             "create" to "Создать комнату",

@@ -44,7 +44,9 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient, guest: Boolean
     pendingCancel?.let { capsule ->
         AlertDialog(
             icon = { JournalDialogLabel("Подтверждение", true) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { pendingCancel = null },
             title = { Text("Отменить капсулу?") },
@@ -141,7 +143,9 @@ private fun LocalCapsuleCreateDialog(store: LocalCapsuleStore, onDismiss: () -> 
     var years by remember { mutableStateOf(1f) }
     AlertDialog(
         icon = { JournalDialogLabel("Доставка в будущее", false) },
-        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp,
+        titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text("Новая капсула") },

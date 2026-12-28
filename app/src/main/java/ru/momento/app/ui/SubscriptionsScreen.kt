@@ -22,6 +22,10 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import org.json.JSONObject
 import ru.momento.app.network.MomentoApiClient
 import ru.momento.app.network.RemoteSpace
@@ -68,7 +72,11 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         loading = true
         error = null
         try {
-            val subscriptions = api.getSubscriptions(accessToken)
+            val query = search.trim()
+            val (subscriptions, news) = coroutineScope {
+                val feed = async { api.getSubscriptionUpdates(accessToken).optJSONArray("items") }
+                api.getSubscriptions(accessToken) to feed.await()
+            }
             val roomArray = subscriptions.optJSONArray("rooms")
             followed = (0 until (roomArray?.length() ?: 0)).map { i ->
                 val item = roomArray!!.getJSONObject(i)
@@ -79,13 +87,15 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                 val item = authorArray!!.getJSONObject(i)
                 FollowedAuthor(item.getString("id"), item.optString("display_name").ifBlank { "Автор MOMENTO" }, item.optBoolean("notify", true))
             }
-            val news = api.getSubscriptionUpdates(accessToken).optJSONArray("items")
             updates = (0 until (news?.length() ?: 0)).map { i ->
                 val item = news!!.getJSONObject(i)
                 FollowedUpdate(item.getString("space_id"), item.getString("room_name"), item.getString("moment_id"))
             }
-            discovered = api.discoverSpaces(accessToken, search)
-            discoveredAuthors = api.discoverAuthors(accessToken, search)
+            coroutineScope {
+                val authors = async { api.discoverAuthors(accessToken, query) }
+                discovered = api.discoverSpaces(accessToken, query)
+                discoveredAuthors = authors.await()
+            }
             val blocked = api.getBlockedUsers(accessToken).optJSONArray("items")
             blockedUsers = (0 until (blocked?.length() ?: 0)).map { index ->
                 val item = blocked!!.getJSONObject(index)
@@ -106,7 +116,7 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
             friends = parseFriendItems("friends", false)
             incomingFriendRequests = parseFriendItems("incoming", true)
             outgoingFriendRequests = parseFriendItems("outgoing", true)
-            val people = api.searchPeople(accessToken, search).optJSONArray("items")
+            val people = api.searchPeople(accessToken, query).optJSONArray("items")
             peopleResults = (0 until (people?.length() ?: 0)).map { index ->
                 val item = people!!.getJSONObject(index)
                 FriendSearchResult(
@@ -116,21 +126,28 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
                     requestId = if (item.isNull("request_id")) null else item.optString("request_id")
                 )
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (exception: Exception) {
             error = exception.message ?: "Не удалось подключиться к серверу"
         } finally { loading = false }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = MomentoTokens.screenPadding)) {
-        JournalHeading("Лента", "Подписки", "Обновления комнат и авторов")
-        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Найти комнаты и авторов") }, singleLine = true)
-        MomentoInterestChips(selectedInterest, { selectedInterest = it; if (it != null) search = it else if (search in momentoInterests) search = "" })
-        TextButton(onClick = { refreshKey++ }) { Text("Найти / обновить") }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { message ->
-            MomentoStatePanel("Не удалось загрузить подписки", message, "Повторить", { refreshKey++ }, isError = true)
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(horizontal = MomentoTokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "subscription-search") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                JournalHeading("Лента", "Подписки", "Обновления комнат и авторов")
+                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Найти комнаты и авторов") }, singleLine = true)
+                MomentoInterestChips(selectedInterest, { selectedInterest = it; if (it != null) search = it else if (search in momentoInterests) search = "" })
+                TextButton(onClick = { refreshKey++ }) { Text("Найти / обновить") }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { message ->
+                    MomentoStatePanel("Не удалось загрузить подписки", message, "Повторить", { refreshKey++ }, isError = true)
+                }
+            }
         }
-        if (!loading && error == null) LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!loading && error == null) {
             item { Text("Мои комнаты в подписках", style = MaterialTheme.typography.titleMedium) }
             if (followed.isEmpty()) item { MomentoEmptyState(emoji = "🫶", title = "Пока нет подписок",
                 message = "Подпишись на интересные комнаты, чтобы видеть новые моменты здесь.") }
@@ -386,7 +403,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         val profile = selectedProfile
         AlertDialog(
             icon = { JournalDialogLabel("Автор", false) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { selectedProfileId = null; selectedProfile = null; profileError = null },
             title = { Text(profile?.optString("displayName").orEmpty().ifBlank { "Профиль MOMENTO" }) },
@@ -421,7 +440,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     blockConfirmId?.let { targetId ->
         AlertDialog(
             icon = { JournalDialogLabel("Безопасность", true) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (!safetyActionBusy) blockConfirmId = null },
             title = { Text("Заблокировать пользователя?") },
@@ -456,7 +477,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
         )
         AlertDialog(
             icon = { JournalDialogLabel("Модерация", false) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (!safetyActionBusy) reportTargetId = null },
             title = { Text("Причина жалобы") },
@@ -490,7 +513,9 @@ fun SubscriptionsScreen(accessToken: String, api: MomentoApiClient, onOpenRoom: 
     profileActionMessage?.let { message ->
         AlertDialog(
             icon = { JournalDialogLabel("Профиль", false) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { profileActionMessage = null }, title = { Text("MOMENTO") },
             text = { Text(message) }, confirmButton = { TextButton(onClick = { profileActionMessage = null }) { Text("Хорошо") } })
@@ -583,7 +608,7 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         catch (e: Exception) { error = e.message ?: "Ошибка загрузки комнаты" }
         finally { loading = false }
     }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         TextButton(onClick = onBack) { Text(if (accessToken.isBlank()) "Назад к комнатам" else "Назад к подпискам") }
         JournalHeading("Подписки", "Моменты комнаты")
         TextButton(onClick = { reportTargetType = "targetSpaceId"; reportTargetId = roomId }) { Text("Пожаловаться на комнату") }
@@ -606,8 +631,8 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
                         modifier = Modifier.fillMaxWidth().height(380.dp).pointerInput(currentIndex) {
                             var drag = 0f
                             detectHorizontalDragGestures(onHorizontalDrag = { _, dx -> drag += dx }, onDragEnd = {
-                                if (drag < -60f && currentIndex < moments.lastIndex) currentIndex++
-                                if (drag > 60f && currentIndex > 0) currentIndex--
+                                if (drag < -48.dp.toPx() && currentIndex < moments.lastIndex) currentIndex++
+                                if (drag > 48.dp.toPx() && currentIndex > 0) currentIndex--
                                 drag = 0f
                             })
                         })
@@ -624,7 +649,7 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
                     } else CircularProgressIndicator()
                 }
                 if (videoError != null) TextButton(onClick = { videoRetry++ }) { Text("Повторить загрузку") }
-                Row {
+                FlowRow {
                     TextButton(onClick = { paused = !paused }) { Text(if (paused) "Играть" else "Пауза") }
                     TextButton(onClick = { muted = !muted }) { Text(if (muted) "Включить звук" else "Без звука") }
                     TextButton(enabled = currentIndex > 0, onClick = { currentIndex-- }) { Text("Назад") }
@@ -636,7 +661,9 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
     reportMessage?.let { message ->
         AlertDialog(
             icon = { JournalDialogLabel("Обращение", false) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { reportMessage = null }, title = { Text(if (reportFailed) "Не удалось отправить жалобу" else "Жалоба отправлена") },
             text = { Text(message) }, confirmButton = { TextButton(onClick = { reportMessage = null; reportFailed = false }) { Text("Хорошо") } })
@@ -654,7 +681,9 @@ fun PublicRoomScreen(accessToken: String, roomId: String, api: MomentoApiClient,
         )
         AlertDialog(
             icon = { JournalDialogLabel("Модерация", false) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (!reportBusy) { reportTargetType = null; reportTargetId = null } },
             title = { Text("Причина жалобы") },

@@ -112,8 +112,36 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         archiveError = if (ru.momento.app.data.RoomAlarmScheduler.canUseExactAlarms(context))
             "Точные напоминания разрешены" else "Уведомления могут приходить с задержкой"
     }
+    var consentGiven by remember { mutableStateOf(ComplianceStore.isDataConsentGiven(context)) }
+    if (!consentGiven) {
+        ConsentScreen(
+            onAccepted = { ComplianceStore.giveDataConsent(context); consentGiven = true },
+            onDeclined = { launchActivity?.finish() }
+        )
+        return
+    }
     val sessionVault = remember(context) { MomentoSessionVault(context) }
-    var authSession by remember { mutableStateOf(sessionVault.read()) }
+    var authSession by remember { mutableStateOf<ru.momento.app.network.MomentoAuthSession?>(null) }
+    var vaultReady by remember { mutableStateOf(false) }
+    var verifiedAccountId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(sessionVault) {
+        val (session, owner) = withContext(Dispatchers.IO) {
+            val session = sessionVault.read()
+            session to if (session != null) sessionVault.readVerifiedAccountId() else null
+        }
+        authSession = session
+        verifiedAccountId = owner
+        vaultReady = true
+    }
+    if (!vaultReady) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        return
+    }
+    androidx.compose.runtime.DisposableEffect(authSession?.accessToken) {
+        onDispose { ru.momento.app.data.PushTokenStore.detach() }
+    }
     var logoutBusy by remember { mutableStateOf(false) }
     val authClient = remember { MomentoAuthClient(ru.momento.app.BuildConfig.MOMENTO_API_BASE_URL) }
     LaunchedEffect(authSession?.refreshToken) {
@@ -133,13 +161,13 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             val refreshed = result.getOrNull()
             if (refreshed != null) {
                 // The worker may have refreshed this session first. Do not overwrite it.
-                if (sessionVault.read()?.refreshToken == refreshed.refreshToken) authSession = refreshed
+                if (withContext(Dispatchers.IO) { sessionVault.read()?.refreshToken } == refreshed.refreshToken) authSession = refreshed
                 break
             }
             val failure = result.exceptionOrNull()
             if (failure is ru.momento.app.network.MomentoApiException && failure.statusCode == 401) {
                 // Never clear a newer session that replaced the rejected token.
-                if (sessionVault.read()?.refreshToken == expectedToken) {
+                if (withContext(Dispatchers.IO) { sessionVault.read()?.refreshToken } == expectedToken) {
                     withContext(Dispatchers.IO) { sessionVault.clear() }
                     authSession = null
                 }
@@ -147,14 +175,6 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             }
             delay(15_000L)
         }
-    }
-    var consentGiven by remember { mutableStateOf(ComplianceStore.isDataConsentGiven(context)) }
-    if (!consentGiven) {
-        ConsentScreen(
-            onAccepted = { ComplianceStore.giveDataConsent(context); consentGiven = true },
-            onDeclined = { launchActivity?.finish() }
-        )
-        return
     }
     var deviceMode by rememberSaveable { mutableStateOf<DeviceMode?>(null) }
     val guestMode = authSession == null && deviceMode == DeviceMode.GUEST
@@ -166,33 +186,33 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     }
     if (authSession == null && !localMode) {
         AuthScreen(vault = sessionVault,
-            onAuthenticated = { chooseMode(null); authSession = it },
+            onAuthenticated = { verifiedAccountId = null; chooseMode(null); authSession = it },
             onGuest = { chooseMode(DeviceMode.GUEST) },
             onLocalAccount = { chooseMode(DeviceMode.LOCAL) })
         return
     }
     // Fail closed until /auth/me verifies which account owns the local archive.
-    var verifiedAccountId by remember(authSession?.accessToken) { mutableStateOf(sessionVault.readVerifiedAccountId()) }
     val appContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(authSession?.accessToken) {
+        ru.momento.app.data.PushTokenStore.detach()
         val token = authSession?.accessToken ?: return@LaunchedEffect
-        // Hand the push token store a fresh access token so FCM registration can retry.
-        ru.momento.app.data.PushTokenStore.accessToken = token
-        ru.momento.app.data.PushTokenStore.tryUpload(appContext)
         // A cached, server-verified identity permits offline use of this account's archive.
         // Never replace it with an unverified JWT claim or a different server identity.
         val verified = withContext(Dispatchers.IO) {
             runCatching { authClient.authenticatedUserId(token) }.getOrNull()
         }
         if (verified != null) {
-            val cached = sessionVault.readVerifiedAccountId()
+            val cached = withContext(Dispatchers.IO) { sessionVault.readVerifiedAccountId() }
             if (cached != null && cached != verified) {
                 withContext(Dispatchers.IO) { sessionVault.clear() }
                 authSession = null
                 return@LaunchedEffect
             }
             val bound = withContext(Dispatchers.IO) { sessionVault.bindVerifiedAccountId(token, verified) }
-            if (bound) verifiedAccountId = verified
+            if (bound && authSession?.accessToken == token && !logoutBusy) {
+                verifiedAccountId = verified
+                ru.momento.app.data.PushTokenStore.attach(appContext, token)
+            }
         }
     }
     if (verifiedAccountId == null && !localMode) {
@@ -209,7 +229,9 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     if (roomPrompt) {
         AlertDialog(
             icon = { JournalDialogLabel("Гостевой режим", false) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { roomPrompt = false },
             title = { Text("Вход в комнату") },
@@ -240,6 +262,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         maxMomentDurationMs = runCatching { uploadClient.getMaxMomentDurationMs(token) }.getOrDefault(2000)
     }
     var uploadingMomentId by remember(accountId) { mutableStateOf<String?>(null) }
+    var engagementScores by remember(accountId) { mutableStateOf(emptyMap<String, Int>()) }
     val localSpaces = remember(accountId) { mutableStateListOf<LocalSpace>() }
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
     var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(null) }
@@ -517,18 +540,22 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                     TextButton(onClick = { selectedTab = Tab.CREATE }) { Text("Посмотреть создание комнаты") }
                 }
             } else {
-                var engagementScores by remember(localSpaces) { mutableStateOf(emptyMap<String, Int>()) }
-                var authorLevelText by remember(savedMoments.size) { mutableStateOf("Новичок") }
-                LaunchedEffect(localSpaces.toList(), savedMoments.size) {
-                    engagementScores = withContext(Dispatchers.IO) {
-                        localSpaces.associate { room -> room.id to spacesDatabase.engagementScore(room.id) }
+                val authorLevelText = spacesDatabase.authorLevel(savedMoments.size, 0)
+                val rooms = localSpaces.toList()
+                LaunchedEffect(rooms, savedMoments.size) {
+                    if (rooms.isEmpty()) {
+                        engagementScores = emptyMap()
+                    } else {
+                        engagementScores = withContext(Dispatchers.IO) {
+                            val scores = spacesDatabase.engagementScores()
+                            rooms.associate { room -> room.id to (scores[room.id] ?: 0) }
+                        }
                     }
-                    authorLevelText = spacesDatabase.authorLevel(savedMoments.size, 0)
                 }
                 MyRoomsScreen(localSpaces, onCreate = { selectedTab = Tab.CREATE }, onOpen = ::openRoom,
                     engagement = engagementScores,
                     authorLevel = authorLevelText,
-                    referralBadge = true, onRecord = { selectedTab = Tab.RECORD }
+                    referralBadge = false, onRecord = { selectedTab = Tab.RECORD }
                 )
             }
             Tab.SEARCH -> if (guestMode) GuestCatalog(
@@ -885,7 +912,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
                                     ru.momento.app.data.PushTokenStore.unregister(context, authSession?.accessToken.orEmpty())
                                 }
                             }
-                            ru.momento.app.data.PushTokenStore.accessToken = null
+                            ru.momento.app.data.PushTokenStore.detach()
                             runCatching {
                                 withContext(Dispatchers.IO) { authClient.logout(authSession?.refreshToken.orEmpty()) }
                             }

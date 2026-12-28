@@ -256,223 +256,238 @@ fun RoomMomentsScreen(
     var showRoles by remember(room.id) { mutableStateOf(false) }
     var showFilm by remember(room.id) { mutableStateOf(false) }
     var showPins by remember(room.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        JournalHeading("Комната", room.name, "Моментов · ${links.size}")
-        Text("${room.topic} · ${links.size} моментов · ${if (room.status == "DRAFT") "Черновик" else room.status}")
-        Text("Только живая запись камерой. Моменты идут в хронологическом порядке. Публикация выполняется только по явному подтверждению.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRecord) { Text("Записать момент") }
-            OutlinedButton(onClick = onPlay, enabled = links.isNotEmpty()) { Text("Смотреть") }
-        }
-        if (room.visibility == "PUBLIC") {
-            Button(onClick = onPublish, enabled = links.isNotEmpty() && !room.publicationRequested) {
-                Text(if (room.status == "PUBLISHED") "Опубликовать новые моменты" else if (room.publicationRequested) "Ожидает публикации" else "Опубликовать открытый влог")
+    val byId = remember(moments) { moments.associateBy { it.id } }
+    var chatInput by androidx.compose.runtime.saveable.rememberSaveable(room.id) { mutableStateOf("") }
+    if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+        if (showRoles) RoomRolesDialog(accessToken, remoteRoomId, apiClient) { showRoles = false }
+        if (showFilm) RoomFilmDialog(accessToken, remoteRoomId, room.name, moments, links, apiClient) { showFilm = false }
+        if (showPins) RoomPinnedMomentsDialog(accessToken,remoteRoomId,moments,links,apiClient) { showPins = false }
+    }
+    selectedRemotePlayback?.let { (moment, file) ->
+        RemoteMomentPlayerDialog(
+            roomName = room.name,
+            moment = moment,
+            file = file,
+            onDismiss = { selectedRemotePlayback = null }
+        )
+    }
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "room-header") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                JournalHeading("Комната", room.name, "Моментов · ${links.size}")
+                Text(room.topic + if (room.status == "DRAFT") " · Черновик" else " · " + room.status)
+                Text("Только живая запись камерой. Моменты идут в хронологическом порядке. Публикация выполняется только по явному подтверждению.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onRecord) { Text("Записать момент") }
+                    OutlinedButton(onClick = onPlay, enabled = links.isNotEmpty()) { Text("Смотреть") }
+                }
+                if (room.visibility == "PUBLIC") {
+                    Button(onClick = onPublish, enabled = links.isNotEmpty() && !room.publicationRequested) {
+                        Text(if (room.status == "PUBLISHED") "Опубликовать новые моменты" else if (room.publicationRequested) "Ожидает публикации" else "Опубликовать открытый влог")
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val next = !reminderTarget
+                        ru.momento.app.data.RoomAlarmScheduler.selectRecordingTarget(
+                            reminderContext,
+                            if (next) room.id else null,
+                            if (next) room.name else null
+                        )
+                        reminderTarget = next
+                    }) {
+                        Text(if (reminderTarget) "🔔 Эта комната выбрана для напоминаний" else "🔔 Выбрать для напоминаний")
+                    }
+                }
+                Text("Частоту и время напоминаний можно изменить в профиле. Одновременно выбирается одна комната для записи.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pinError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                if (pinnedMomentIds.isNotEmpty()) Text("📌 Закреплено важных моментов: ${pinnedMomentIds.size}", style = MaterialTheme.typography.labelLarge)
+                if (links.isEmpty()) MomentoEmptyState(emoji = "🎥", title = "В комнате пока нет моментов",
+                    message = "Запиши первый живой момент — он появится здесь.", actionLabel = "Записать", onAction = onRecord)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val next = !reminderTarget
-                ru.momento.app.data.RoomAlarmScheduler.selectRecordingTarget(
-                    reminderContext,
-                    if (next) room.id else null,
-                    if (next) room.name else null
-                )
-                reminderTarget = next
-            }) {
-                Text(if (reminderTarget) "🔔 Эта комната выбрана для напоминаний" else "🔔 Выбрать для напоминаний")
+        items(links, key = { it.momentId }) { link ->
+            val moment = byId[link.momentId]
+            if (moment != null) Card(onClick = onPlay, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("Момент ${link.position + 1} · ${moment.durationMillis / 1000.0} сек")
+                    Text(link.series, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { onSeries(link.momentId, nextSeries(link.series)) }) { Text("Серия +") }
+                        TextButton(onClick = { onRemove(link.momentId) }) { Text("Убрать") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("❤️", "😂", "😮").forEach { emoji ->
+                            val active = (reactions[link.momentId] ?: emptyList()).contains(emoji)
+                            TextButton(onClick = { onReact(link.momentId, emoji) }) {
+                                Text(if (active) "$emoji ✓" else emoji)
+                            }
+                        }
+                        val momentReactionCounts = reactionCounts[link.momentId].orEmpty()
+                        if (momentReactionCounts.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                momentReactionCounts.forEach { summary ->
+                                    val customId = summary.customEmojiId
+                                    val standardEmoji = when (summary.reaction) {
+                                        "HEART" -> "❤️"
+                                        "SMILE" -> "😂"
+                                        "WOW" -> "😮"
+                                        else -> null
+                                    }
+                                    if (customId != null) {
+                                        customEmojiBitmaps[customId]?.let { bitmap ->
+                                            Image(bitmap.asImageBitmap(), contentDescription = summary.shortcode,
+                                                modifier = Modifier.size(16.dp))
+                                        } ?: Text(":" + (summary.shortcode ?: "emoji") + ":",
+                                            style = MaterialTheme.typography.labelSmall)
+                                    } else if (standardEmoji != null) {
+                                        Text(standardEmoji, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text(summary.count.toString(), style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        if (customEmojis.isNotEmpty() && !accessToken.isNullOrBlank() && apiClient != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                customEmojis.take(25).forEach { customEmoji ->
+                                    val activeCustom = (reactions[link.momentId] ?: emptyList()).contains("CUSTOM:" + customEmoji.id)
+                                    TextButton(onClick = {
+                                        onReact(link.momentId, "CUSTOM:" + customEmoji.id)
+                                    }) {
+                                        customEmojiBitmaps[customEmoji.id]?.let { bitmap ->
+                                            Image(bitmap.asImageBitmap(), contentDescription = customEmoji.shortcode,
+                                                modifier = Modifier.size(24.dp))
+                                        } ?: Text(":" + customEmoji.shortcode + ":")
+                                        if (activeCustom) Text(" ✓")
+                                    }
+                                }
+                            }
+                        }
+                        customEmojiError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        val isPinned = pinnedMomentIds.contains(link.momentId)
+                        val remoteMomentId = moment.remoteMomentId
+                        if (canPinMoments) TextButton(onClick = {
+                            val nextPinned = !isPinned
+                            if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null && !remoteMomentId.isNullOrBlank()) {
+                                pinScope.launch {
+                                    runCatching { apiClient.setRoomMomentPinned(accessToken, remoteRoomId, remoteMomentId, nextPinned) }
+                                        .onSuccess {
+                                            pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
+                                            onPin(link.momentId)
+                                            pinError = null
+                                        }
+                                        .onFailure { pinError = it.message ?: "Не удалось изменить закрепление" }
+                                }
+                            } else if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+                                pinError = "Момент ещё не синхронизирован с сервером"
+                            } else {
+                                pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
+                                onPin(link.momentId)
+                            }
+                        }) {
+                            Text(if (isPinned) "📌 ✓" else "📌")
+                        }
+                        TextButton(onClick = { onCapsule(link.momentId) }) { Text("⏳") }
+                    }
+                    (comments[link.momentId] ?: emptyList()).forEach { comment ->
+                        Text("💬 $comment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    var commentInput by androidx.compose.runtime.saveable.rememberSaveable(link.momentId) { mutableStateOf("") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedTextField(value = commentInput, onValueChange = { commentInput = it.take(500) },
+                            modifier = Modifier.weight(1f), placeholder = { Text("Комментарий…") }, singleLine = true)
+                        TextButton(onClick = { if (commentInput.isNotBlank()) { onComment(link.momentId, commentInput); commentInput = "" } }) { Text("Отправить") }
+                        TextButton(onClick = { onComplaint(link.momentId) }) { Text("⚠︎") }
+                    }
+                }
             }
         }
-        Text("Частоту и время напоминаний можно изменить в профиле. Одновременно выбирается одна комната для записи.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        pinError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        if (pinnedMomentIds.isNotEmpty()) Text("📌 Закреплено важных моментов: ${pinnedMomentIds.size}", style = MaterialTheme.typography.labelLarge)
-        if (links.isEmpty()) MomentoEmptyState(emoji = "🎥", title = "В комнате пока нет моментов",
-            message = "Запиши первый живой момент — он появится здесь.", actionLabel = "Записать", onAction = onRecord)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(links, key = { it.momentId }) { link ->
-                val moment = moments.firstOrNull { it.id == link.momentId }
-                if (moment != null) Card(onClick = onPlay, shape = RoundedCornerShape(20.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("Момент ${link.position + 1} · ${moment.durationMillis / 1000.0} сек")
-                        Text(link.series, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { onSeries(link.momentId, nextSeries(link.series)) }) { Text("Серия +") }
-                            TextButton(onClick = { onRemove(link.momentId) }) { Text("Убрать") }
+        item(key = "room-cloud") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!remoteRoomId.isNullOrBlank() && apiClient != null) {
+                    MomentoSectionTitle("Общая шкала комнаты")
+                    Text("Моменты всех участников, загруженные на сервер.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { loadRemoteTimeline(reset = true) }, enabled = !remoteLoading && downloadingRemoteId == null) {
+                            Text(if (remoteLoading) "Загрузка…" else "Обновить")
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("❤️", "😂", "😮").forEach { emoji ->
-                                val active = (reactions[link.momentId] ?: emptyList()).contains(emoji)
-                                TextButton(onClick = { onReact(link.momentId, emoji) }) {
-                                    Text(if (active) "$emoji ✓" else emoji)
-                                }
-                            }
-                            val momentReactionCounts = reactionCounts[link.momentId].orEmpty()
-                            if (momentReactionCounts.isNotEmpty()) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    momentReactionCounts.forEach { summary ->
-                                        val customId = summary.customEmojiId
-                                        val standardEmoji = when (summary.reaction) {
-                                            "HEART" -> "❤️"
-                                            "SMILE" -> "😂"
-                                            "WOW" -> "😮"
-                                            else -> null
-                                        }
-                                        if (customId != null) {
-                                            customEmojiBitmaps[customId]?.let { bitmap ->
-                                                Image(bitmap.asImageBitmap(), contentDescription = summary.shortcode,
-                                                    modifier = Modifier.size(16.dp))
-                                            } ?: Text(":" + (summary.shortcode ?: "emoji") + ":",
-                                                style = MaterialTheme.typography.labelSmall)
-                                        } else if (standardEmoji != null) {
-                                            Text(standardEmoji, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        Text(summary.count.toString(), style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                            if (customEmojis.isNotEmpty() && !accessToken.isNullOrBlank() && apiClient != null) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    customEmojis.take(25).forEach { customEmoji ->
-                                        val activeCustom = (reactions[link.momentId] ?: emptyList()).contains("CUSTOM:" + customEmoji.id)
-                                        TextButton(onClick = {
-                                            onReact(link.momentId, "CUSTOM:" + customEmoji.id)
-                                        }) {
-                                            customEmojiBitmaps[customEmoji.id]?.let { bitmap ->
-                                                Image(bitmap.asImageBitmap(), contentDescription = customEmoji.shortcode,
-                                                    modifier = Modifier.size(24.dp))
-                                            } ?: Text(":" + customEmoji.shortcode + ":")
-                                            if (activeCustom) Text(" ✓")
-                                        }
-                                    }
-                                }
-                            }
-                            customEmojiError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                            val isPinned = pinnedMomentIds.contains(link.momentId)
-                            val remoteMomentId = moment.remoteMomentId
-                            if (canPinMoments) TextButton(onClick = {
-                                val nextPinned = !isPinned
-                                if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null && !remoteMomentId.isNullOrBlank()) {
-                                    pinScope.launch {
-                                        runCatching { apiClient.setRoomMomentPinned(accessToken, remoteRoomId, remoteMomentId, nextPinned) }
-                                            .onSuccess {
-                                                pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
-                                                onPin(link.momentId)
-                                                pinError = null
-                                            }
-                                            .onFailure { pinError = it.message ?: "Не удалось изменить закрепление" }
-                                    }
-                                } else if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
-                                    pinError = "Момент ещё не синхронизирован с сервером"
-                                } else {
-                                    pinnedMomentIds = if (nextPinned) pinnedMomentIds + link.momentId else pinnedMomentIds - link.momentId
-                                    onPin(link.momentId)
-                                }
-                            }) {
-                                Text(if (isPinned) "📌 ✓" else "📌")
-                            }
-                            TextButton(onClick = { onCapsule(link.momentId) }) { Text("⏳") }
+                        if (remoteCursor != null) {
+                            TextButton(onClick = { loadRemoteTimeline(reset = false) }, enabled = !remoteLoading && downloadingRemoteId == null) { Text("Ещё моменты") }
                         }
-                        (comments[link.momentId] ?: emptyList()).forEach { comment ->
-                            Text("💬 $comment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        var commentInput by remember(link.momentId) { mutableStateOf("") }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            OutlinedTextField(value = commentInput, onValueChange = { commentInput = it.take(500) },
-                                modifier = Modifier.weight(1f), placeholder = { Text("Комментарий…") }, singleLine = true)
-                            TextButton(onClick = { if (commentInput.isNotBlank()) { onComment(link.momentId, commentInput); commentInput = "" } }) { Text("Отправить") }
-                            TextButton(onClick = { onComplaint(link.momentId) }) { Text("⚠︎") }
+                    }
+                    remoteError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    val localRemoteIds = remember(links, byId) { links.mapNotNull { link -> byId[link.momentId]?.remoteMomentId }.toSet() }
+                    val remoteOnlyMoments = remoteTimeline.filterNot { it.id in localRemoteIds }
+                    if (remoteOnlyMoments.isEmpty() && !remoteLoading && remoteError == null) {
+                        Text("Новых серверных моментов пока нет.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    remoteOnlyMoments.forEach { remote ->
+                        val cached = remoteCache?.video(remote.id)?.let { it.isFile && it.length() > 0L } == true
+                        Card(shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(remote.authorDisplayName, style = MaterialTheme.typography.titleSmall)
+                                Text("${remote.durationMs / 1000.0} сек · ${remote.capturedAt}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                remote.caption?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                                OutlinedButton(
+                                    onClick = { openRemoteMoment(remote) },
+                                    enabled = !remoteLoading && downloadingRemoteId == null
+                                ) {
+                                    Text(if (downloadingRemoteId == remote.id) "Загрузка…" else if (cached) "Смотреть из кеша" else "Скачать и смотреть")
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        if (!remoteRoomId.isNullOrBlank() && apiClient != null) {
-            Text("Общая шкала комнаты", style = MaterialTheme.typography.titleMedium)
-            Text("Моменты всех участников, загруженные на сервер.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                OutlinedButton(onClick = { loadRemoteTimeline(reset = true) }, enabled = !remoteLoading && downloadingRemoteId == null) {
-                    Text(if (remoteLoading) "Загрузка…" else "Обновить")
+        item(key = "room-tools") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onInvite) { Text("Пригласить по ссылке") }
                 }
-                if (remoteCursor != null) {
-                    TextButton(onClick = { loadRemoteTimeline(reset = false) }, enabled = !remoteLoading && downloadingRemoteId == null) { Text("Ещё моменты") }
-                }
-            }
-            remoteError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            val byId = remember(moments) { moments.associateBy { it.id } }
-            val localRemoteIds = links.mapNotNull { link -> byId[link.momentId]?.remoteMomentId }.toSet()
-            val remoteOnlyMoments = remoteTimeline.filterNot { it.id in localRemoteIds }
-            if (remoteOnlyMoments.isEmpty() && !remoteLoading && remoteError == null) {
-                Text("Новых серверных моментов пока нет.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            remoteOnlyMoments.forEach { remote ->
-                val cached = remoteCache?.video(remote.id)?.let { it.isFile && it.length() > 0L } == true
-                Card(shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(remote.authorDisplayName, style = MaterialTheme.typography.titleSmall)
-                        Text("${remote.durationMs / 1000.0} сек · ${remote.capturedAt}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        remote.caption?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                        OutlinedButton(
-                            onClick = { openRemoteMoment(remote) },
-                            enabled = !remoteLoading && downloadingRemoteId == null
-                        ) {
-                            Text(if (downloadingRemoteId == remote.id) "Загрузка…" else if (cached) "Смотреть из кеша" else "Скачать и смотреть")
-                        }
+                if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showRoles = true }) { Text("Роли и права") }
+                        OutlinedButton(onClick = { showFilm = true }) { Text("Общий фильм") }
+                        OutlinedButton(onClick = { showPins = true }) { Text("Закрепления") }
                     }
                 }
+                MomentoInviteCard(room.name, onShare = ::shareRoomInvite)
+                inviteShareError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                MomentoExchangeCard(onAnswer = { question, answer ->
+                    chatInput = listOf(chatInput, question, answer).filter { it.isNotBlank() }.joinToString("\n")
+                }, draftLength = chatInput.length)
+                if (capsules.isNotEmpty()) {
+                    Text("Капсулы времени", style = MaterialTheme.typography.titleMedium)
+                    capsules.forEach { (id, momentId, openAt) ->
+                        val opened = System.currentTimeMillis() >= openAt
+                        Text(if (opened) "🔓 Капсула готова к вскрытию" else "🔒 Вскрытие: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("ru")).format(java.util.Date(openAt))}",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("Чат комнаты", style = MaterialTheme.typography.titleMedium)
+                LazyColumn(Modifier.fillMaxWidth().height(160.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(chat) { (text, _) ->
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedTextField(value = chatInput, onValueChange = { chatInput = it.take(500) },
+                        modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") }, singleLine = true)
+                    Button(onClick = { if (chatInput.isNotBlank()) { onSendChat(chatInput); chatInput = "" } }) { Text("Отправить") }
+                }
             }
         }
-        selectedRemotePlayback?.let { (moment, file) ->
-            RemoteMomentPlayerDialog(
-                roomName = room.name,
-                moment = moment,
-                file = file,
-                onDismiss = { selectedRemotePlayback = null }
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onInvite) { Text("Пригласить по ссылке") }
-        }
-        if (!remoteRoomId.isNullOrBlank() && !accessToken.isNullOrBlank() && apiClient != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showRoles = true }) { Text("Роли и права") }
-                OutlinedButton(onClick = { showFilm = true }) { Text("Общий фильм") }
-                OutlinedButton(onClick = { showPins = true }) { Text("Закрепления") }
-            }
-            if (showRoles) RoomRolesDialog(accessToken, remoteRoomId, apiClient) { showRoles = false }
-            if (showFilm) RoomFilmDialog(accessToken, remoteRoomId, room.name, moments, links, apiClient) { showFilm = false }
-            if (showPins) RoomPinnedMomentsDialog(accessToken,remoteRoomId,moments,links,apiClient) { showPins = false }
-        }
-        MomentoInviteCard(room.name, onShare = ::shareRoomInvite)
-        inviteShareError?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        MomentoExchangeCard(onAnswer = { _, _ -> })
-        if (capsules.isNotEmpty()) {
-            Text("Капсулы времени", style = MaterialTheme.typography.titleMedium)
-            capsules.forEach { (id, momentId, openAt) ->
-                val opened = System.currentTimeMillis() >= openAt
-                Text(if (opened) "🔓 Капсула готова к вскрытию" else "🔒 Вскрытие: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("ru")).format(java.util.Date(openAt))}",
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Text("Чат комнаты", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.fillMaxWidth().height(160.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(chat) { (text, _) ->
-                Text(text, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        var chatInput by remember { mutableStateOf("") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            OutlinedTextField(value = chatInput, onValueChange = { chatInput = it.take(500) },
-                modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") }, singleLine = true)
-            Button(onClick = { if (chatInput.isNotBlank()) { onSendChat(chatInput); chatInput = "" } }) { Text("→") }
-        }
-        TextButton(onClick = onBack) { Text("Назад к комнатам") }
+        item(key = "room-back") { TextButton(onClick = onBack) { Text("Назад к комнатам") } }
     }
 }
 
@@ -587,7 +602,9 @@ private fun RemoteMomentPlayerDialog(
     }
     AlertDialog(
         icon = { JournalDialogLabel("Воспроизведение", false) },
-        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp,
+        titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text(roomName) },

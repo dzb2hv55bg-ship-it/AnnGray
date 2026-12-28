@@ -154,7 +154,9 @@ internal fun ArchiveMomentPlayer(
     }
     AlertDialog(
         icon = { JournalDialogLabel("Личный архив", false) },
-        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp,
+        titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },

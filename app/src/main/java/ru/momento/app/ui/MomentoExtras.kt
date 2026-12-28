@@ -288,9 +288,10 @@ private fun QuietHour(label: String, value: Int, select: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }) { Text("$label $value:00") }
-        DropdownMenu(shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = androidx.compose.ui.unit.Dp(0f), expanded = expanded, onDismissRequest = { expanded = false }) {
+            OrbitMenuHeading(label)
             for (hour in 0..23) {
-                DropdownMenuItem(text = { Text("$hour:00") }, onClick = {
+                DropdownMenuItem(text = { Text(if (hour == value) "✓  $hour:00" else "$hour:00") }, onClick = {
                     expanded = false
                     select(hour)
                 })

@@ -100,16 +100,21 @@ object MomentoExchange {
 }
 
 @Composable
-fun MomentoExchangeCard(onAnswer: (String, String) -> Unit, partnerAnswer: String? = null) {
+fun MomentoExchangeCard(onAnswer: (String, String) -> Unit, partnerAnswer: String? = null, draftLength: Int = 0) {
     val question = MomentoExchange.questionFor(java.time.LocalDate.now())
-    var answer by remember { mutableStateOf("") }
+    var answer by androidx.compose.runtime.saveable.rememberSaveable(question) { mutableStateOf("") }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Обмен дня", style = MaterialTheme.typography.titleMedium)
             Text(question, style = MaterialTheme.typography.bodyLarge)
             OutlinedTextField(value = answer, onValueChange = { answer = it.take(300) },
                 modifier = Modifier.fillMaxWidth(), placeholder = { Text("Твой ответ…") })
-            Button(onClick = { if (answer.isNotBlank()) { onAnswer(question, answer); answer = "" } }) { Text("Ответить") }
+            val fits = draftLength + question.length + answer.length + (if (draftLength > 0) 2 else 1) <= 500
+            if (!fits) Text("Сократи ответ или черновик в чате", color = MaterialTheme.colorScheme.error)
+            Button(enabled = fits && answer.isNotBlank(), onClick = {
+                onAnswer(question, answer)
+                answer = ""
+            }) { Text("В черновик чата") }
             partnerAnswer?.let {
                 Text("Партнёр ответил: $it", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary)

@@ -366,16 +366,21 @@ class LocalSpaceDatabase(context: Context, accountId: String) : SQLiteOpenHelper
     }
 
     @Synchronized
-    fun engagementScore(roomId: String): Int {
-        val moments = readableDatabase.rawQuery("SELECT moment_id FROM room_moments WHERE room_id = ?", arrayOf(roomId)).use { c ->
-            val ids = mutableListOf<String>(); while (c.moveToNext()) ids.add(c.getString(0)); ids
+    fun engagementScores(): Map<String, Int> {
+        // UNION ALL keeps independent counts without multiplying reactions by views.
+        val sql = """
+            SELECT links.room_id, SUM(events.points)
+            FROM room_moments AS links
+            JOIN (
+                SELECT moment_id, COUNT(*) AS points FROM view_events GROUP BY moment_id
+                UNION ALL SELECT moment_id, COUNT(*) * 3 FROM moment_reactions GROUP BY moment_id
+                UNION ALL SELECT moment_id, COUNT(*) * 5 FROM moment_comments GROUP BY moment_id
+            ) AS events ON events.moment_id = links.moment_id
+            GROUP BY links.room_id
+        """.trimIndent()
+        return readableDatabase.rawQuery(sql, null).use { cursor ->
+            buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getInt(1)) }
         }
-        if (moments.isEmpty()) return 0
-        val placeholders = moments.joinToString(",") { "?" }
-        val views = readableDatabase.rawQuery("SELECT COUNT(*) FROM view_events WHERE moment_id IN ($placeholders)", moments.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
-        val reactions = readableDatabase.rawQuery("SELECT COUNT(*) FROM moment_reactions WHERE moment_id IN ($placeholders)", moments.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
-        val comments = readableDatabase.rawQuery("SELECT COUNT(*) FROM moment_comments WHERE moment_id IN ($placeholders)", moments.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
-        return views + reactions * 3 + comments * 5
     }
 
     @Synchronized

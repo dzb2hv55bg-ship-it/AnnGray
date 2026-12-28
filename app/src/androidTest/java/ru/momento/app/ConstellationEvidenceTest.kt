@@ -23,6 +23,7 @@ class ConstellationEvidenceTest {
         }
 
         tap("Согласен")
+        ui.waitUntil(15_000L) { ui.onAllNodesWithText("Войти как гость").fetchSemanticsNodes().isNotEmpty() }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val owner = ru.momento.app.data.LocalAccountStore.ensure(context)
         ru.momento.app.data.LocalSpaceDatabase(context, owner).use { rooms ->

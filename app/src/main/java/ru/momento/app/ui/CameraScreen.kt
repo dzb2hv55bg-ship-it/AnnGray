@@ -363,7 +363,8 @@ fun CameraScreen(
                         Text(chosen ?: "Выбрать комнату", color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    DropdownMenu(shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, expanded = roomPickerOpen, onDismissRequest = { roomPickerOpen = false }) {
+                    DropdownMenu(shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = androidx.compose.ui.unit.Dp(0f), expanded = roomPickerOpen, onDismissRequest = { roomPickerOpen = false }) {
+                        OrbitMenuHeading("Комната для записи")
                         roomNames.forEach { (id, title) ->
                             DropdownMenuItem(text = { Text(title) }, onClick = {
                                 onRoomSelected(id)

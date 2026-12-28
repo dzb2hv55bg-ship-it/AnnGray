@@ -3,6 +3,7 @@ package ru.momento.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -75,19 +76,24 @@ fun SafetyModerationScreen(accessToken: String, api: MomentoApiClient, onBack: (
         } finally { loading = false }
     }
 
-    Column(Modifier.fillMaxSize().padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("Назад в профиль") }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            JournalHeading("Безопасность", "Модерация безопасности")
-            Text("Очередь жалоб MOMENTO", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(MomentoTokens.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "moderation-status") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onBack) { Text("Назад в профиль") }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    JournalHeading("Безопасность", "Модерация безопасности")
+                    Text("Жалоб в очереди · ${reports.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (!loading && error == null && reports.isEmpty()) {
+                    MomentoEmptyState(emoji = "🛡️", title = "Очередь пуста", message = "Новых жалоб для рассмотрения нет.")
+                }
+            }
         }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (!loading && error == null && reports.isEmpty()) {
-            MomentoEmptyState(emoji = "🛡️", title = "Очередь пуста", message = "Новых жалоб для рассмотрения нет.")
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (reports.isNotEmpty()) {
             items(reports, key = { it.id }) { report ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -96,7 +102,7 @@ fun SafetyModerationScreen(accessToken: String, api: MomentoApiClient, onBack: (
                         Text("Отправитель: ${report.reporter}", style = MaterialTheme.typography.bodySmall)
                         if (report.details.isNotBlank()) Text(report.details, style = MaterialTheme.typography.bodyMedium)
                         Text(report.createdAt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(enabled = busyId != report.id, onClick = { confirm = report.id to "DISMISSED" }) { Text("Отклонить") }
                             Button(enabled = busyId != report.id, onClick = { confirm = report.id to "RESOLVED" }) { Text("Решено") }
                         }
@@ -109,7 +115,9 @@ fun SafetyModerationScreen(accessToken: String, api: MomentoApiClient, onBack: (
     confirm?.let { (reportId, decision) ->
         AlertDialog(
             icon = { JournalDialogLabel("Решение модератора", true) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { if (busyId == null) confirm = null },
             title = { Text(if (decision == "RESOLVED") "Закрыть жалобу?" else "Отклонить жалобу?") },

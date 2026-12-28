@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         if: matrix.version == 'before'
         with:
-          ref: ecaf79c2d69a2588e9f1771776867ce03292b6d7
+          ref: 9a44c6ef8bcbc3708dcedc5acae3e3e0539b2b0d
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:

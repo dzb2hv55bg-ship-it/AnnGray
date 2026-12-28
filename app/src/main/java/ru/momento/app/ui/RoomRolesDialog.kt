@@ -93,7 +93,9 @@ fun RoomRolesDialog(
 
     AlertDialog(
         icon = { JournalDialogLabel("Участники", false) },
-        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp,
+        titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         title = { Text("Роли и права комнаты") },
@@ -211,7 +213,9 @@ fun RoomRolesDialog(
     memberToRemove?.let { member ->
         AlertDialog(
             icon = { JournalDialogLabel("Изменение доступа", true) },
-            shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+            tonalElevation = 0.dp,
+            titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.error,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
             onDismissRequest = { memberToRemove = null },
             title = { Text("Удалить участника?") },
@@ -251,7 +255,8 @@ private fun MemberRoleRow(
         if (canManage) {
             Box {
                 TextButton(onClick = onExpand) { Text("Назначить") }
-                DropdownMenu(shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, expanded = expanded, onDismissRequest = onExpand) {
+                DropdownMenu(shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = androidx.compose.ui.unit.Dp(0f), expanded = expanded, onDismissRequest = onExpand) {
+                    OrbitMenuHeading("Назначить роль")
                     roles.forEach { role ->
                         DropdownMenuItem(text = { Text(role.name) }, onClick = { onAssign(role) })
                     }

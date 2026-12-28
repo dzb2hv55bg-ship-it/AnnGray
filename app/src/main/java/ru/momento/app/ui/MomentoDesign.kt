@@ -75,7 +75,7 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
         animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(240),
         label = "Active room tab"
     )
-    Row(
+    Box(
         modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
             .testTag("main-tabs")
@@ -102,33 +102,32 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
             }
             .selectableGroup()
             .background(colors.surfaceContainerLow)
-            .graphicsLayer()
-            .drawBehind {
-                val slot = size.width / labels.size
-                val x = (marker.value + .5f) * slot
-                val cx = if (direction > 0) x else size.width - x
-                drawLine(colors.primary, androidx.compose.ui.geometry.Offset(cx-slot*.22f, 2.dp.toPx()),
-                    androidx.compose.ui.geometry.Offset(cx+slot*.22f, 2.dp.toPx()), 3.dp.toPx(),
-                    androidx.compose.ui.graphics.StrokeCap.Round)
-            }.height(IntrinsicSize.Min)
     ) {
-        labels.forEachIndexed { index, label ->
-            val active = selectedIndex == index
-            val tint = if (active) colors.primary else colors.onSurfaceVariant
-            Column(
-                Modifier.weight(1f).fillMaxHeight().selectable(selected = active, role = Role.Tab,
-                    onClick = { select.value(index) }).padding(vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Box(Modifier.size(36.dp).background(if (active) colors.primary else Color.Transparent,CircleShape),
-                    contentAlignment = Alignment.Center) {
-                    Icon(icons[index], contentDescription = null, modifier = Modifier.size(21.dp),
-                        tint = if (active) colors.onPrimary else tint)
-                    if (active) StarMark(Modifier.align(Alignment.TopEnd).offset(7.dp, 0.dp).size(10.dp))
+        // Only the small marker moves. The icons and labels stay in their display lists.
+        Box(Modifier.fillMaxWidth(1f / labels.size).height(4.dp).graphicsLayer {
+            translationX = direction * marker.value * size.width
+        }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth(.44f).height(3.dp).background(colors.primary, CircleShape))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { index, label ->
+                val active = selectedIndex == index
+                val tint = if (active) colors.primary else colors.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).heightIn(min = 70.dp).selectable(selected = active, role = Role.Tab,
+                        onClick = { select.value(index) }).padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Box(Modifier.size(36.dp).background(if (active) colors.primary else Color.Transparent,CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(icons[index], contentDescription = null, modifier = Modifier.size(21.dp),
+                            tint = if (active) colors.onPrimary else tint)
+                        if (active) StarMark(Modifier.align(Alignment.TopEnd).offset(7.dp, 0.dp).size(10.dp))
+                    }
+                    Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                        color = tint, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                 }
-                Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
-                    color = tint, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
             }
         }
     }
@@ -386,17 +385,28 @@ internal fun JournalHeading(section: String, title: String, detail: String? = nu
 }
 
 @Composable
+internal fun OrbitMenuHeading(label: String) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StarMark(Modifier.size(14.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
 internal fun JournalDialogLabel(label: String, destructive: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        color = if (destructive) colors.errorContainer else colors.primaryContainer,
-        contentColor = if (destructive) colors.onErrorContainer else colors.onPrimaryContainer,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!destructive) StarMark(Modifier.size(14.dp))
-            Text(label, Modifier.padding(start = 6.dp),
-            style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    val tint = if (destructive) colors.onErrorContainer else colors.onPrimaryContainer
+    val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .then(if (destructive) Modifier.background(colors.errorContainer) else Modifier.nightSky(colors, label.hashCode(), true))
+        .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).border(1.dp, tint.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) {
+            if (destructive) Text("!", color = tint, style = MaterialTheme.typography.titleLarge)
+            else StarMark(Modifier.size(20.dp), tint)
         }
+        Text(label, color = tint, style = MaterialTheme.typography.labelLarge)
     }
 }

@@ -38,7 +38,9 @@ internal fun ProfileBirthDate(accountId: String) {
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         icon = { JournalDialogLabel("Профиль", false) },
-        shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        tonalElevation = 0.dp,
+        titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = { editing = false },
         title = { Text("Дата рождения") },

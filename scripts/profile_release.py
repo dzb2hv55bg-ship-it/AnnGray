@@ -78,6 +78,15 @@ try:
             time.sleep(.8)
     Path("profile-tabs.txt").write_text(shell("dumpsys", "gfxinfo", app, "framestats"))
     Path("profile-memory.txt").write_text(shell("dumpsys", "meminfo", app))
+    # Compare steady state against the first 15 transitions on this same device.
+    # Record capture is kept out of both timing windows.
+    shell("dumpsys", "gfxinfo", app, "reset")
+    for _ in range(3):
+        for point in tabs:
+            shell("input", "tap", *point)
+            time.sleep(.8)
+    Path("profile-warm.txt").write_text(shell("dumpsys", "gfxinfo", app, "framestats"))
+    Path("profile-warm-memory.txt").write_text(shell("dumpsys", "meminfo", app))
     # Capture a separate interaction pass, outside all timing and memory samples.
     movie = "/data/local/tmp/momento-navigation.mp4"
     recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--size", "540x1170",

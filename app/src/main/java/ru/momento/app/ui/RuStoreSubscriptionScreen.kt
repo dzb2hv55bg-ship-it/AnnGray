@@ -187,10 +187,10 @@ fun RuStoreSubscriptionScreen(
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Текущий тариф", style = MaterialTheme.typography.titleSmall)
+                        OrbitMenuHeading("Текущий тариф")
                         Text(currentTier.replace('_', ' ').ifBlank { if (accessToken.isBlank()) "Войди для проверки" else "Проверяем тариф" }, style = MaterialTheme.typography.headlineSmall)
                         if (expiresAt.isNotBlank()) Text("Действует до: $expiresAt", style = MaterialTheme.typography.bodySmall)
                     }
