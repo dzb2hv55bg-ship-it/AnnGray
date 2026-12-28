@@ -32,14 +32,24 @@ launch = shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
 Path("profile-start.txt").write_text(launch)
 
 
-def bounds(label):
+def bounds(label, enabled=False):
     for _ in range(10):
         if "dumped" not in shell("uiautomator", "dump", "/data/local/tmp/profile.xml"):
             time.sleep(1)
             continue
         tree = ElementTree.fromstring(shell("cat", "/data/local/tmp/profile.xml"))
+        # A first-boot Pixel Launcher ANR can obscure the app on slow CI hosts.
+        nodes = list(tree.iter("node"))
+        if any("Pixel Launcher" in n.get("text", "") for n in nodes):
+            wait = next((n for n in nodes if n.get("resource-id") == "android:id/aerr_wait"), None)
+            if wait is not None:
+                l, t, r, b = map(int, re.findall(r"\d+", wait.get("bounds")))
+                shell("input", "tap", str((l+r)//2), str((t+b)//2))
+                continue
         candidates = []
-        for node in tree.iter("node"):
+        for node in nodes:
+            if enabled and node.get("enabled") != "true":
+                continue
             if node.get("package") == app and label in [node.get("text"), node.get("content-desc")]:
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 candidates.append(((y1+y2)//2, (x1+x2)//2))
@@ -68,7 +78,13 @@ try:
             time.sleep(.8)
     Path("profile-tabs.txt").write_text(shell("dumpsys", "gfxinfo", app, "framestats"))
     Path("profile-memory.txt").write_text(shell("dumpsys", "meminfo", app))
+    for name, point in zip(("create", "mine", "search", "profile", "rooms"), tabs):
+        shell("input", "tap", *point)
+        time.sleep(2)
+        snapshot(name)
     shell("input", "tap", *bounds("Записать момент"))
+    bounds("Закрыть")
+    bounds("Записать момент", enabled=True)
     time.sleep(5)
     snapshot("camera")
     Path("profile-camera.txt").write_text(shell("dumpsys", "meminfo", app))
