@@ -1,34 +1,66 @@
 package ru.momento.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-/**
- * MOMENTO design tokens — matched to the approved mockups (warm coffee palette).
- * Light: bg #FCF7F3, cards #FFFFFF, text #4E3C26, accent #B98257.
- * Dark:  bg #191311, cards #23201E, text #E7E1DB, accent #BE7B5F.
- */
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFB98257), onPrimary = Color.White,
-    primaryContainer = Color(0xFFF2ECE5), onPrimaryContainer = Color(0xFF362414),
-    secondary = Color(0xFF6A5742), background = Color(0xFFFCF7F3),
-    surface = Color.White, onSurface = Color(0xFF4E3C26),
-    onSurfaceVariant = Color(0xFF8A7A66), outline = Color(0xFFE6DED5)
+    primary = Color(0xFF6343AA), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE9DEFF), onPrimaryContainer = Color(0xFF2C1659),
+    secondary = Color(0xFF704577), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFF6DDF7), onSecondaryContainer = Color(0xFF421C4A),
+    background = Color(0xFFF6F3FF), onBackground = Color(0xFF251C3E),
+    surface = Color(0xFFFDFBFF), onSurface = Color(0xFF251C3E),
+    surfaceVariant = Color(0xFFECE6F9), onSurfaceVariant = Color(0xFF554C6C),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF0EBFF),
+    surfaceContainer = Color(0xFFEAE2FA), surfaceContainerHigh = Color(0xFFE2D8F7),
+    surfaceContainerHighest = Color(0xFFDBD1F1),
+    outline = Color(0xFF786D93), outlineVariant = Color(0xFFCCC1E1)
 )
-/** AMOLED-friendly warm dark theme per mockups. */
+
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFBE7B5F), onPrimary = Color(0xFF191311),
-    primaryContainer = Color(0xFF2E2822), onPrimaryContainer = Color(0xFFE7E1DB),
-    secondary = Color(0xFFC5AE98), background = Color(0xFF191311),
-    surface = Color(0xFF23201E), onSurface = Color(0xFFE7E1DB),
-    onSurfaceVariant = Color(0xFFC5AE98), outline = Color(0xFF3A332C)
+    primary = Color(0xFFCFBBFF), onPrimary = Color(0xFF27134D),
+    primaryContainer = Color(0xFF503783), onPrimaryContainer = Color(0xFFF5EDFF),
+    secondary = Color(0xFFF2C0E4), onSecondary = Color(0xFF45213F),
+    secondaryContainer = Color(0xFF493568), onSecondaryContainer = Color(0xFFF8EEFF),
+    background = Color(0xFF130E29), onBackground = Color(0xFFF9F5FF),
+    surface = Color(0xFF17112F), onSurface = Color(0xFFF9F5FF),
+    surfaceVariant = Color(0xFF32284F), onSurfaceVariant = Color(0xFFD0C6E6),
+    surfaceContainerLowest = Color(0xFF0D0921), surfaceContainerLow = Color(0xFF21193F),
+    surfaceContainer = Color(0xFF2B214A), surfaceContainerHigh = Color(0xFF362956),
+    surfaceContainerHighest = Color(0xFF403362),
+    outline = Color(0xFFB0A2CB), outlineVariant = Color(0xFF574772)
+)
+
+private val baseTypography = Typography()
+private val MomentoTypography = baseTypography.copy(
+    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
+    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif),
+    titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+    labelLarge = baseTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
 )
 
 @Composable
-fun MomentoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, content = content)
+fun MomentoTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = MomentoTypography,
+        shapes = Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(32.dp)
+        ),
+        content = content
+    )
 }

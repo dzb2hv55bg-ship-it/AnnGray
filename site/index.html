@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOMENTO · Видеодневник</title>
+<link rel="icon" href="art/horizon.svg">
+<style>
+:root{color-scheme:light dark;--paper:#f7f0e7;--ink:#30251d;--link:#854322;--line:#b16b424d}
+@media(prefers-color-scheme:dark){:root{--paper:#27211b;--ink:#fff4ea;--link:#e4a178;--line:#c87c4c80}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:1.06rem/1.55 system-ui,sans-serif;margin:0 auto;width:min(90%,1120px)}
+nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:1.35rem 0;gap:12px}
+strong{font-size:1.15rem;letter-spacing:.14em}
+a,button{color:var(--link);text-underline-offset:.25em}
+button{border:1px solid var(--line);border-radius:3rem;padding:.65rem 1rem;background:none;font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+header{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:5%;padding:5vw 0 7vw;border-block:1px solid var(--line)}
+h1,h2{font-family:Georgia,serif;font-weight:400;text-wrap:balance;line-height:1.03;letter-spacing:-.043em}
+h1{font-size:clamp(2.65rem,6.6vw,5.9rem);margin:.35em 0}
+h2{font-size:2rem;margin:.5em 0}
+p{max-width:41ch;margin:0 0 1.6em}
+small{font-weight:600;letter-spacing:.09em;color:var(--link)}
+header img{width:93%;margin:auto}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:4rem 0}
+article img{width:68px}
+footer{border-top:1px solid var(--line);font-size:.92rem}
+@media(prefers-reduced-motion:no-preference){header img{animation:enter .5s ease-out}html{scroll-behavior:smooth}@keyframes enter{from{transform:translateY(12px);opacity:.25}}}
+@media(max-width:740px){header,section{grid-template-columns:1fr;gap:1.7rem;padding:2rem 0}header img{width:min(68%,300px)}p{margin-bottom:1em}h1{font-size:clamp(2.1rem,10vw,4rem)}}
+</style>
+<nav><strong>MOMENTO</strong><button lang="en">English</button></nav>
+<main>
+<header><div>
+<small data-en="VIDEO DIARY · ANDROID">ВИДЕОДНЕВНИК · ANDROID</small>
+<h1 data-en="A few seconds of today.">Несколько секунд сегодня.</h1>
+<p data-en="Steam from a cup. A familiar laugh. The view on the way home. Keep a little of your day in a short video.">Пар над чашкой. Знакомый смех. Вид из окна по дороге домой. Сохрани кусочек дня в коротком видео.</p>
+<a href="#diary" data-en="Explore the diary ↓">Как устроен дневник ↓</a>
+</div><img src="art/horizon.svg" alt=""></header>
+<section id="diary">
+<article><img src="art/dawn.svg" alt=""><h2 data-en="Record">Запиши</h2><p data-en="Frame the scene using the grid or start a three-second timer.">Выстрой кадр по сетке или включи таймер на три секунды.</p></article>
+<article><img src="art/forest.svg" alt=""><h2 data-en="Organize">Собери</h2><p data-en="Use local rooms to keep family mornings and weekend trips together.">Распредели моменты по комнатам. Одну оставь для семейных завтраков, другую для поездок.</p></article>
+<article><img src="art/dusk.svg" alt=""><h2 data-en="Revisit">Пересмотри</h2><p data-en="Pick a day from the archive and play its moments in order.">Выбери день в архиве и посмотри его с первой записи до последней.</p></article>
+</section>
+</main>
+<footer><span data-en="Android preview · No public download yet">Тестовая версия для Android · Скачать публично пока нельзя</span><a href="privacy.html" data-en="Privacy policy (Russian)">Конфиденциальность</a></footer>
+<script>
+const toggle=document.querySelector('button')
+toggle.onclick=()=>{
+ const english=document.documentElement.lang==='ru'
+ document.documentElement.lang=english?'en':'ru'
+ document.title=english?'MOMENTO · Video diary':'MOMENTO · Видеодневник'
+ for(const el of document.querySelectorAll('[data-en]')){
+   el.dataset.ru??=el.textContent
+   el.textContent=english?el.dataset.en:el.dataset.ru
+ }
+ toggle.lang=english?'ru':'en'
+ toggle.textContent=english?'Русский':'English'
+}
+</script>
+</html>

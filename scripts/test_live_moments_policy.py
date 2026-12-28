@@ -10,10 +10,12 @@ db = (root/'app/src/main/java/ru/momento/app/data/LocalSpaceDatabase.kt').read_t
 scheduler = (root/'app/src/main/java/ru/momento/app/data/RoomAlarmScheduler.kt').read_text()
 assert 'showPicker' not in room and 'onAdd:' not in room
 assert 'onMove:' not in room and 'fun moveMoment(' not in db
-assert 'onSaved(output, duration)' in camera
-assert 'duration in 2_000L..5_000L' in camera
+assert 'onSaved(finalOutput, savedDuration)' in camera
+assert '(maxDurationMs / 1000L).toInt().coerceIn(2, 10)' in camera
 assert 'latestRecording.value?.stop()' in camera
-assert 'onReminder' in room and 'RoomAlarmScheduler.configure' in app
+assert 'RoomAlarmScheduler.selectRecordingTarget(' in room
+assert 'RoomAlarmScheduler.updateSettings(' in app
+assert all(f'RoomAlarmScheduler.setEnabled(context, {state})' in app for state in ('true', 'false'))
 assert 'record_room_id' in scheduler and 'record_room_id' in app
 assert 'Cannot publish an empty room' in db
 print('Live moment policy checks passed (structural, not runtime).')

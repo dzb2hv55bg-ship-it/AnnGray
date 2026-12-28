@@ -1,0 +1,8 @@
+[allowlist]
+description = "Only the literal placeholder in the production environment example is not a credential."
+paths = [
+  '''backend/\.env\.production\.example''',
+]
+regexes = [
+  '''replace-with-64-hex-characters''',
+]

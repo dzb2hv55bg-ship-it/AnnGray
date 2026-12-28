@@ -1,0 +1,13 @@
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Avoid initializing the payment SDK before Application.onCreate in offline builds. -->
+        <provider
+            android:name="ru.rustore.sdk.pay.RuStorePayContentProvider"
+            android:authorities="${applicationId}.sdk.pay"
+            android:enabled="${momentoPayEnabled}"
+            android:exported="false"
+            tools:replace="android:enabled" />
+        <meta-data android:name="console_app_id_value" android:value="@string/rustore_console_app_id" />
+        <meta-data android:name="sdk_pay_scheme_value" android:value="@string/rustore_pay_scheme" />
+    </application>
+</manifest>

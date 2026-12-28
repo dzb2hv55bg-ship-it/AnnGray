@@ -6,4 +6,4 @@ python3 scripts/verify_project.py
 python3 scripts/audit_android_build.py
 python3 scripts/check_reference_integrity.py
 
-python3 scripts/test_rooms_schema.py
+bash scripts/test_guards.sh

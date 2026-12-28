@@ -3,6 +3,7 @@ package ru.momento.app.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -91,7 +96,7 @@ fun RoomsDiscoveryScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onMine: 
 
 @Composable
 fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String) -> Unit,
-    engagement: Map<String, Int> = emptyMap(), authorLevel: String = "Новичок", referralBadge: Boolean = false
+    engagement: Map<String, Int> = emptyMap(), authorLevel: String = "Новичок", referralBadge: Boolean = false, onRecord: (() -> Unit)? = null
 ) {
     var filter by rememberSaveable { mutableStateOf("Все") }
     val visible = rooms.filter { filter == "Все" || when (filter) {
@@ -105,10 +110,11 @@ fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Мои комнаты", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Уровень автора: $authorLevel" + (if (referralBadge) " · 🤝 Реферальный бейдж" else ""),
-                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+            MomentoScreenHeading("Мои комнаты",
+                "Уровень автора: $authorLevel" + (if (referralBadge) " · Реферальный бейдж" else ""))
         }
+        if (rooms.isNotEmpty()) item { RoomOrbits(rooms, onOpen) }
+        if (onRecord != null) item { MomentoPrimaryAction("Снять момент", onRecord) }
         if (engagement.isNotEmpty()) item {
             Text("Рейтинг комнат по вовлечённости", style = MaterialTheme.typography.titleMedium)
             engagement.entries.sortedByDescending { it.value }.take(5).forEachIndexed { index, (roomId, score) ->
@@ -118,17 +124,21 @@ fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Все", "Черновики", "Личные").forEach { option ->
                     FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
                 }
             }
         }
         if (visible.isEmpty()) item {
-            MomentoStatePanel("Комнат пока нет", "Создай комнату, чтобы сохранять живые моменты.")
+            SkyPanel(SkyScene.BINARY) {
+                Text("Комнат пока нет", style = MaterialTheme.typography.titleLarge)
+                Text("Здесь будут твои комнаты и черновики.", style = MaterialTheme.typography.bodyMedium)
+                MomentoPrimaryAction("Создать комнату", onCreate)
+            }
         }
         items(visible, key = { it.id }) { room -> RoomDraftCard(room, onOpen) }
-        item { MomentoPrimaryAction("Создать комнату", onCreate) }
+        if (visible.isNotEmpty()) item { MomentoPrimaryAction("Создать комнату", onCreate) }
     }
 }
 
@@ -151,17 +161,42 @@ fun RoomSearchScreen(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
         rooms.filter { room -> room.name.contains(query, true) || room.description.contains(query, true) || room.topic.contains(query, true) }
     }
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Поиск комнат", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
-        item { OutlinedTextField(value = query, onValueChange = { query = it.take(100) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Название, тема или описание") }, shape = RoundedCornerShape(20.dp)) }
-        item { Text("Локальный поиск по моим комнатам", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (matches.isEmpty()) item { Text("Ничего не найдено") }
-        items(matches, key = { it.id }) { RoomDraftCard(it, onOpen) }
+        item { MomentoScreenHeading("Поиск", "По твоим комнатам") }
+        item {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it.take(100) },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Название, тема или описание") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                shape = MaterialTheme.shapes.extraLarge
+            )
+        }
+        if (matches.isEmpty()) item {
+            SkyPanel(SkyScene.COMPASS) {
+                Text(if (query.isBlank()) "Поиск по комнатам" else "Ничего не найдено", style = MaterialTheme.typography.titleLarge)
+                Text(if (rooms.isEmpty()) "Здесь можно будет найти свои комнаты." else "Попробуй другое название или тему")
+            }
+        }
+        if (matches.isNotEmpty()) item {
+            val first = matches.first()
+            Card(onClick = { onOpen(first.id) }, shape = MaterialTheme.shapes.extraLarge) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(132.dp), first.name.hashCode()) {
+                    OrbitCover(first.iconEmoji, first.name)
+                }
+                Column(Modifier.padding(16.dp)) {
+                    Text(first.name, style = MaterialTheme.typography.titleLarge)
+                    Text(first.topic + " · " + if (first.status == "PUBLISHED") "Опубликована" else "На устройстве")
+                    if (first.description.isNotBlank()) Text(first.description, maxLines = 2)
+                }
+            }
+        }
+        items(matches.drop(1), key = { it.id }) { RoomDraftCard(it, onOpen) }
         item { Text("Поиск публичных комнат и авторов требует подключения сервера.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
 @Composable
-fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, onCancel: () -> Unit) {
+fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, onCancel: () -> Unit, onSignIn: (() -> Unit)? = null) {
     var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var visibility by rememberSaveable { mutableStateOf("PRIVATE") }
@@ -169,39 +204,70 @@ fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, o
     var icon by rememberSaveable { mutableStateOf("") }
     val roomIcons = listOf("🎬", "☕️", "🏔", "🎮", "💼", "🍳", "🎸", "🌍", "🐾", "💡", "🔥", "⭐️")
     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { MomentoScreenHeading("Создать комнату", "Выбери, с кем будешь делиться живыми моментами") }
-        item { MomentoSectionTitle("Видимость") }
+        item { MomentoScreenHeading("Создать комнату",
+            if (onSignIn != null) "Предпросмотр для гостя. Чтобы сохранить комнату, войди в аккаунт." else null) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("PRIVATE" to "Личная", "PUBLIC" to "Открытая", "LINK" to "По ссылке").forEach { (value, title) ->
-                    FilterChip(selected = visibility == value, onClick = { visibility = value }, label = { Text(title) })
-                }
-            }
-        }
-        item { MomentoSectionTitle("Тема комнаты") }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                topics.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { value -> FilterChip(selected = topic == value, onClick = { topic = value }, label = { Text(value) }) }
+            Surface(shape = MaterialTheme.shapes.extraLarge) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(174.dp), topic.hashCode()) {
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Planetarium(SkyScene.SATURN,Modifier.fillMaxWidth().height(112.dp))
+                            if (icon.isNotBlank()) Text(icon,style=MaterialTheme.typography.headlineMedium)
+                        }
+                        Text(name.ifBlank { topic }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     }
                 }
             }
         }
-        item { MomentoSectionTitle("Иконка комнаты") }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                roomIcons.chunked(6).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { e -> FilterChip(selected = icon == e, onClick = { icon = if (icon == e) "" else e }, label = { Text(e) }) }
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it.take(60) },
+                        label = { Text("Название комнаты") }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, shape = MaterialTheme.shapes.medium)
+                    OutlinedTextField(value = description, onValueChange = { description = it.take(500) },
+                        label = { Text("Описание (необязательно)") }, modifier = Modifier.fillMaxWidth(),
+                        minLines = 3, shape = MaterialTheme.shapes.medium)
+                }
+            }
+        }
+        item {
+            Column {
+                MomentoSectionTitle("Видимость")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("PRIVATE" to "Личная", "PUBLIC" to "Открытая", "LINK" to "По ссылке").forEach { (value, title) ->
+                        FilterChip(selected = visibility == value, onClick = { visibility = value }, label = { Text(title) })
                     }
                 }
             }
         }
-        item { OutlinedTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text("Название комнаты") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), singleLine = true) }
-        item { OutlinedTextField(value = description, onValueChange = { description = it.take(500) }, label = { Text("Описание (необязательно)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), minLines = 3) }
-        item { MomentoStatePanel("Сначала черновик", when (visibility) { "PRIVATE" -> "Личная комната видна только тебе. Публикация не выполняется автоматически."; "LINK" -> "Совместная комната требует приглашения и серверной проверки доступа."; else -> "Открытая комната станет доступна другим только после отдельной публикации на сервере." }) }
-        item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic, icon) }, enabled = name.trim().isNotEmpty()) }
+        item {
+            Column {
+                MomentoSectionTitle("Тема комнаты")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    topics.forEach { value ->
+                        FilterChip(selected = topic == value, onClick = { topic = value }, label = { Text(value) })
+                    }
+                }
+            }
+        }
+        item {
+            Column {
+                MomentoSectionTitle("Иконка комнаты")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    roomIcons.forEach { glyph ->
+                        FilterChip(selected = icon == glyph, onClick = { icon = if (icon == glyph) "" else glyph },
+                            label = { Text(glyph) })
+                    }
+                }
+            }
+        }
+        if (onSignIn != null) {
+            item { MomentoPrimaryAction("Войти для создания комнаты", onSignIn) }
+        } else {
+            item { MomentoStatePanel("Сначала черновик", when (visibility) { "PRIVATE" -> "Личная комната видна только тебе. Публикация не выполняется автоматически."; "LINK" -> "Совместная комната требует приглашения и серверной проверки доступа."; else -> "Открытая комната станет доступна другим только после отдельной публикации на сервере." }) }
+            item { MomentoPrimaryAction("Сохранить черновик", onClick = { onSave(name.trim(), description.trim(), visibility, topic, icon) }, enabled = name.trim().isNotEmpty()) }
+        }
         item { OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Отмена") } }
     }
 }

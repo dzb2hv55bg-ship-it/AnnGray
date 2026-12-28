@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,9 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.time.LocalDate
+import java.time.ZoneId
 import ru.momento.app.data.LocalMoment
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
 
 /**
  * Full profile experience: personal stats, streak, privacy, sessions and export.
@@ -28,11 +34,17 @@ internal fun ProfileExperience(
     roomCount: Int,
     publicRoomCount: Int,
     accountId: String,
+    accessToken: String = "",
+    api: ru.momento.app.network.MomentoApiClient,
     heading: @Composable () -> Unit,
     avatarSection: @Composable () -> Unit,
+    customEmojiSection: @Composable () -> Unit = {},
     authSection: @Composable () -> Unit,
     reminderCard: @Composable () -> Unit,
     reminderSettings: @Composable () -> Unit = {},
+    onOpenSubscriptions: () -> Unit,
+    onOpenPlans: () -> Unit,
+    onOpenModeration: () -> Unit = {},
     onOpenArchive: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenCapsules: () -> Unit,
@@ -41,35 +53,117 @@ internal fun ProfileExperience(
     onRecord: () -> Unit
 ) {
     val stats = remember(moments) { computeProfileStats(moments) }
+    var settingsOpen by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(MomentoTokens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { heading() }
-        item { MomentoProfileIdentityCard(accountId) }
-        item { avatarSection() }
+        item {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.widthIn(max = 222.dp)) { heading() }
+                OutlinedButton(onClick = { settingsOpen = !settingsOpen }) {
+                    Text(if (settingsOpen) "Скрыть настройки" else "Настройки")
+                }
+            }
+        }
+        if (settingsOpen) {
+            item { authSection() }
+            item { reminderCard() }
+            item { reminderSettings() }
+            item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current, accessToken, api) }
+        }
+        item { MomentoProfileIdentityCard(accountId, accessToken, api) }
+        item {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatCell("Моментов", stats.totalMoments.toString(), Modifier.weight(1f))
+                    StatCell("Комнат", roomCount.toString(), Modifier.weight(1f))
+                    StatCell("Дней подряд", stats.streakDays.toString(), Modifier.weight(1f))
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Личный архив" to onOpenArchive, "Календарь жизни" to onOpenCalendar,
+                    "Капсулы времени" to onOpenCapsules, "Мои подписки" to onOpenSubscriptions
+                ).forEach { (label, action) ->
+                    FilledTonalButton(onClick = action, modifier = Modifier.fillMaxWidth()) {
+                        Text(label, Modifier.weight(1f))
+                        Text("›", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+        }
+        item { ProfileWeekChart(moments) }
         item { MomentoProfileStatsCard(stats, roomCount, publicRoomCount) }
+        item { avatarSection() }
+        item { customEmojiSection() }
         item { DayMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { WeekMovieCard(moments, androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoYearInMoments(moments = moments) }
         item { MomentoProfileAchievementsCard(stats, roomCount, publicRoomCount) }
-        item { authSection() }
-        item { reminderCard() }
-        item { reminderSettings() }
-        item { MomentoNotificationSettings(androidx.compose.ui.platform.LocalContext.current) }
         item { MomentoSectionTitle("Мои материалы") }
-        item { Button(onClick = onOpenArchive, modifier = Modifier.fillMaxWidth()) { Text("Личный архив моментов") } }
-        item { Button(onClick = onOpenCalendar, modifier = Modifier.fillMaxWidth()) { Text("Календарь жизни") } }
-        item { Button(onClick = onOpenCapsules, modifier = Modifier.fillMaxWidth()) { Text("Капсулы времени") } }
+        item { OutlinedButton(onClick = onOpenPlans, modifier = Modifier.fillMaxWidth()) { Text("Тарифы и возможности Plus / Pro") } }
         item { OutlinedButton(onClick = onOpenTips, modifier = Modifier.fillMaxWidth()) { Text("Советы по съёмке") } }
         item { OutlinedButton(onClick = onOpenChangelog, modifier = Modifier.fillMaxWidth()) { Text("Что изменилось") } }
         item { MomentoReferralCard() }
         item { MomentoSectionTitle("Приватность и данные") }
+        item { OutlinedButton(onClick = onOpenModeration, modifier = Modifier.fillMaxWidth()) { Text("Модерация безопасности") } }
         item { MomentoProfilePrivacyCard(publicRoomCount) }
         item { MomentoLegalSection() }
         item { MomentoProfileExportCard(moments, stats) }
         item { MomentoPrimaryAction("Записать личный момент", onClick = onRecord) }
+    }
+}
+
+@Composable
+private fun ProfileWeekChart(moments: List<LocalMoment>) {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val days = (6L downTo 0L).map(today::minusDays)
+    val snapshot = moments.toList()
+    val groups = remember(snapshot, zone) { archiveDays(snapshot, zone) }
+    val reduced = carouselMotionReduced()
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) reveal.snapTo(1f)
+        else reveal.animateTo(1f, androidx.compose.animation.core.tween(320))
+    }
+    val maximum = days.maxOf { groups[it]?.size ?: 0 }.coerceAtLeast(1)
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Моменты за неделю", style = MaterialTheme.typography.titleMedium)
+            if (days.none { it in groups }) {
+                Text("За последние семь дней записей нет", color = colors.onSurfaceVariant)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    days.forEach { day ->
+                        val count = groups[day]?.size ?: 0
+                        Column(
+                            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {
+                                contentDescription = "${day.dayOfMonth}.${day.monthValue}, записей: $count"
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.fillMaxWidth(0.65f)
+                                    .height(if (count == 0) 3.dp else (12f + count.toFloat() / maximum * 52f).dp)
+                                    .graphicsLayer {
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                                        scaleY = if (reduced) 1f else reveal.value
+                                    }
+                                    .background(if (count == 0) colors.outlineVariant else colors.primary,
+                                        RoundedCornerShape(8.dp)))
+                            }
+                            Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -225,33 +319,106 @@ private fun MomentoProfileExportCard(moments: List<LocalMoment>, stats: ProfileS
 /** Local profile identity: display name and bio, stored in app-private preferences. */
 internal object ProfileIdentity {
     private const val PREFS = "momento_profile_identity"
-    fun read(context: android.content.Context): Pair<String, String> {
-        val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+
+    // A separate private preference namespace prevents identities from leaking between accounts.
+    private fun preferences(context: android.content.Context, accountId: String) =
+        context.getSharedPreferences(
+            PREFS + "_" + java.security.MessageDigest.getInstance("SHA-256")
+                .digest(accountId.ifBlank { "guest" }.toByteArray())
+                .joinToString("") { "%02x".format(it) }.take(24),
+            android.content.Context.MODE_PRIVATE
+        )
+
+    fun birthDate(context: android.content.Context, accountId: String): String =
+        preferences(context, accountId).getString("birthDate", "").orEmpty()
+
+    fun saveBirthDate(context: android.content.Context, accountId: String, value: String) {
+        preferences(context, accountId).edit().putString("birthDate", value.ifEmpty { null }).apply()
+    }
+
+    fun clear(context: android.content.Context, accountId: String) {
+        preferences(context, accountId).edit().clear().apply()
+    }
+
+    fun read(context: android.content.Context, accountId: String): Pair<String, String> {
+        val p = preferences(context, accountId)
         return p.getString("displayName", "").orEmpty() to p.getString("bio", "").orEmpty()
     }
-    fun write(context: android.content.Context, name: String, bio: String) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().putString("displayName", name.trim().take(60)).putString("bio", bio.trim().take(160)).apply()
+
+    fun write(context: android.content.Context, accountId: String, name: String, bio: String) {
+        preferences(context, accountId).edit()
+            .putString("displayName", name.trim().take(60))
+            .putString("bio", bio.trim().take(160))
+            .apply()
     }
 }
 
 @Composable
-internal fun MomentoProfileIdentityCard(accountId: String) {
+internal fun MomentoProfileIdentityCard(
+    accountId: String,
+    accessToken: String,
+    api: ru.momento.app.network.MomentoApiClient
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).first) }
-    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context).second) }
+    val scope = rememberCoroutineScope()
+    var name by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).first) }
+    var bio by remember(accountId) { mutableStateOf(ProfileIdentity.read(context, accountId).second) }
+    var visibility by remember(accountId) { mutableStateOf("PUBLIC") }
+    var dmPolicy by remember(accountId) { mutableStateOf("EVERYONE") }
+    var remoteStats by remember(accountId) { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     var editing by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(accountId, accessToken) {
+        if (accessToken.isBlank()) return@LaunchedEffect
+        loading = true
+        try {
+            val profile = api.getMyProfile(accessToken)
+            name = profile.optString("displayName", name)
+            bio = profile.optString("bio", bio)
+            visibility = profile.optString("profileVisibility", "PUBLIC")
+            dmPolicy = profile.optString("dmPolicy", "EVERYONE")
+            profile.optJSONObject("stats")?.let { stats -> remoteStats = Triple(stats.optInt("moments"), stats.optInt("rooms"), stats.optInt("subscribers")) }
+            error = null
+        } catch (failure: Exception) {
+            error = failure.message ?: "Не удалось загрузить профиль с сервера"
+        } finally { loading = false }
+    }
+
     Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Обо мне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(MomentoTokens.screenPadding),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(24.dp)).nightSky(MaterialTheme.colorScheme,3,true),
+                contentAlignment = Alignment.Center) {
+                Planetarium(SkyScene.SATURN, Modifier.fillMaxSize())
+                Text(name.trim().take(1).uppercase().ifEmpty { "✦" }, style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onPrimary)
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!editing) {
                 Text(if (name.isBlank()) "Без имени" else name,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (bio.isNotBlank()) Text(bio, style = MaterialTheme.typography.bodyMedium)
-                else Text("Добавь пару слов о себе — это видишь только ты.",
-                    style = MaterialTheme.typography.bodySmall,
+                else Text("Добавь пару слов о себе.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                remoteStats?.let { stats ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Моменты: ${stats.first}", style = MaterialTheme.typography.labelMedium)
+                        Text("Комнаты: ${stats.second}", style = MaterialTheme.typography.labelMedium)
+                        Text("Подписчики: ${stats.third}", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                ProfileBirthDate(accountId)
+                if (accessToken.isBlank()) Text("Только на этом устройстве", style = MaterialTheme.typography.bodySmall)
+                else Text("Профиль: " + when (visibility) {
+                    "PRIVATE" -> "только ты"
+                    "FRIENDS" -> "друзья"
+                    else -> "публичный"
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 TextButton(onClick = { editing = true }) { Text(if (name.isBlank()) "Заполнить профиль" else "Редактировать") }
             } else {
                 OutlinedTextField(value = name, onValueChange = { name = it.take(60) },
@@ -259,10 +426,48 @@ internal fun MomentoProfileIdentityCard(accountId: String) {
                 OutlinedTextField(value = bio, onValueChange = { bio = it.take(160) },
                     label = { Text("О себе") }, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${bio.length} / 160") })
+                if (accessToken.isNotBlank()) {
+                    Text("Кто видит профиль", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("PUBLIC" to "Все", "FRIENDS" to "Друзья", "PRIVATE" to "Только я").forEach { (key, label) ->
+                            FilterChip(selected = visibility == key, onClick = { visibility = key }, label = { Text(label) })
+                        }
+                    }
+                    Text("Кто может написать", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("EVERYONE" to "Все", "FRIENDS" to "Друзья", "NOBODY" to "Никто").forEach { (key, label) ->
+                            FilterChip(selected = dmPolicy == key, onClick = { dmPolicy = key }, label = { Text(label) })
+                        }
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { ProfileIdentity.write(context, name, bio); editing = false }) { Text("Сохранить") }
-                    TextButton(onClick = {
-                        name = ProfileIdentity.read(context).first; bio = ProfileIdentity.read(context).second; editing = false
+                    Button(enabled = !saving && name.isNotBlank(), onClick = {
+                        if (accessToken.isBlank()) {
+                            ProfileIdentity.write(context, accountId, name, bio)
+                            editing = false
+                        } else {
+                            saving = true
+                            error = null
+                            scope.launch {
+                                try {
+                                    api.updateMyProfile(accessToken, name.trim(), bio.trim(), visibility, dmPolicy)
+                                    val profile = api.getMyProfile(accessToken)
+                                    name = profile.optString("displayName", name)
+                                    bio = profile.optString("bio", bio)
+                                    visibility = profile.optString("profileVisibility", visibility)
+                                    dmPolicy = profile.optString("dmPolicy", dmPolicy)
+                                    profile.optJSONObject("stats")?.let { stats -> remoteStats = Triple(stats.optInt("moments"), stats.optInt("rooms"), stats.optInt("subscribers")) }
+                                    editing = false
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Не удалось сохранить профиль"
+                                } finally { saving = false }
+                            }
+                        }
+                    }) { Text(if (saving) "Сохраняю…" else "Сохранить") }
+                    TextButton(enabled = !saving, onClick = {
+                        val local = ProfileIdentity.read(context, accountId)
+                        name = local.first; bio = local.second; editing = false
                     }) { Text("Отмена") }
                 }
             }
@@ -270,42 +475,45 @@ internal fun MomentoProfileIdentityCard(accountId: String) {
     }
 }
 
-internal data class ProfileAchievement(val emoji: String, val title: String, val description: String, val unlocked: Boolean)
+private data class MomentoProfileAchievement(
+    val title: String,
+    val description: String,
+    val emoji: String,
+    val unlocked: Boolean
+)
 
-private fun computeAchievements(stats: ProfileStats, roomCount: Int, publicRoomCount: Int): List<ProfileAchievement> = listOf(
-    ProfileAchievement("🎬", "Первый момент", "Записать первый момент", stats.totalMoments >= 1),
-    ProfileAchievement("🔥", "Стрик 3 дня", "Моменты три дня подряд", stats.bestStreakDays >= 3),
-    ProfileAchievement("⚡", "Стрик 7 дней", "Моменты целую неделю подряд", stats.bestStreakDays >= 7),
-    ProfileAchievement("💎", "Стрик 30 дней", "Месяц без пропусков", stats.bestStreakDays >= 30),
-    ProfileAchievement("📼", "10 моментов", "Десять моментов в архиве", stats.totalMoments >= 10),
-    ProfileAchievement("🏛", "50 моментов", "Полсотни моментов", stats.totalMoments >= 50),
-    ProfileAchievement("🏠", "Своя комната", "Создать первую комнату", roomCount >= 1),
-    ProfileAchievement("🌍", "Публичная комната", "Опубликовать комнату для всех", publicRoomCount >= 1),
-    ProfileAchievement("🚀", "100 моментов", "Сотня моментов в архиве", stats.totalMoments >= 100),
-    ProfileAchievement("📅", "Неделя активности", "7 моментов за последние 7 дней", stats.thisWeekMoments >= 7),
-    ProfileAchievement("📚", "5 комнат", "Пять разных комнат", roomCount >= 5),
-    ProfileAchievement("🏆", "Легенда", "200 моментов и стрик 30 дней", stats.totalMoments >= 200 && stats.bestStreakDays >= 30)
+private fun buildProfileAchievements(stats: ProfileStats, roomCount: Int, publicRoomCount: Int): List<MomentoProfileAchievement> = listOf(
+    MomentoProfileAchievement("Первый момент", "Сохрани первый момент своей истории.", "🎬", stats.totalMoments >= 1),
+    MomentoProfileAchievement("Десять моментов", "Собери небольшую личную коллекцию.", "🔟", stats.totalMoments >= 10),
+    MomentoProfileAchievement("Первые сутки", "Записывай моменты три дня подряд.", "🔥", stats.bestStreakDays >= 3),
+    MomentoProfileAchievement("Неделя в кадре", "Сохраняй моменты семь дней подряд.", "📅", stats.bestStreakDays >= 7),
+    MomentoProfileAchievement("Месяц воспоминаний", "Собери 30 моментов.", "🌟", stats.totalMoments >= 30),
+    MomentoProfileAchievement("Создатель комнат", "Создай свою первую комнату.", "🏠", roomCount >= 1),
+    MomentoProfileAchievement("Открытый автор", "Опубликуй первую открытую комнату.", "🌍", publicRoomCount >= 1),
+    MomentoProfileAchievement("Активная неделя", "Сохрани пять моментов за неделю.", "⚡", stats.thisWeekMoments >= 5)
 )
 
 @Composable
 private fun MomentoProfileAchievementsCard(stats: ProfileStats, roomCount: Int, publicRoomCount: Int) {
-    val achievements = remember(stats, roomCount, publicRoomCount) { computeAchievements(stats, roomCount, publicRoomCount) }
+    val achievements = remember(stats, roomCount, publicRoomCount) {
+        buildProfileAchievements(stats, roomCount, publicRoomCount)
+    }
     val unlocked = achievements.count { it.unlocked }
     Card(shape = RoundedCornerShape(MomentoTokens.cardRadius), modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(MomentoTokens.screenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Достижения", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Открыто $unlocked из ${achievements.size}",
+            Text("Открыто $unlocked из ${achievements.count()}",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            achievements.forEach { a ->
+            achievements.forEach { achievement ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(if (a.unlocked) a.emoji else "🔒", style = MaterialTheme.typography.headlineSmall)
+                    Text(if (achievement.unlocked) achievement.emoji else "🔒", style = MaterialTheme.typography.headlineSmall)
                     Column(Modifier.weight(1f)) {
-                        Text(a.title, style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (a.unlocked) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (a.unlocked) MaterialTheme.colorScheme.onSurface
+                        Text(achievement.title, style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (achievement.unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (achievement.unlocked) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(a.description, style = MaterialTheme.typography.bodySmall,
+                        Text(achievement.description, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -313,7 +521,6 @@ private fun MomentoProfileAchievementsCard(stats: ProfileStats, roomCount: Int, 
         }
     }
 }
-
 
 @Composable
 internal fun MomentoYearInMoments(moments: List<LocalMoment>) {

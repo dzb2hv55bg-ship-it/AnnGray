@@ -1,21 +1,43 @@
 package ru.momento.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Videocam
@@ -25,29 +47,88 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Shared, dependency-free MOMENTO visual language. */
 @Composable
 internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("Камера", "Комнаты", "Подписки", "Профиль")
-    val icons = listOf(Icons.Default.Videocam, Icons.Default.VideoLibrary,
-        Icons.Default.CollectionsBookmark, Icons.Default.PersonOutline)
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-        labels.forEachIndexed { index, label ->
-            NavigationBarItem(
-                selected = selectedIndex == index,
-                onClick = { onSelect(index) },
-                icon = { Icon(icons[index], contentDescription = label) },
-                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary
-                )
-            )
+    val labels = listOf("Комнаты", "Создать", "Мои комнаты", "Поиск", "Профиль")
+    val icons = listOf(
+        Icons.Default.VideoLibrary,
+        Icons.Default.AddCircleOutline,
+        Icons.Default.CollectionsBookmark,
+        Icons.Default.Search,
+        Icons.Default.PersonOutline
+    )
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val select = androidx.compose.runtime.rememberUpdatedState(onSelect)
+    fun step(delta: Int) {
+        val next = selectedIndex + delta * direction
+        if (next in labels.indices) select.value(next)
+    }
+    val colors = MaterialTheme.colorScheme
+    val reduced = carouselMotionReduced()
+    val marker = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(240),
+        label = "Active room tab"
+    )
+    Box(
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+            .testTag("main-tabs")
+            .onPreviewKeyEvent { event ->
+                val delta = when (event.key) {
+                    Key.DirectionLeft -> -1
+                    Key.DirectionRight -> 1
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) step(delta)
+                true
+            }
+            .focusable()
+            .pointerInput(selectedIndex, direction) {
+                var distance = 0f
+                val threshold = 42.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { distance = 0f },
+                    onDragEnd = {
+                        if (distance < -threshold) step(1)
+                        if (distance > threshold) step(-1)
+                    }
+                ) { _, delta -> distance += delta }
+            }
+            .selectableGroup()
+            .background(colors.surfaceContainerLow)
+    ) {
+        // Only the small marker moves. The icons and labels stay in their display lists.
+        Box(Modifier.fillMaxWidth(1f / labels.size).height(4.dp).graphicsLayer {
+            translationX = direction * marker.value * size.width
+        }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth(.44f).height(3.dp).background(colors.primary, CircleShape))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { index, label ->
+                val active = selectedIndex == index
+                val tint = if (active) colors.primary else colors.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).heightIn(min = 70.dp).selectable(selected = active, role = Role.Tab,
+                        onClick = { select.value(index) }).padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Box(Modifier.size(36.dp).background(if (active) colors.primary else Color.Transparent,CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(icons[index], contentDescription = null, modifier = Modifier.size(21.dp),
+                            tint = if (active) colors.onPrimary else tint)
+                        if (active) StarMark(Modifier.align(Alignment.TopEnd).offset(7.dp, 0.dp).size(10.dp))
+                    }
+                    Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                        color = tint, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
         }
     }
 }
@@ -81,7 +162,7 @@ internal fun MomentoInfoCard(title: String, message: String, action: String? = n
 /** Single source of spacing, corner radii and motion-independent UI primitives. */
 internal object MomentoTokens {
     val screenPadding = 20.dp
-    val cardRadius = 24.dp
+    val cardRadius = 22.dp
     val controlRadius = 18.dp
     val sectionGap = 16.dp
     val contentGap = 8.dp
@@ -95,7 +176,7 @@ internal fun MomentoPrimaryAction(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
-        shape = RoundedCornerShape(50)
+        shape = RoundedCornerShape(18.dp)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
@@ -128,22 +209,12 @@ internal fun MomentoRoomTile(
 ) {
     Card(
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(MomentoTokens.cardRadius),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            MomentoStoryRing(hasNew = metadata.contains("Черновик").not() && footer == null) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center) {
-                    if (iconEmoji.isNotBlank()) {
-                        Text(iconEmoji, fontSize = 24.sp)
-                    } else {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
-                    }
-                }
-            }
+            OrbitCover(iconEmoji, title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -187,7 +258,7 @@ internal fun MomentoReminderPolicyCard(enabled: Boolean, onToggle: (Boolean) -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Напоминания о моменте", style = MaterialTheme.typography.titleMedium)
-                    Text("5 случайных напоминаний в день, 09:00–21:00. Между ними не менее 45 минут.",
+                    Text("По умолчанию до 5 раз с 09:00 до 21:00. Расписание можно изменить.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics {
@@ -229,7 +300,10 @@ internal fun MomentoReminderSettingsCard(
 internal fun MomentoScreenHeading(title: String, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = MomentoTokens.sectionGap),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, Modifier.weight(1f, fill=false).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            StarMark(Modifier.size(16.dp))
+        }
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -248,27 +322,6 @@ internal fun MomentoStoryRing(active: Boolean, hasNew: Boolean = active, content
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface, CircleShape).padding(3.dp)) {
             content()
         }
-    }
-}
-
-@Composable
-internal fun MomentoPulsingRecordButton(isRecording: Boolean, onClick: () -> Unit) {
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isRecording) 1.15f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy),
-        label = "recordPulse"
-    )
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .size(64.dp * scale)
-            .semantics { contentDescription = "Записать момент" },
-        shape = CircleShape,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-        )
-    ) {
-        Icon(androidx.compose.material.icons.Icons.Default.Videocam, contentDescription = null)
     }
 }
 
@@ -304,5 +357,56 @@ fun MomentoInterestChips(selected: String?, onSelect: (String?) -> Unit) {
                 label = { androidx.compose.material3.Text(interest) }
             )
         }
+    }
+}
+
+@Composable
+internal fun OrbitCover(emoji: String, title: String, modifier: Modifier = Modifier) {
+    RoomCoverArtwork(
+        modifier.size(64.dp).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+            .padding(5.dp).clip(CircleShape), title.hashCode()
+    ) {
+        Text(emoji.ifBlank { title.trim().take(1).uppercase() }, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** Section label remains readable without artwork, colour or motion. */
+@Composable
+internal fun JournalHeading(section: String, title: String, detail: String? = null) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StarMark(Modifier.size(16.dp))
+            Text(section, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        }
+        Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+    }
+}
+
+@Composable
+internal fun OrbitMenuHeading(label: String) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StarMark(Modifier.size(14.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+internal fun JournalDialogLabel(label: String, destructive: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (destructive) colors.onErrorContainer else colors.onPrimaryContainer
+    val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .then(if (destructive) Modifier.background(colors.errorContainer) else Modifier.nightSky(colors, label.hashCode(), true))
+        .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).border(1.dp, tint.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) {
+            if (destructive) Text("!", color = tint, style = MaterialTheme.typography.titleLarge)
+            else StarMark(Modifier.size(20.dp), tint)
+        }
+        Text(label, color = tint, style = MaterialTheme.typography.labelLarge)
     }
 }

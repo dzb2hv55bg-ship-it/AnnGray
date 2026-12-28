@@ -1,0 +1,78 @@
+name: Isolated release profiling
+on:
+  pull_request:
+    branches: [main]
+    paths: ['app/**', 'scripts/profile_release.py', '.github/workflows/release-profile.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - run: cp scripts/profile_release.py "$RUNNER_TEMP/"
+      - name: Extract only the offline catalog adapter for the historical build
+        if: matrix.version == 'before'
+        run: |
+          adapter=d73cbf13298cc2504680338ab2e32e239656ab5b
+          git diff ca207d4b4df0e7467202ae1f57b487887d8c59c7 "$adapter" -- app > "$RUNNER_TEMP/offline.patch"
+      - uses: actions/checkout@v4
+        if: matrix.version == 'before'
+        with:
+          ref: 9a44c6ef8bcbc3708dcedc5acae3e3e0539b2b0d
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Minified release variant with offline configuration and disposable QA certificate
+        run: |
+          bash scripts/restore_gradle_wrapper.sh
+          git rev-parse HEAD > revision.txt
+          if [[ "${{ matrix.version }}" == before ]]; then
+            git apply --index "$RUNNER_TEMP/offline.patch"
+            echo "Plus offline billing adapter d73cbf13298cc2504680338ab2e32e239656ab5b" >> revision.txt
+            git diff --cached --stat >> revision.txt
+          fi
+          export LINT_PRINT_STACKTRACE=true
+          flags=(--max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace)
+          ./gradlew :app:lintVitalAnalyzeRelease --rerun :app:lintVitalRelease "${flags[@]}"
+          ./gradlew :app:assembleRelease "${flags[@]}"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          export QA_PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -alias isolated -keyalg RSA -keysize 2048 -validity 30 -keystore "$RUNNER_TEMP/qa.p12" -storepass:env QA_PASS -dname "CN=MOMENTO Isolated Test"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/qa.p12" --ks-pass env:QA_PASS --out profile.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$bt/apksigner" verify --print-certs profile.apk > certificate.txt
+          sha256sum profile.apk > sha256.txt
+          sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: python3 "$RUNNER_TEMP/profile_release.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-${{ matrix.version }}
+          path: |
+            revision.txt
+            certificate.txt
+            sha256.txt
+            profile.apk
+            profile-*.txt
+            profile-*.png
+            profile-*.mp4

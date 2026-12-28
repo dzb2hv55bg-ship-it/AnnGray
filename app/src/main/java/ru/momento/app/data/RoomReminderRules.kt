@@ -31,7 +31,7 @@ object RoomReminderRules {
         fun isQuiet(minute: Int): Boolean {
             val from = quietFromMinute ?: return false
             val to = quietToMinute ?: return false
-            return if (from <= to) minute in from..to else minute >= from || minute <= to
+            return if (from <= to) minute in from until to else minute >= from || minute < to
         }
     }
 
@@ -46,7 +46,7 @@ object RoomReminderRules {
         }
         val rng = Random((accountId + date.toString() + settings.hashCode()).hashCode())
         val usable = settings.endMinute - settings.startMinute
-        val count = settings.count.coerceAtMost((usable / settings.minGap).coerceAtLeast(1))
+        val count = settings.count.coerceAtMost(1 + (usable - 1) / settings.minGap)
         if (count <= 0) return emptyList()
         // Reserve the minimum spacing, then randomly distribute the remaining slack.
         val slack = (usable - 1 - (count - 1) * settings.minGap).coerceAtLeast(0)

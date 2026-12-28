@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInviteToken, hashInviteToken, parseBearer, boundedInteger } from '../src/security.js';
-import { discoverSpaces, joinPublicSpace, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from '../src/spaces.js';
+import { acceptInvite, discoverSpaces, joinPublicSpace, reviewJoinRequest, revokeInvite, validateCreateSpace, validateTimelineCursor } from '../src/spaces.js';
 
 test('invite tokens have 256 bits of random material and hash deterministically', () => {
   const token = createInviteToken();
@@ -73,7 +73,8 @@ test('invite revocation requires owner/admin permission and commits the revoke',
   const client = {
     async query(sql) {
       statements.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
-      if (sql.includes('SELECT sm.role')) return { rowCount: 1, rows: [{ role: 'ADMIN' }] };
+      if (sql.includes('SELECT id FROM spaces WHERE id=$1')) return { rowCount: 1, rows: [{id:'space-1'}] };
+      if (sql.includes('sr.permissions')) return { rowCount: 1, rows: [{}] };
       if (sql.includes('UPDATE space_invites')) return { rowCount: 1, rows: [{ id: 'invite-1', revoked_at: '2026-11-20T10:00:00Z' }] };
       return { rowCount: 0, rows: [] };
     },
@@ -90,7 +91,8 @@ test('invite revocation is denied to ordinary members', async () => {
   const client = {
     async query(sql) {
       statements.push(sql.trim());
-      if (sql.includes('SELECT sm.role')) return { rowCount: 1, rows: [{ role: 'MEMBER' }] };
+      if (sql.includes('SELECT id FROM spaces WHERE id=$1')) return { rowCount: 1, rows: [{id:'space-1'}] };
+      if (sql.includes('sr.permissions')) return { rowCount: 0, rows: [] };
       return { rowCount: 0, rows: [] };
     },
     release() {},
@@ -112,7 +114,7 @@ test('public discovery returns only public rooms and passes bounded search text 
   assert.equal(captured.params[2], 30);
 });
 
-test('open public room join checks age profiles before adding membership', async () => {
+test('open public room adds membership without age profiles', async () => {
   const statements = [];
   const client = {
     async query(sql) {
@@ -120,7 +122,6 @@ test('open public room join checks age profiles before adding membership', async
       if (sql.includes('SELECT visibility, join_policy')) return { rowCount: 1, rows: [{ visibility: 'PUBLIC', join_policy: 'OPEN', archived_at: null }] };
       if (sql.includes('SELECT 1 FROM space_members')) return { rowCount: 0, rows: [] };
       if (sql.includes('FROM user_blocks')) return { rowCount: 0, rows: [] };
-      if (sql.includes('LEFT JOIN user_age_profiles')) return { rowCount: 2, rows: [{ user_id: 'user-1', age_band: 'ADULT' }, { user_id: 'owner-1', age_band: 'ADULT' }] };
       if (sql.includes('INSERT INTO space_members')) return { rowCount: 1, rows: [] };
       return { rowCount: 0, rows: [] };
     },
@@ -132,21 +133,20 @@ test('open public room join checks age profiles before adding membership', async
   assert.ok(statements.some((sql) => sql.includes('INSERT INTO space_members')));
 });
 
-test('public room join fails closed when age profile is missing', async () => {
+test('public room join rejects a blocked account', async () => {
   const statements = [];
   const client = {
     async query(sql) {
       statements.push(sql.trim());
       if (sql.includes('SELECT visibility, join_policy')) return { rowCount: 1, rows: [{ visibility: 'PUBLIC', join_policy: 'OPEN', archived_at: null }] };
       if (sql.includes('SELECT 1 FROM space_members')) return { rowCount: 0, rows: [] };
-      if (sql.includes('FROM user_blocks')) return { rowCount: 0, rows: [] };
-      if (sql.includes('LEFT JOIN user_age_profiles')) return { rowCount: 1, rows: [{ user_id: 'user-1', age_band: null }] };
+      if (sql.includes('FROM user_blocks')) return { rowCount: 1, rows: [{}] };
       return { rowCount: 0, rows: [] };
     },
     release() {},
   };
   const result = await joinPublicSpace({ connect: async () => client }, 'user-1', 'space-1');
-  assert.equal(result.error, 'AGE_PROFILE_REQUIRED');
+  assert.equal(result.error, 'ACCESS_RESTRICTED');
   assert.ok(statements.includes('ROLLBACK'));
   assert.ok(!statements.some((sql) => sql.includes('INSERT INTO space_members')));
 });
@@ -160,7 +160,6 @@ test('approval room creates a pending join request instead of membership', async
       if (sql.includes('SELECT visibility, join_policy')) return { rowCount: 1, rows: [{ visibility: 'PUBLIC', join_policy: 'APPROVAL', archived_at: null }] };
       if (sql.includes('SELECT 1 FROM space_members')) return { rowCount: 0, rows: [] };
       if (sql.includes('FROM user_blocks')) return { rowCount: 0, rows: [] };
-      if (sql.includes('LEFT JOIN user_age_profiles')) return { rowCount: 2, rows: [{ user_id: 'user-1', age_band: 'ADULT' }, { user_id: 'owner-1', age_band: 'ADULT' }] };
       if (sql.includes('INSERT INTO join_requests')) return { rowCount: 1, rows: [{ id: 'request-1', status: 'PENDING' }] };
       return { rowCount: 0, rows: [] };
     },
@@ -177,10 +176,10 @@ test('moderator approval rechecks safety and adds membership transactionally', a
   const client = {
     async query(sql) {
       statements.push(sql.trim());
-      if (sql.includes('SELECT role FROM space_members')) return { rowCount: 1, rows: [{ role: 'MODERATOR' }] };
+      if (sql.includes('SELECT id FROM spaces WHERE id=$1')) return { rowCount: 1, rows: [{id:'space-1'}] };
+      if (sql.includes('sr.permissions')) return { rowCount: 1, rows: [{}] };
       if (sql.includes('SELECT jr.user_id')) return { rowCount: 1, rows: [{ user_id: 'applicant-1', status: 'PENDING', visibility: 'PUBLIC', join_policy: 'APPROVAL', archived_at: null }] };
       if (sql.includes('FROM user_blocks b')) return { rowCount: 0, rows: [] };
-      if (sql.includes('LEFT JOIN user_age_profiles')) return { rowCount: 2, rows: [{ user_id: 'applicant-1', age_band: 'ADULT' }, { user_id: 'owner-1', age_band: 'ADULT' }] };
       if (sql.includes('INSERT INTO space_members')) return { rowCount: 1, rows: [] };
       if (sql.includes('UPDATE join_requests')) return { rowCount: 1, rows: [] };
       return { rowCount: 0, rows: [] };
@@ -190,7 +189,7 @@ test('moderator approval rechecks safety and adds membership transactionally', a
   const result = await reviewJoinRequest({ connect: async () => client }, 'moderator-1', 'space-1', 'request-1', 'APPROVED');
   assert.deepEqual(result, { requestId: 'request-1', status: 'APPROVED', joined: true });
   assert.ok(statements.includes('COMMIT'));
-  assert.ok(statements.some((sql) => sql.includes('LEFT JOIN user_age_profiles')));
+  assert.ok(!statements.some((sql) => sql.includes('user_age_profiles')));
   assert.ok(statements.some((sql) => sql.includes('FROM user_blocks b')));
 });
 
@@ -199,7 +198,8 @@ test('ordinary member cannot review a join request', async () => {
   const client = {
     async query(sql) {
       statements.push(sql.trim());
-      if (sql.includes('SELECT role FROM space_members')) return { rowCount: 0, rows: [] };
+      if (sql.includes('SELECT id FROM spaces WHERE id=$1')) return { rowCount: 1, rows: [{id:'space-1'}] };
+      if (sql.includes('sr.permissions')) return { rowCount: 0, rows: [] };
       return { rowCount: 0, rows: [] };
     },
     release() {},
@@ -208,4 +208,27 @@ test('ordinary member cannot review a join request', async () => {
   assert.equal(result.error, 'FORBIDDEN');
   assert.ok(statements.includes('ROLLBACK'));
   assert.ok(!statements.some((sql) => sql.includes('UPDATE join_requests')));
+});
+
+test('valid private room invite creates membership without an age profile', async () => {
+  const statements = [];
+  const client = {
+    async query(sql) {
+      statements.push(sql.trim());
+      if (sql.includes('FROM space_invites i')) return {
+        rowCount: 1,
+        rows: [{ id: 'invite-1', space_id: 'private-room', expires_at: new Date(Date.now() + 60_000),
+          max_uses: 1, use_count: 0, revoked_at: null, archived_at: null }],
+      };
+      if (sql.includes('INSERT INTO space_members')) return { rowCount: 1, rows: [] };
+      return { rowCount: 0, rows: [] };
+    },
+    release() {},
+  };
+  assert.deepEqual(await acceptInvite({ connect: async () => client }, 'user-1', createInviteToken()),
+    { spaceId: 'private-room', joined: true, alreadyMember: false });
+  assert.ok(statements.some(sql => sql.includes('FROM user_blocks')));
+  assert.ok(statements.some(sql => sql.includes('UPDATE space_invites SET use_count')));
+  assert.ok(!statements.some(sql => sql.includes('user_age_profiles')));
+  assert.ok(statements.includes('COMMIT'));
 });

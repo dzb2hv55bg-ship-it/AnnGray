@@ -6,6 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import ru.momento.app.data.LocalMomentDatabase
+import ru.momento.app.ui.publishMomentoFileAtomically
 import android.content.Context
 import java.io.File
 import java.util.UUID
@@ -51,6 +52,50 @@ class MomentQueueRecoveryTest {
             file.delete()
             context.deleteDatabase(LocalMomentDatabase.databaseNameForAccount(a))
             context.deleteDatabase(LocalMomentDatabase.databaseNameForAccount(b))
+        }
+    }
+
+    @Test fun failedReplacementPreservesOriginalAndSuccessfulReplacementUsesSamePath() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.cacheDir, "capture_test_${UUID.randomUUID()}")
+        check(directory.mkdir())
+        try {
+            val original = File(directory, "moment.mp4").apply { writeText("original") }
+            val filtered = File(directory, "moment_f.mp4")
+            assertTrue(runCatching { publishMomentoFileAtomically(filtered, original) }.isFailure)
+            assertEquals("original", original.readText())
+
+            filtered.writeText("filtered")
+            publishMomentoFileAtomically(filtered, original)
+            assertEquals("filtered", original.readText())
+            assertFalse(filtered.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun filteredCopyPreservesOriginalUntilUserDeletesMoment() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = UUID.randomUUID().toString()
+        val video = File(context.filesDir, "$owner.mp4")
+        val original = LocalMomentDatabase.originalOf(video)
+        val edited = File(context.filesDir, "$owner.edit")
+        try {
+            video.writeText("source")
+            edited.writeText("render")
+            assertEquals(original, ru.momento.app.ui.preserveOriginal(video))
+            publishMomentoFileAtomically(edited, video)
+            LocalMomentDatabase(context, owner).use { db ->
+                val moment = db.insertMoment(video, 3000)
+                assertEquals("source", original.readText())
+                assertEquals("render", video.readText())
+                assertTrue(db.deleteMoment(moment.id, true))
+                assertFalse(original.exists())
+                assertFalse(video.exists())
+            }
+        } finally {
+            listOf(video, original, edited).forEach { it.delete() }
+            context.deleteDatabase(LocalMomentDatabase.databaseNameForAccount(owner))
         }
     }
 }

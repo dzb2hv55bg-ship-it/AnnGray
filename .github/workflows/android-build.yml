@@ -1,8 +1,15 @@
 name: Android APK build
 on:
   push:
+    branches: [ main ]
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
+    inputs:
+      build_signed_release:
+        description: Also build a signed release APK
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -51,8 +58,20 @@ jobs:
         shell: bash
         env:
           ORG_GRADLE_PROJECT_momentoApiBaseUrl: ${{ vars.MOMENTO_API_URL }}
+          ORG_GRADLE_PROJECT_fcmProjectId: ${{ vars.FCM_PROJECT_ID }}
+          ORG_GRADLE_PROJECT_fcmAppId: ${{ vars.FCM_APP_ID }}
+          ORG_GRADLE_PROJECT_fcmApiKey: ${{ vars.FCM_API_KEY }}
+          ORG_GRADLE_PROJECT_fcmSenderId: ${{ vars.FCM_SENDER_ID }}
+          ORG_GRADLE_PROJECT_rustoreConsoleAppId: ${{ vars.RUSTORE_CONSOLE_APP_ID }}
+          ORG_GRADLE_PROJECT_rustorePlusProductId: ${{ vars.RUSTORE_PRODUCT_PLUS_ID }}
+          ORG_GRADLE_PROJECT_rustoreProProductId: ${{ vars.RUSTORE_PRODUCT_PRO_ID }}
+          ORG_GRADLE_PROJECT_rustoreProMaxProductId: ${{ vars.RUSTORE_PRODUCT_PRO_MAX_ID }}
         run: |
           set -o pipefail
+          for field in momentoApiBaseUrl fcmProjectId fcmSenderId fcmApiKey fcmAppId; do
+            key="ORG_GRADLE_PROJECT_$field"
+            if [[ -n "${!key:-}" ]]; then echo "Configuration $field present"; else echo "Configuration $field missing"; fi
+          done
           if [ -n "${ORG_GRADLE_PROJECT_momentoApiBaseUrl:-}" ]; then
             ./gradlew clean assembleDebug -PmomentoRequireLiveAuth=true --stacktrace --warning-mode all --no-daemon 2>&1 | tee android-build.log
           else
@@ -85,30 +104,43 @@ jobs:
           name: MOMENTO-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-  instrumented:
-    if: github.event_name == 'workflow_dispatch'
-    needs: debug
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
-      - run: bash scripts/restore_gradle_wrapper.sh
+      # Reuse the resolved RuStore SDK on this runner. Live settings above are step-scoped.
+      - name: Enable emulator acceleration
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        run: sudo chmod a+rw /dev/kvm
+      - name: Compile instrumented test APK
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        id: test_build
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebugAndroidTest -PmomentoAllowOfflinePreview=true -PmomentoRequireLiveAuth=false --stacktrace --no-daemon 2>&1 | tee android-test-build.log
       - name: Run instrumented tests on emulator
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace --no-daemon
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: bash scripts/run_android_visual_checks.sh
+      - name: Upload instrumentation diagnostics
+        if: always() && steps.test_build.outcome != 'skipped' && steps.test_build.outcome != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOMENTO-instrumentation
+          path: |
+            android-test-build.log
+            android-test-run.log
+            design-audit/*.png
+            design-audit/SHA256SUMS
+            constellation-test.log
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
+          if-no-files-found: warn
   release:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_signed_release
     needs: debug
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -125,7 +157,8 @@ jobs:
             echo 'enabled=true' >> "$GITHUB_OUTPUT"
           else
             echo 'enabled=false' >> "$GITHUB_OUTPUT"
-            echo 'Release signing secrets absent; skipping release without affecting debug.'
+            echo '::error::Release explicitly requested but signing secrets are absent.'
+            exit 1
           fi
       - uses: actions/checkout@v4
         if: steps.signing.outputs.enabled == 'true'
@@ -139,10 +172,36 @@ jobs:
       - uses: android-actions/setup-android@v3
         if: steps.signing.outputs.enabled == 'true'
       - name: Build signed release
+        env:
+          ORG_GRADLE_PROJECT_momentoApiBaseUrl: ${{ vars.MOMENTO_API_URL }}
+          ORG_GRADLE_PROJECT_fcmProjectId: ${{ vars.FCM_PROJECT_ID }}
+          ORG_GRADLE_PROJECT_fcmAppId: ${{ vars.FCM_APP_ID }}
+          ORG_GRADLE_PROJECT_fcmApiKey: ${{ vars.FCM_API_KEY }}
+          ORG_GRADLE_PROJECT_fcmSenderId: ${{ vars.FCM_SENDER_ID }}
+          ORG_GRADLE_PROJECT_rustoreConsoleAppId: ${{ vars.RUSTORE_CONSOLE_APP_ID }}
+          ORG_GRADLE_PROJECT_rustorePlusProductId: ${{ vars.RUSTORE_PRODUCT_PLUS_ID }}
+          ORG_GRADLE_PROJECT_rustoreProProductId: ${{ vars.RUSTORE_PRODUCT_PRO_ID }}
+          ORG_GRADLE_PROJECT_rustoreProMaxProductId: ${{ vars.RUSTORE_PRODUCT_PRO_MAX_ID }}
+          ORG_GRADLE_PROJECT_googleServerClientId: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          ORG_GRADLE_PROJECT_yandexClientId: ${{ vars.YANDEX_CLIENT_ID }}
+          ORG_GRADLE_PROJECT_vkClientId: ${{ vars.VK_CLIENT_ID }}
+          ORG_GRADLE_PROJECT_vkClientSecret: ${{ secrets.VK_CLIENT_SECRET }}
+          MOMENTO_SIGNER_SHA256: ${{ vars.MOMENTO_SIGNER_SHA256 }}
+          MOMENTO_PREVIOUS_VERSION_CODE: ${{ vars.MOMENTO_PREVIOUS_VERSION_CODE }}
         if: steps.signing.outputs.enabled == 'true'
         run: |
           sdkmanager 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools'
           bash scripts/restore_gradle_wrapper.sh
+          set -eu
+          : "${MOMENTO_SIGNER_SHA256:?Trusted installed certificate required}"
+          : "${MOMENTO_PREVIOUS_VERSION_CODE:?Installed versionCode required}"
+          : "${ORG_GRADLE_PROJECT_momentoApiBaseUrl:?Missing HTTPS API}"
+          for field in fcmProjectId fcmSenderId fcmApiKey fcmAppId rustoreConsoleAppId rustorePlusProductId rustoreProProductId rustoreProMaxProductId; do
+            key="ORG_GRADLE_PROJECT_$field"
+            [[ -n "${!key:-}" ]] || { echo "::error::Missing $field"; exit 1; }
+          done
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/momento-release.jks"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/momento-release.jks"
           export MOMENTO_KEYSTORE="$RUNNER_TEMP/momento-release.jks"
           export MOMENTO_STORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
@@ -150,7 +209,7 @@ jobs:
           export MOMENTO_KEY_PASSWORD="$ANDROID_KEY_PASSWORD"
           bash scripts/build_release_apk.sh
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
-          rm -f "$RUNNER_TEMP/momento-release.jks"
+          python3 scripts/check_upgrade.py app/build/outputs/apk/release/app-release.apk "$ANDROID_HOME/build-tools/36.0.0" "$MOMENTO_SIGNER_SHA256" "$MOMENTO_PREVIOUS_VERSION_CODE"
       - uses: actions/upload-artifact@v4
         if: steps.signing.outputs.enabled == 'true'
         with:

@@ -1,0 +1,31 @@
+name: Backend dependency reproducibility
+
+on:
+  pull_request:
+    paths:
+      - "backend/package.json"
+      - "backend/package-lock.json"
+      - "backend/Dockerfile"
+      - ".github/workflows/backend-lockfile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-lockfile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install exactly the committed dependency graph
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run backend tests
+        run: npm test
+      - name: Check backend syntax
+        run: npm run check

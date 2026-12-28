@@ -24,26 +24,34 @@ import java.time.ZoneId
 class RoomAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val slot = intent.getLongExtra("slot_epoch", -1L)
-        if (!RoomAlarmScheduler.consume(context, slot)) {
+        try {
+            RoomAlarmScheduler.consume(context, slot) { post(context) }
+        } finally {
             RoomAlarmScheduler.reschedule(context)
-            return
         }
+    }
+
+    fun post(context: Context, test: Boolean = false): Boolean {
+        val id = if (test) 84133 else 84132
         val target = RoomAlarmScheduler.recordingTarget(context)
         if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("momento_record", "Напоминания о моментах", NotificationManager.IMPORTANCE_DEFAULT))
+            if (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+                manager.getNotificationChannel("momento_record")?.importance == NotificationManager.IMPORTANCE_NONE)) return false
             val open = Intent(context, MainActivity::class.java).apply {
                 target?.first?.let { putExtra("record_room_id", it) }
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
-            val click = PendingIntent.getActivity(context, 84132, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            manager.notify(84132, NotificationCompat.Builder(context, "momento_record")
+            val click = PendingIntent.getActivity(context, if (test) 84134 else id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            try { manager.notify(id, NotificationCompat.Builder(context, "momento_record")
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setContentTitle("Пора зафиксировать момент")
+                .setContentTitle(if (test) "Проверка напоминания" else "Пора зафиксировать момент")
                 .setContentText(target?.second?.let { "Запиши момент для комнаты «$it»" } ?: "Открой MOMENTO и запиши живой момент")
-                .setContentIntent(click).setAutoCancel(true).build())
+                .setContentIntent(click).setAutoCancel(true).build()) } catch (_: SecurityException) { return false }
+            return true
         }
-        RoomAlarmScheduler.reschedule(context)
+        return false
     }
 }
 
@@ -160,21 +168,35 @@ object RoomAlarmScheduler {
         }
     } else null
     fun rescheduleAll(context: Context) = reschedule(context)
-    @Synchronized fun consume(context: Context, epoch: Long): Boolean {
+    private fun scheduleSettings(context: Context): RoomReminderRules.Settings {
+        val base = currentSettings(context)
+        return base.copy(
+            count = if (MomentoReminderPrefs.hourlyEnabled(context)) RoomReminderRules.HOURLY else base.count,
+            quietFromMinute = MomentoReminderPrefs.quietFrom(context) * 60,
+            quietToMinute = MomentoReminderPrefs.quietTo(context) * 60
+        )
+    }
+    private fun gap(settings: RoomReminderRules.Settings) =
+        if (settings.count == RoomReminderRules.HOURLY) 0L else settings.minGap * 60_000L
+
+    @Synchronized internal fun consume(context: Context, epoch: Long, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(), deliver: () -> Boolean): Boolean {
         val data = load(context)
         if (!data.optBoolean("enabled", false) || epoch <= 0 || epoch != data.optLong("pending", -1L)) return false
-        val now = java.time.ZonedDateTime.now(ZoneId.systemDefault())
         val expected = Instant.ofEpochMilli(epoch).atZone(ZoneId.systemDefault())
         val day = now.toLocalDate().toString()
-        if (now.hour !in 9..20 || expected.toLocalDate() != now.toLocalDate() || epoch > System.currentTimeMillis() + 60_000L) {
+        val settings = scheduleSettings(context)
+        val minute = now.hour * 60 + now.minute
+        if (minute !in settings.startMinute until settings.endMinute || settings.isQuiet(minute) ||
+            now.toInstant().toEpochMilli() - data.optLong("delivered", 0) < gap(settings) || expected.toLocalDate() != now.toLocalDate() || epoch > now.toInstant().toEpochMilli() + 60_000L) {
             data.remove("pending")
             save(context, data)
             return false
         }
         val count = if (data.optString("deliveredDay") == day) data.optInt("deliveredCount") else 0
-        if (count >= RoomReminderRules.COUNT) return false
+        if (settings.count != RoomReminderRules.HOURLY && count >= settings.count) return false
+        if (!deliver()) return false
         data.put("deliveredDay", day).put("deliveredCount", count + 1)
-        data.put("delivered", epoch).remove("pending")
+        data.put("delivered", now.toInstant().toEpochMilli()).remove("pending")
         save(context, data)
         return true
     }
@@ -189,15 +211,15 @@ object RoomAlarmScheduler {
         val day = today.toString()
         val count = if (data.optString("deliveredDay") == day) data.optInt("deliveredCount") else 0
         val last = data.optLong("delivered", -1L)
-        val next = (0L..1L).asSequence().flatMap { offset ->
+        val settings = scheduleSettings(context)
+        val next = (0L..14L).asSequence().flatMap { offset ->
             val date = today.plusDays(offset)
-            val settings = currentSettings(context)
-            val slots = if (offset == 0L && count >= settings.count) emptyList()
+            val slots = if (offset == 0L && settings.count != RoomReminderRules.HOURLY && count >= settings.count) emptyList()
                         else RoomReminderRules.slots(account, date, settings)
             slots.asSequence().map { minute ->
                 date.atStartOfDay().plusMinutes(minute.toLong()).atZone(zone).toInstant().toEpochMilli()
             }
-        }.firstOrNull { it > now + 1_000L && it > last } ?: return
+        }.firstOrNull { it > now + 1_000L && it >= last + gap(settings) } ?: run { data.remove("pending"); save(context, data); return }
         data.put("pending", next)
         save(context, data)
         val intent = Intent(context, RoomAlarmReceiver::class.java)
