@@ -172,7 +172,9 @@ assert "vault.read()?.accessToken != activeSession.accessToken" in worker
 quality_workflow = (ROOT / ".github/workflows/quality.yml").read_text()
 android_workflow = (ROOT / ".github/workflows/android-build.yml").read_text()
 assert "npm test" in quality_workflow
-assert "scripts/test_upload_queue_migration.py" in quality_workflow
+assert "bash scripts/test_guards.sh" in quality_workflow
+assert "scripts/test_*.py" in (ROOT / "scripts/test_guards.sh").read_text()
+assert (ROOT / "scripts/test_upload_queue_migration.py").is_file()
 assert "assembleDebug" in android_workflow
 assert "upload-artifact" in android_workflow
 assert "scripts/restore_gradle_wrapper.sh" in android_workflow
