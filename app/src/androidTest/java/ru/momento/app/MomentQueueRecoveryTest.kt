@@ -73,4 +73,29 @@ class MomentQueueRecoveryTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test fun filteredCopyPreservesOriginalUntilUserDeletesMoment() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val owner = UUID.randomUUID().toString()
+        val video = File(context.filesDir, "$owner.mp4")
+        val original = LocalMomentDatabase.originalOf(video)
+        val edited = File(context.filesDir, "$owner.edit")
+        try {
+            video.writeText("source")
+            edited.writeText("render")
+            android.system.Os.link(video.path, original.path)
+            publishMomentoFileAtomically(edited, video)
+            LocalMomentDatabase(context, owner).use { db ->
+                val moment = db.insertMoment(video, 3000)
+                assertEquals("source", original.readText())
+                assertEquals("render", video.readText())
+                assertTrue(db.deleteMoment(moment.id, true))
+                assertFalse(original.exists())
+                assertFalse(video.exists())
+            }
+        } finally {
+            listOf(video, original, edited).forEach { it.delete() }
+            context.deleteDatabase(LocalMomentDatabase.databaseNameForAccount(owner))
+        }
+    }
 }

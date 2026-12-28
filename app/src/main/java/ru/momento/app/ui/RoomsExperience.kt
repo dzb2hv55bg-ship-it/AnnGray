@@ -167,11 +167,11 @@ fun RoomSearchScreen(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
                 shape = MaterialTheme.shapes.extraLarge
             )
         }
-        if (matches.isEmpty()) item { Text("Ничего не найдено") }
+        if (matches.isEmpty()) item { MomentoEmptyState("🔍", "Ничего не найдено", "Попробуй другое название или тему") }
         if (matches.isNotEmpty()) item {
             val first = matches.first()
             Card(onClick = { onOpen(first.id) }, shape = MaterialTheme.shapes.extraLarge) {
-                RoomCoverArtwork(Modifier.fillMaxWidth().height(132.dp)) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(132.dp), first.name.hashCode()) {
                     OrbitCover(first.iconEmoji, first.name)
                 }
                 Column(Modifier.padding(16.dp)) {
@@ -199,7 +199,7 @@ fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, o
             if (onSignIn != null) "Предпросмотр для гостя. Чтобы сохранить комнату, войди в аккаунт." else null) }
         item {
             Surface(shape = MaterialTheme.shapes.extraLarge) {
-                RoomCoverArtwork(Modifier.fillMaxWidth().height(144.dp)) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(144.dp), name.hashCode()) {
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                         OrbitCover(icon, name.ifBlank { "✦" })
                         Text(name.ifBlank { topic }, style = MaterialTheme.typography.titleLarge, maxLines = 1)

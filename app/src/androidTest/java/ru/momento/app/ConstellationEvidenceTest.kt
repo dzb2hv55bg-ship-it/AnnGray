@@ -70,5 +70,22 @@ class ConstellationEvidenceTest {
             manager.activeNotifications.any { it.id == 84133 && it.notification.channelId == "momento_record" }
         }
         manager.cancel(84133)
+        val scheduler = ru.momento.app.data.RoomAlarmScheduler
+        val prefs = context.getSharedPreferences("momento_account_alarms", 0)
+        scheduler.setAccount(context, owner)
+        scheduler.updateSettings(context, 7, 480, 1320, 30)
+        scheduler.setEnabled(context, true)
+        val state = org.json.JSONObject(prefs.getString("state", "{}")!!)
+        check(state.getLong("pending") > 0)
+        // Controlled local clock, sixth reminder outside the former 09–21 window.
+        val time = java.time.ZonedDateTime.now().withHour(21).withMinute(15)
+        val epoch = time.toInstant().toEpochMilli()
+        state.put("pending", epoch).put("deliveredCount", 5).put("deliveredDay", time.toLocalDate().toString())
+        check(prefs.edit().putString("state", state.toString()).commit())
+        check(scheduler.consume(context, epoch, time) { ru.momento.app.data.RoomAlarmReceiver().post(context) })
+        check(!scheduler.consume(context, epoch, time) { error("Repeated slot") })
+        ui.waitUntil(10_000) { manager.activeNotifications.any { it.id == 84132 } }
+        manager.cancel(84132)
+        scheduler.setEnabled(context, false)
     }
 }

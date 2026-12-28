@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.RUSTORE_CONFIGURED) {
             runCatching { RuStorePayClient.instance.getIntentInteractor().proceedIntent(intent) }
         }
-        if (intent.hasExtra("record_room_id") || (intent.data?.scheme == "momento" && intent.data?.host == "invite")) recreate()
+        if (intent.hasExtra("deep_link") || intent.hasExtra("record_room_id") || (intent.data?.scheme == "momento" && intent.data?.host == "invite")) recreate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

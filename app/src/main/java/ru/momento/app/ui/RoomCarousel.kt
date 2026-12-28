@@ -136,7 +136,7 @@ internal fun RoomCarousel(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                RoomCoverArtwork(Modifier.fillMaxWidth().height(170.dp)) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(170.dp), room.name.hashCode()) {
                     if (room.iconEmoji.isNotBlank()) {
                         Text(room.iconEmoji, style = MaterialTheme.typography.displaySmall)
                     } else {

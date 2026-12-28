@@ -17,8 +17,14 @@ import androidx.compose.ui.graphics.Path
 
 /** Original, static artwork for rooms without a media cover. */
 @Composable
-internal fun RoomCoverArtwork(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun RoomCoverArtwork(modifier: Modifier = Modifier, seed: Int = 0, content: @Composable BoxScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val sun = .62f + Math.floorMod(seed, 23) * .01f
+    val haze = when (Math.floorMod(seed, 3)) {
+        1 -> Color(0xFF84906B)
+        2 -> Color(0xFFAD7665)
+        else -> colors.primary
+    }
     Box(
         modifier.background(Brush.verticalGradient(listOf(colors.primaryContainer, colors.surfaceContainerHigh))),
         contentAlignment = Alignment.Center
@@ -31,7 +37,7 @@ internal fun RoomCoverArtwork(modifier: Modifier = Modifier, content: @Composabl
             drawCircle(
                 color = colors.primary.copy(alpha = 0.22f),
                 radius = size.minDimension * 0.18f,
-                center = Offset(size.width * 0.74f, size.height * 0.26f)
+                center = Offset(size.width * sun, size.height * 0.26f)
             )
             val farRidge = Path().apply {
                 moveTo(0f, size.height * 0.72f)
@@ -41,7 +47,7 @@ internal fun RoomCoverArtwork(modifier: Modifier = Modifier, content: @Composabl
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(farRidge, colors.primary.copy(alpha = 0.20f))
+            drawPath(farRidge, haze.copy(alpha = 0.34f))
             val nearRidge = Path().apply {
                 moveTo(0f, size.height * 0.85f)
                 quadraticTo(size.width * 0.65f, size.height * 0.42f, size.width, size.height * 0.78f)

@@ -195,8 +195,7 @@ object MomentoFilterExporter {
             val rgb: androidx.media3.effect.GlEffect = when (filter) {
                 MomentoFilter.WARM -> androidx.media3.effect.RgbAdjustment.Builder()
                     .setRedScale(1.12f).setGreenScale(1.05f).build()
-                MomentoFilter.MONO -> androidx.media3.effect.RgbAdjustment.Builder()
-                    .setRedScale(0.33f).setGreenScale(0.33f).setBlueScale(0.33f).build()
+                MomentoFilter.MONO -> androidx.media3.effect.RgbFilter.createGrayscaleFilter()
                 MomentoFilter.VINTAGE -> androidx.media3.effect.HslAdjustment.Builder()
                     .adjustSaturation(-30f).build()
                 MomentoFilter.NONE -> return@withContext input

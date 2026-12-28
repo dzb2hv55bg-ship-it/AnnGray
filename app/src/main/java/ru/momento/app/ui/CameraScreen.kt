@@ -29,6 +29,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
@@ -108,6 +109,7 @@ fun CameraScreen(
     }
     var cameraRequestCompleted by remember { mutableStateOf(false) }
     val shutterView = androidx.compose.ui.platform.LocalView.current
+    var previewSurface by remember { mutableStateOf<PreviewView?>(null) }
     var front by remember { mutableStateOf(false) }
     var torch by remember { mutableStateOf(false) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -232,6 +234,10 @@ fun CameraScreen(
                                                 val filteredDuration = readCaptureDuration(filtered, effectiveMaxDurationMs)
                                                 try {
                                                     if (filteredDuration != null) {
+                                                        // Retain the source inode across atomic replacement.
+                                                        // If the link fails, the unfiltered file stays in place.
+                                                        val original = ru.momento.app.data.LocalMomentDatabase.originalOf(finalOutput)
+                                                        android.system.Os.link(finalOutput.path, original.path)
                                                         publishMomentoFileAtomically(filtered, finalOutput)
                                                     }
                                                     filteredDuration ?: duration
@@ -345,6 +351,17 @@ fun CameraScreen(
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(arch).background(MaterialTheme.colorScheme.surfaceContainer)
+            .pointerInput(activeCamera, previewSurface) {
+                detectTapGestures { point ->
+                    val camera = activeCamera ?: return@detectTapGestures
+                    val surface = previewSurface ?: return@detectTapGestures
+                    val target = surface.meteringPointFactory.createPoint(point.x, point.y)
+                    val action = androidx.camera.core.FocusMeteringAction.Builder(target).build()
+                    if (camera.cameraInfo.isFocusMeteringSupported(action)) {
+                        camera.cameraControl.startFocusAndMetering(action)
+                    }
+                }
+            }
             .pointerInput(activeCamera) {
                 detectTransformGestures { _, _, gesture, _ ->
                     val cam = activeCamera ?: return@detectTransformGestures
@@ -379,6 +396,7 @@ fun CameraScreen(
                                         camera.cameraControl.setZoomRatio(cameraState.floatValue)
                                         videoCapture = capture
                                         cameraProvider = provider
+                                        previewSurface = previewView
                                         activeCamera = camera
                                     } catch (exception: Exception) {
                                         errorMessage = "Камера недоступна: ${exception.localizedMessage ?: "ошибка"}"

@@ -43,7 +43,7 @@ class RoomAlarmReceiver : BroadcastReceiver() {
                 target?.first?.let { putExtra("record_room_id", it) }
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
-            val click = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val click = PendingIntent.getActivity(context, if (test) 84134 else id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             try { manager.notify(id, NotificationCompat.Builder(context, "momento_record")
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setContentTitle(if (test) "Проверка напоминания" else "Пора зафиксировать момент")
@@ -179,16 +179,15 @@ object RoomAlarmScheduler {
     private fun gap(settings: RoomReminderRules.Settings) =
         if (settings.count == RoomReminderRules.HOURLY) 0L else settings.minGap * 60_000L
 
-    @Synchronized fun consume(context: Context, epoch: Long, deliver: () -> Boolean = { true }): Boolean {
+    @Synchronized internal fun consume(context: Context, epoch: Long, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(), deliver: () -> Boolean): Boolean {
         val data = load(context)
         if (!data.optBoolean("enabled", false) || epoch <= 0 || epoch != data.optLong("pending", -1L)) return false
-        val now = java.time.ZonedDateTime.now(ZoneId.systemDefault())
         val expected = Instant.ofEpochMilli(epoch).atZone(ZoneId.systemDefault())
         val day = now.toLocalDate().toString()
         val settings = scheduleSettings(context)
         val minute = now.hour * 60 + now.minute
         if (minute !in settings.startMinute until settings.endMinute || settings.isQuiet(minute) ||
-            now.toInstant().toEpochMilli() - data.optLong("delivered", 0) < gap(settings) || expected.toLocalDate() != now.toLocalDate() || epoch > System.currentTimeMillis() + 60_000L) {
+            now.toInstant().toEpochMilli() - data.optLong("delivered", 0) < gap(settings) || expected.toLocalDate() != now.toLocalDate() || epoch > now.toInstant().toEpochMilli() + 60_000L) {
             data.remove("pending")
             save(context, data)
             return false
@@ -197,7 +196,7 @@ object RoomAlarmScheduler {
         if (settings.count != RoomReminderRules.HOURLY && count >= settings.count) return false
         if (!deliver()) return false
         data.put("deliveredDay", day).put("deliveredCount", count + 1)
-        data.put("delivered", System.currentTimeMillis()).remove("pending")
+        data.put("delivered", now.toInstant().toEpochMilli()).remove("pending")
         save(context, data)
         return true
     }

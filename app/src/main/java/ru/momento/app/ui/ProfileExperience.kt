@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -119,7 +120,14 @@ private fun ProfileWeekChart(moments: List<LocalMoment>) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val days = (6L downTo 0L).map(today::minusDays)
-    val groups = archiveDays(moments.toList(), zone)
+    val snapshot = moments.toList()
+    val groups = remember(snapshot, zone) { archiveDays(snapshot, zone) }
+    val reduced = carouselMotionReduced()
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) reveal.snapTo(1f)
+        else reveal.animateTo(1f, androidx.compose.animation.core.tween(320))
+    }
     val maximum = days.maxOf { groups[it]?.size ?: 0 }.coerceAtLeast(1)
     val colors = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerLow) {
@@ -140,6 +148,10 @@ private fun ProfileWeekChart(moments: List<LocalMoment>) {
                             Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.BottomCenter) {
                                 Box(Modifier.fillMaxWidth(0.65f)
                                     .height(if (count == 0) 3.dp else (12f + count.toFloat() / maximum * 52f).dp)
+                                    .graphicsLayer {
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                                        scaleY = if (reduced) 1f else reveal.value
+                                    }
                                     .background(if (count == 0) colors.outlineVariant else colors.primary,
                                         RoundedCornerShape(8.dp)))
                             }

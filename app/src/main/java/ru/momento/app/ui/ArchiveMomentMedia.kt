@@ -114,7 +114,12 @@ internal fun ArchiveMomentPlayer(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val player = remember(context) { ExoPlayer.Builder(context).build() }
+    val player = remember(context) {
+        ExoPlayer.Builder(context).setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true).build()
+    }
+    val original = remember(file) { ru.momento.app.data.LocalMomentDatabase.originalOf(file).takeIf { it.isFile } }
+    var compare by remember(file) { mutableStateOf(false) }
+    val source = if (compare && original != null) original else file
     val advance by rememberUpdatedState(onEnded)
     var failedPath by remember(player) { mutableStateOf<String?>(null) }
     DisposableEffect(player, lifecycle) {
@@ -138,9 +143,9 @@ internal fun ArchiveMomentPlayer(
             player.release()
         }
     }
-    LaunchedEffect(player, file.absolutePath) {
+    LaunchedEffect(player, source.absolutePath) {
         failedPath = null
-        player.setMediaItem(MediaItem.Builder().setUri(Uri.fromFile(file)).setMediaId(file.absolutePath).build())
+        player.setMediaItem(MediaItem.Builder().setUri(Uri.fromFile(source)).setMediaId(source.absolutePath).build())
         player.prepare()
         player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
@@ -155,7 +160,7 @@ internal fun ArchiveMomentPlayer(
                     color = Color.Black,
                     contentColor = Color.White
                 ) {
-                    if (failedPath == file.absolutePath) {
+                    if (failedPath == source.absolutePath) {
                         Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
                             Text("Видео недоступно или повреждено.")
                         }
@@ -166,6 +171,11 @@ internal fun ArchiveMomentPlayer(
                         onRelease = { it.player = null },
                         modifier = Modifier.fillMaxSize()
                     )
+                }
+                if (original != null) {
+                    TextButton(onClick = { compare = !compare }) {
+                        Text(if (compare) "Смотреть с фильтром" else "Смотреть оригинал")
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {

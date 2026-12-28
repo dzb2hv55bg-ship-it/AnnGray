@@ -43,7 +43,7 @@ class MomentoMessagingService : FirebaseMessagingService() {
             deepLink?.let { putExtra("record_room_id", it.removePrefix("momento://room/")) }
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val click = android.app.PendingIntent.getActivity(this, 84133, open, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val click = android.app.PendingIntent.getActivity(this, (deepLink ?: body).hashCode(), open, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
         manager.notify((deepLink ?: body).hashCode(), NotificationCompat.Builder(this, "momento_push")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle(title).setContentText(body)

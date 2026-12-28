@@ -237,7 +237,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     val localSpaces = remember(accountId) { mutableStateListOf<LocalSpace>() }
     var publicRoomId by remember(accountId) { mutableStateOf<String?>(null) }
     var activeRoomId by rememberSaveable(accountId) { mutableStateOf<String?>(null) }
-    var pendingNotificationRoom by rememberSaveable { mutableStateOf(initialRoom) }
+    var pendingNotificationRoom by remember(initialRoom) { mutableStateOf(initialRoom) }
     var activeRoomLinks by remember(accountId) { mutableStateOf(emptyList<ru.momento.app.data.RoomMomentLink>()) }
     var roomReactions by remember(accountId) { mutableStateOf(emptyMap<String, List<String>>()) }
     var roomReactionCounts by remember(accountId) { mutableStateOf(emptyMap<String, List<ru.momento.app.network.RemoteReactionCount>>()) }

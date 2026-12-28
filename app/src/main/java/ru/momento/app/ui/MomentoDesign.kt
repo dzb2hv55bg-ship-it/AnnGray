@@ -99,7 +99,7 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface
                 )
             )
         }
@@ -333,7 +333,7 @@ fun MomentoInterestChips(selected: String?, onSelect: (String?) -> Unit) {
 internal fun OrbitCover(emoji: String, title: String, modifier: Modifier = Modifier) {
     RoomCoverArtwork(
         modifier.size(64.dp).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-            .padding(5.dp).clip(CircleShape)
+            .padding(5.dp).clip(CircleShape), title.hashCode()
     ) {
         Text(emoji.ifBlank { title.trim().take(1).uppercase() }, style = MaterialTheme.typography.titleLarge)
     }

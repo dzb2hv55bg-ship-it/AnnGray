@@ -327,11 +327,17 @@ class LocalMomentDatabase(context: Context, private val accountId: String) : SQL
         ).use { if (it.moveToFirst()) it.getString(0) else null }
         if (path == null) return false
         val removed = writableDatabase.delete("moments", "id = ?", arrayOf(momentId)) > 0
-        if (removed && deleteFile) File(path).delete()
+        if (removed && deleteFile) {
+            val video = File(path)
+            val original = originalOf(video)
+            if (original.exists()) check(original.delete()) { "Original could not be removed" }
+            video.delete()
+        }
         return removed
     }
 
     companion object {
+        fun originalOf(video: File) = File(video.parentFile, video.name + ".original")
         const val MIN_DURATION_MS = 2_000L
         const val MAX_DURATION_MS = 10_000L
         const val UPLOAD_LOCAL_ONLY = "LOCAL_ONLY"
