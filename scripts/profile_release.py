@@ -78,10 +78,19 @@ try:
             time.sleep(.8)
     Path("profile-tabs.txt").write_text(shell("dumpsys", "gfxinfo", app, "framestats"))
     Path("profile-memory.txt").write_text(shell("dumpsys", "meminfo", app))
+    # Capture a separate interaction pass, outside all timing and memory samples.
+    movie = "/data/local/tmp/momento-navigation.mp4"
+    recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--size", "540x1170",
+                                 "--bit-rate", "3000000", "--time-limit", "18", movie])
+    time.sleep(2)
     for name, point in zip(("create", "mine", "search", "profile", "rooms"), tabs):
         shell("input", "tap", *point)
         time.sleep(2)
         snapshot(name)
+    if recorder.wait(timeout=45) == 0:
+        adb("pull", movie, "profile-navigation.mp4")
+    else:
+        print("Video encoder unavailable on emulator")
     shell("input", "tap", *bounds("Записать момент"))
     bounds("Закрыть")
     bounds("Записать момент", enabled=True)

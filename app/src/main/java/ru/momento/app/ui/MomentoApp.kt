@@ -430,7 +430,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         androidx.compose.animation.core.Animatable(if (reduced || selectedTab !in mainTabs) 1f else 0f)
     }
     LaunchedEffect(entrance) {
-        if (entrance.value < 1f) entrance.animateTo(1f, androidx.compose.animation.core.tween(210))
+        if (entrance.value < 1f) entrance.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -438,7 +438,10 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         topBar = {
             if (selectedTab != Tab.RECORD) TopAppBar(
                 title = {
-                    Text("MOMENTO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StarMark(Modifier.size(24.dp))
+                        Text("MOMENTO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, letterSpacing = 4.sp)
+                    }
                 },
                 actions = {
                     if (selectedTab == Tab.PROFILE) {
@@ -460,10 +463,10 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).graphicsLayer {
+        Column(Modifier.fillMaxSize().then(if (selectedTab == Tab.RECORD) Modifier else Modifier.nightSky(MaterialTheme.colorScheme)).padding(padding).graphicsLayer {
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             alpha = .72f + .28f * entrance.value
-            translationY = 10.dp.toPx() * (1f - entrance.value)
+            translationY = 14.dp.toPx() * (1f - entrance.value)
         }) {
             archiveError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(12.dp))
@@ -518,7 +521,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             Tab.MINE -> if (guestMode) {
                 Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MomentoScreenHeading("Мои комнаты", "Личные моменты хранятся на этом устройстве.")
-                    MomentoPrimaryAction("Снять момент", { selectedTab = Tab.RECORD })
+                    SkyPanel(SkyScene.BINARY) { MomentoPrimaryAction("Снять момент", { selectedTab = Tab.RECORD }) }
                     OutlinedButton(onClick = { selectedTab = Tab.ARCHIVE }, modifier = Modifier.fillMaxWidth()) {
                         Text("Личный архив (${savedMoments.size})")
                     }

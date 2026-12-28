@@ -24,10 +24,10 @@ import androidx.compose.ui.unit.dp
  * gradient accents, haptics helper.
  */
 internal object MomentoPalette {
-    val gradientPrimary = listOf(Color(0xFFB16B42), Color(0xFFE8AD77))
-    val gradientWarm = listOf(Color(0xFFB16B42), Color(0xFFE7A270))
-    val storyRing = listOf(Color(0xFFB16B42), Color(0xFFE7A270), Color(0xFFE8AD77))
-    val flame = Color(0xFFE8AD77)
+    val gradientPrimary = listOf(Color(0xFF996CE4), Color(0xFFF0BEEB))
+    val gradientWarm = listOf(Color(0xFF996CE4), Color(0xFFB5AEFF))
+    val storyRing = listOf(Color(0xFF996CE4), Color(0xFFB5AEFF), Color(0xFFF0BEEB))
+    val flame = Color(0xFFF0BEEB)
 }
 
 /** 2. Progress ring around the record button showing the 5s limit. */
@@ -121,12 +121,7 @@ internal fun MomentoEmptyState(emoji: String, title: String, message: String,
                                actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val landscape = when (Math.floorMod(emoji.hashCode(), 3)) {
-            0 -> ru.momento.app.R.drawable.dawn
-            1 -> ru.momento.app.R.drawable.dusk
-            else -> ru.momento.app.R.drawable.forest
-        }
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(landscape), null, Modifier.size(112.dp))
+        Planetarium(if (emoji == "🔍") SkyScene.COMPASS else SkyScene.MOON, Modifier.fillMaxWidth().height(116.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(message, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

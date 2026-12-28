@@ -136,7 +136,8 @@ internal fun RoomCarousel(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                RoomCoverArtwork(Modifier.fillMaxWidth().height(170.dp), room.name.hashCode()) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(154.dp), room.name.hashCode()) {
+                    Planetarium(SkyScene.SATURN, Modifier.fillMaxWidth().height(148.dp))
                     if (room.iconEmoji.isNotBlank()) {
                         Text(room.iconEmoji, style = MaterialTheme.typography.displaySmall)
                     } else {

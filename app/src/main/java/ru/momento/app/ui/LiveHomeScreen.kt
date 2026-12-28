@@ -59,15 +59,18 @@ fun LiveHomeScreen(
         item(key = "record") {
             MomentoScreenHeading("Комнаты")
             if (rooms.isNotEmpty()) RoomOrbits(rooms, onOpen)
-            Text(currentRoom?.let { "Запись в комнату «${it.name}»" } ?: "Выбери комнату в камере",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            androidx.compose.material3.Button(onClick = onRecord, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Videocam, contentDescription = "Открыть камеру")
-                Text("Записать момент", Modifier.padding(start = 10.dp))
+            SkyPanel(SkyScene.MOON) {
+                Text(currentRoom?.let { "Запись в комнату «${it.name}»" } ?: "Выбери комнату в камере",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.Button(onClick = onRecord, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Icon(Icons.Default.Videocam, contentDescription = "Открыть камеру")
+                    Text("Записать момент", Modifier.padding(start = 10.dp))
+                }
             }
         }
         item(key = "room-actions") {
             Column(verticalArrangement = Arrangement.spacedBy(MomentoTokens.contentGap)) {
+                if (rooms.isEmpty()) MomentoSectionTitle("Комнат пока нет", "Создай первую комнату для близких")
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MomentoTokens.contentGap)) {
                     OutlinedButton(onClick = onCreate, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -81,11 +84,7 @@ fun LiveHomeScreen(
                 }
             }
         }
-        if (rooms.isEmpty()) {
-            item(key = "no-rooms") {
-                Text("Комнат пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
+        if (rooms.isNotEmpty()) {
             item(key = "room-carousel") { RoomCarousel(rooms, activeRoomId, onOpen) }
             item(key = "interests") {
                 Column(verticalArrangement = Arrangement.spacedBy(MomentoTokens.contentGap)) {

@@ -1,6 +1,10 @@
 package ru.momento.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,9 +67,16 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
         val next = selectedIndex + delta * direction
         if (next in labels.indices) select.value(next)
     }
-    NavigationBar(
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(34.dp))
+    val colors = MaterialTheme.colorScheme
+    val reduced = carouselMotionReduced()
+    val marker = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(240),
+        label = "Active room tab"
+    )
+    Row(
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
             .testTag("main-tabs")
             .onPreviewKeyEvent { event ->
                 val delta = when (event.key) {
@@ -87,25 +98,40 @@ internal fun MomentoNavigationBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
                         if (distance > threshold) step(-1)
                     }
                 ) { _, delta -> distance += delta }
-            },
-        windowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+            }
+            .selectableGroup()
+            .background(colors.surfaceContainerLow)
+            .drawBehind {
+                val slot = size.width / labels.size
+                val x = (marker.value + .5f) * slot
+                val cx = if (direction > 0) x else size.width - x
+                drawLine(colors.primary, androidx.compose.ui.geometry.Offset(cx-slot*.22f, 2.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx+slot*.22f, 2.dp.toPx()), 3.dp.toPx(),
+                    androidx.compose.ui.graphics.StrokeCap.Round)
+            }.height(IntrinsicSize.Min)
+    ) {
         labels.forEachIndexed { index, label ->
-            NavigationBarItem(
-                selected = selectedIndex == index,
-                onClick = { onSelect(index) },
-                icon = { Icon(icons[index], contentDescription = null) },
-                label = { Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center) },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
+            val active = selectedIndex == index
+            val tint = if (active) colors.primary else colors.onSurfaceVariant
+            Column(
+                Modifier.weight(1f).fillMaxHeight().selectable(selected = active, role = Role.Tab,
+                    onClick = { select.value(index) }).padding(vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Box(Modifier.size(36.dp).background(if (active) colors.primary else Color.Transparent,CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(icons[index], contentDescription = null, modifier = Modifier.size(21.dp),
+                        tint = if (active) colors.onPrimary else tint)
+                    if (active) StarMark(Modifier.align(Alignment.TopEnd).offset(7.dp, 0.dp).size(10.dp))
+                }
+                Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                    color = tint, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+            }
         }
     }
 }
+
 @Composable
 internal fun MomentoSectionTitle(title: String, subtitle: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -135,7 +161,7 @@ internal fun MomentoInfoCard(title: String, message: String, action: String? = n
 /** Single source of spacing, corner radii and motion-independent UI primitives. */
 internal object MomentoTokens {
     val screenPadding = 20.dp
-    val cardRadius = 28.dp
+    val cardRadius = 22.dp
     val controlRadius = 18.dp
     val sectionGap = 16.dp
     val contentGap = 8.dp
@@ -149,7 +175,7 @@ internal fun MomentoPrimaryAction(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
-        shape = RoundedCornerShape(50)
+        shape = RoundedCornerShape(18.dp)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
@@ -273,7 +299,10 @@ internal fun MomentoReminderSettingsCard(
 internal fun MomentoScreenHeading(title: String, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = MomentoTokens.sectionGap),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(title, Modifier.weight(1f, fill=false).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            StarMark(Modifier.size(16.dp))
+        }
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -346,7 +375,7 @@ internal fun JournalHeading(section: String, title: String, detail: String? = nu
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(18.dp, 5.dp).background(colors.primary, CircleShape))
+            StarMark(Modifier.size(16.dp))
             Text(section, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         }
         Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
@@ -362,7 +391,10 @@ internal fun JournalDialogLabel(label: String, destructive: Boolean = false) {
         contentColor = if (destructive) colors.onErrorContainer else colors.onPrimaryContainer,
         shape = MaterialTheme.shapes.medium
     ) {
-        Text(label, Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!destructive) StarMark(Modifier.size(14.dp))
+            Text(label, Modifier.padding(start = 6.dp),
             style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        }
     }
 }

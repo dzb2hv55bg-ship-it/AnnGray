@@ -1,6 +1,7 @@
 package ru.momento.app.ui
 
 import android.Manifest
+import androidx.compose.foundation.border
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -329,7 +330,6 @@ fun CameraScreen(
 
     var roomPickerOpen by remember { mutableStateOf(false) }
     var toolsVisible by remember { mutableStateOf(false) }
-    val cameraBackground = MaterialTheme.colorScheme.background
     val arch = remember {
         androidx.compose.foundation.shape.GenericShape { size, _ ->
             val w = size.width
@@ -347,7 +347,7 @@ fun CameraScreen(
         }
     }
     Column(
-        modifier = Modifier.fillMaxSize().background(cameraBackground),
+        modifier = Modifier.fillMaxSize().nightSky(MaterialTheme.colorScheme),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
@@ -377,7 +377,7 @@ fun CameraScreen(
                 }
             }
         }
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(arch).background(MaterialTheme.colorScheme.surfaceContainer)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 22.dp).border(1.dp, MaterialTheme.colorScheme.primary, arch).padding(5.dp).clip(arch).background(MaterialTheme.colorScheme.surfaceContainer)
             .pointerInput(activeCamera, previewSurface) {
                 detectTapGestures { point ->
                     val camera = activeCamera ?: return@detectTapGestures
@@ -523,7 +523,9 @@ fun CameraScreen(
                     enabled = !isBusy && countdown == 0
                 ) { Text("Разрешить микрофон") }
             }
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, androidx.compose.foundation.shape.RoundedCornerShape(36.dp))
+            .padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.TextButton(
                 onClick = { toolsVisible = !toolsVisible }, enabled = !isBusy && countdown == 0,
                 modifier = Modifier.weight(1f)
@@ -547,7 +549,10 @@ fun CameraScreen(
                     shape = CircleShape,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 ) {
-                    TactileDisc(MaterialTheme.colorScheme.primary, Modifier.size(if (isBusy) 28.dp else 51.dp)) {}
+                    TactileDisc(if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        Modifier.size(if (isBusy) 28.dp else 56.dp)) {
+                        if (!isBusy) StarMark(Modifier.size(26.dp),MaterialTheme.colorScheme.onPrimary)
+                    }
                 }
                 if (isRecording) MomentoRecordProgressRing(progress = secondsElapsed.toFloat() / maxDurationSeconds)
             }

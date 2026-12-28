@@ -85,6 +85,7 @@ fun LifeCalendarScreen(
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 JournalHeading("Дневник", "Календарь жизни", "Дней с моментами: ${calendarDays.size}")
+                Planetarium(SkyScene.MOON, Modifier.fillMaxWidth().height(90.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LifePeriod.entries.forEach { option ->
                         FilterChip(selected = period == option, onClick = { period = option }, label = { Text(option.title) })

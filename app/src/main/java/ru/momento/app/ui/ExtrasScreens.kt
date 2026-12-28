@@ -19,7 +19,7 @@ fun ShootingTipsScreen(onBack: () -> Unit) {
         Triple("Не переснимай", "Первый дубль живой, второй — постановка. Настоящий момент не бывает идеальным, и в этом сила.", "✨"),
         Triple("Снимай скучные дни тоже", "Именно они через год становятся самыми трогательными: кухня, дорога, дождь за окном.", "🌧")
     )
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -32,7 +32,7 @@ fun ShootingTipsScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(icon, style = MaterialTheme.typography.headlineMedium)
+                        OrbitCover(icon, title, Modifier.size(52.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(body, style = MaterialTheme.typography.bodyMedium,
@@ -49,6 +49,7 @@ fun ShootingTipsScreen(onBack: () -> Unit) {
 @Composable
 fun ChangelogScreen(onBack: () -> Unit) {
     val entries = listOf(
+        "Созвездие. Новые обложки, оформление камеры и две темы дневника." to "0.57.0",
         "Фильтры 35 мм, Холодный и Дымка. Оригинал можно посмотреть в архиве." to "0.56.0",
         "Гостевой режим: запись и архив без регистрации — моменты хранятся на устройстве" to "25.12.2026",
         "Статистика месяца в профиле: клипы, активные дни и секунды за 30 дней" to "25.12.2026",
@@ -58,7 +59,7 @@ fun ChangelogScreen(onBack: () -> Unit) {
         "Правовые документы: политика, соглашение, удаление аккаунта" to "24.12.2026",
         "Комнаты по интересам с поиском по тегам" to "23.12.2026"
     )
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

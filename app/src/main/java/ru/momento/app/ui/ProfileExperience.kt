@@ -60,9 +60,11 @@ internal fun ProfileExperience(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            heading()
-            OutlinedButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (settingsOpen) "Скрыть настройки" else "Настройки")
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.widthIn(max = 164.dp)) { heading() }
+                OutlinedButton(onClick = { settingsOpen = !settingsOpen }) {
+                    Text(if (settingsOpen) "Скрыть настройки" else "Настройки")
+                }
             }
         }
         if (settingsOpen) {
@@ -389,7 +391,12 @@ internal fun MomentoProfileIdentityCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.fillMaxWidth().padding(MomentoTokens.screenPadding),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OrbitCover("", name.ifBlank { "✦" }, Modifier.size(76.dp))
+            Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(24.dp)).nightSky(MaterialTheme.colorScheme,3,true),
+                contentAlignment = Alignment.Center) {
+                Planetarium(SkyScene.SATURN, Modifier.fillMaxSize())
+                Text(name.trim().take(1).uppercase().ifEmpty { "✦" }, style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onPrimary)
+            }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!editing) {
                 Text(if (name.isBlank()) "Без имени" else name,

@@ -169,7 +169,8 @@ fun AuthScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge) {
-                            RoomCoverArtwork(Modifier.fillMaxWidth().height(116.dp)) {
+                            RoomCoverArtwork(Modifier.fillMaxWidth().height(132.dp)) {
+                                Planetarium(SkyScene.BINARY, Modifier.fillMaxWidth().height(128.dp))
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Default.Videocam,
                                     contentDescription = null,

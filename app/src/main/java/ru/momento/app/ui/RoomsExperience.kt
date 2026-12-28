@@ -131,10 +131,14 @@ fun MyRoomsScreen(rooms: List<LocalSpace>, onCreate: () -> Unit, onOpen: (String
             }
         }
         if (visible.isEmpty()) item {
-            MomentoStatePanel("Комнат пока нет", "Создай комнату, чтобы сохранять живые моменты.")
+            SkyPanel(SkyScene.BINARY) {
+                Text("Комнат пока нет", style = MaterialTheme.typography.titleLarge)
+                Text("Здесь будут твои комнаты и черновики.", style = MaterialTheme.typography.bodyMedium)
+                MomentoPrimaryAction("Создать комнату", onCreate)
+            }
         }
         items(visible, key = { it.id }) { room -> RoomDraftCard(room, onOpen) }
-        item { MomentoPrimaryAction("Создать комнату", onCreate) }
+        if (visible.isNotEmpty()) item { MomentoPrimaryAction("Создать комнату", onCreate) }
     }
 }
 
@@ -167,7 +171,12 @@ fun RoomSearchScreen(rooms: List<LocalSpace>, onOpen: (String) -> Unit) {
                 shape = MaterialTheme.shapes.extraLarge
             )
         }
-        if (matches.isEmpty()) item { MomentoEmptyState("🔍", "Ничего не найдено", "Попробуй другое название или тему") }
+        if (matches.isEmpty()) item {
+            SkyPanel(SkyScene.COMPASS) {
+                Text(if (query.isBlank()) "Поиск по комнатам" else "Ничего не найдено", style = MaterialTheme.typography.titleLarge)
+                Text(if (rooms.isEmpty()) "Здесь можно будет найти свои комнаты." else "Попробуй другое название или тему")
+            }
+        }
         if (matches.isNotEmpty()) item {
             val first = matches.first()
             Card(onClick = { onOpen(first.id) }, shape = MaterialTheme.shapes.extraLarge) {
@@ -199,9 +208,12 @@ fun CreateRoomScreen(onSave: (String, String, String, String, String) -> Unit, o
             if (onSignIn != null) "Предпросмотр для гостя. Чтобы сохранить комнату, войди в аккаунт." else null) }
         item {
             Surface(shape = MaterialTheme.shapes.extraLarge) {
-                RoomCoverArtwork(Modifier.fillMaxWidth().height(144.dp), name.hashCode()) {
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(174.dp), topic.hashCode()) {
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        OrbitCover(icon, name.ifBlank { "✦" })
+                        androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Planetarium(SkyScene.SATURN,Modifier.fillMaxWidth().height(112.dp))
+                            if (icon.isNotBlank()) Text(icon,style=MaterialTheme.typography.headlineMedium)
+                        }
                         Text(name.ifBlank { topic }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     }
                 }

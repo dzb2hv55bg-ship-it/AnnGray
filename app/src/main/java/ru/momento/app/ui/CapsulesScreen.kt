@@ -21,6 +21,7 @@ fun CapsulesScreen(accessToken: String, client: MomentoApiClient, guest: Boolean
     if (accessToken.isBlank()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp)) {
             item { MomentoScreenHeading("Капсулы времени") }
+            item { Planetarium(SkyScene.SATURN, Modifier.fillMaxWidth().height(108.dp)) }
             item { LocalCapsulesSection(store) }
         }
         return

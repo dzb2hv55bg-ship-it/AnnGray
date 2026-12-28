@@ -14,37 +14,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFB16B42), onPrimary = Color(0xFF120A02),
-    primaryContainer = Color(0xFFF4DCCB), onPrimaryContainer = Color(0xFF361B0F),
-    secondary = Color(0xFF695344), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF1E1D2), onSecondaryContainer = Color(0xFF39291E),
-    background = Color(0xFFF7F0E7), onBackground = Color(0xFF30251D),
-    surface = Color(0xFFFFFBF6), onSurface = Color(0xFF30251D),
-    surfaceVariant = Color(0xFFF2E5D9), onSurfaceVariant = Color(0xFF59493D),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFBF3EA),
-    surfaceContainer = Color(0xFFF5EADF), surfaceContainerHigh = Color(0xFFEFDFD0),
-    surfaceContainerHighest = Color(0xFFEAD8C7),
-    outline = Color(0xFF826E60), outlineVariant = Color(0xFFDDCABA)
+    primary = Color(0xFF6343AA), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE9DEFF), onPrimaryContainer = Color(0xFF2C1659),
+    secondary = Color(0xFF704577), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFFFFF), onSecondaryContainer = Color(0xFFF6DDF7),
+    background = Color(0xFF421C4A), onBackground = Color(0xFFF6F3FF),
+    surface = Color(0xFF251C3E), onSurface = Color(0xFFFDFBFF),
+    surfaceVariant = Color(0xFF251C3E), onSurfaceVariant = Color(0xFFECE6F9),
+    surfaceContainerLowest = Color(0xFF554C6C), surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFF0EBFF), surfaceContainerHigh = Color(0xFFEAE2FA),
+    surfaceContainerHighest = Color(0xFFE2D8F7),
+    outline = Color(0xFFDBD1F1), outlineVariant = Color(0xFF786D93)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFC87C4C), onPrimary = Color(0xFF180C03),
-    primaryContainer = Color(0xFF633C26), onPrimaryContainer = Color(0xFFFFE8D6),
-    secondary = Color(0xFFE0BEA6), onSecondary = Color(0xFF39271C),
-    secondaryContainer = Color(0xFF594336), onSecondaryContainer = Color(0xFFFFECE0),
-    background = Color(0xFF27211B), onBackground = Color(0xFFFFF4EA),
-    surface = Color(0xFF27211B), onSurface = Color(0xFFFFF4EA),
-    surfaceVariant = Color(0xFF42362C), onSurfaceVariant = Color(0xFFE1CEBD),
-    surfaceContainerLowest = Color(0xFF1C1713), surfaceContainerLow = Color(0xFF302922),
-    surfaceContainer = Color(0xFF392F27), surfaceContainerHigh = Color(0xFF493A30),
-    surfaceContainerHighest = Color(0xFF514237),
-    outline = Color(0xFFBBA898), outlineVariant = Color(0xFF685547)
+    primary = Color(0xFFCCC1E1), onPrimary = Color(0xFFCFBBFF),
+    primaryContainer = Color(0xFF27134D), onPrimaryContainer = Color(0xFF503783),
+    secondary = Color(0xFFF5EDFF), onSecondary = Color(0xFFF2C0E4),
+    secondaryContainer = Color(0xFF45213F), onSecondaryContainer = Color(0xFF493568),
+    background = Color(0xFFF8EEFF), onBackground = Color(0xFF130E29),
+    surface = Color(0xFFF9F5FF), onSurface = Color(0xFF17112F),
+    surfaceVariant = Color(0xFFF9F5FF), onSurfaceVariant = Color(0xFF32284F),
+    surfaceContainerLowest = Color(0xFFD0C6E6), surfaceContainerLow = Color(0xFF0D0921),
+    surfaceContainer = Color(0xFF21193F), surfaceContainerHigh = Color(0xFF2B214A),
+    surfaceContainerHighest = Color(0xFF362956),
+    outline = Color(0xFF403362), outlineVariant = Color(0xFFB0A2CB)
 )
 
 private val baseTypography = Typography()
 private val MomentoTypography = baseTypography.copy(
-    headlineLarge = baseTypography.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
-    headlineMedium = baseTypography.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp),
+    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif),
     titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
     labelLarge = baseTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
 )
@@ -56,8 +57,8 @@ fun MomentoTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
         typography = MomentoTypography,
         shapes = Shapes(
             small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(22.dp),
-            large = RoundedCornerShape(28.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
             extraLarge = RoundedCornerShape(32.dp)
         ),
         content = content

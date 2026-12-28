@@ -1,6 +1,7 @@
 package ru.momento.app
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -45,6 +46,20 @@ class DesignEvidenceTest {
         var dark by mutableStateOf(false)
         composeRule.setContent {
             MomentoTheme(darkTheme = dark) {
+                val colors = androidx.compose.material3.MaterialTheme.colorScheme
+                androidx.compose.runtime.SideEffect {
+                    check(colors.background.blue > colors.background.red)
+                    for ((ink, paper) in listOf(
+                        colors.onBackground to colors.background, colors.onPrimary to colors.primary,
+                        colors.onSurfaceVariant to colors.surfaceContainerLow,
+                        colors.primary to colors.surfaceContainerLow,
+                        colors.onPrimaryContainer to colors.primaryContainer
+                    )) {
+                        val a = ink.luminance()
+                        val b = paper.luminance()
+                        check((maxOf(a,b)+.05f)/(minOf(a,b)+.05f) >= 4.5f) { "Insufficient contrast: $ink on $paper" }
+                    }
+                }
                 Surface(Modifier.fillMaxSize()) {
                     when (screen) {
                         "rooms" -> LiveHomeScreen(exampleRooms, "trip", {}, {}, {}, {})

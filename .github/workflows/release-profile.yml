@@ -19,17 +19,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - run: cp scripts/profile_release.py app/proguard-rules.pro "$RUNNER_TEMP/"
+      - run: cp scripts/profile_release.py "$RUNNER_TEMP/"
       - uses: actions/checkout@v4
         if: matrix.version == 'before'
         with:
-          ref: 3d6c48ed6c014710c256a5b51ba4a9507717f537
+          ref: ecaf79c2d69a2588e9f1771776867ce03292b6d7
           persist-credentials: false
-      - name: Apply only the Room startup fix to the historical comparison
-        if: matrix.version == 'before'
-        run: |
-          cp "$RUNNER_TEMP/proguard-rules.pro" app/
-          sed -i '/isMinifyEnabled = true/a\            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")' app/build.gradle.kts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -70,3 +65,4 @@ jobs:
             profile.apk
             profile-*.txt
             profile-*.png
+            profile-*.mp4

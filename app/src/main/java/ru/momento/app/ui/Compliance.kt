@@ -102,7 +102,7 @@ private fun FirstRunPanel(content: @Composable ColumnScope.() -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Surface(shape = MaterialTheme.shapes.extraLarge) {
-                RoomCoverArtwork(Modifier.fillMaxWidth().height(72.dp)) {}
+                RoomCoverArtwork(Modifier.fillMaxWidth().height(92.dp)) { Planetarium(SkyScene.MOON, Modifier.fillMaxWidth().height(86.dp)) }
             }
             content()
         }
