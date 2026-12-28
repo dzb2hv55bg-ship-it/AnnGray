@@ -19,8 +19,8 @@ for name, sky, ridge, ink, x in [
     ]
     svg = ''.join(f'<path fill="#{c}" d="{d}"/>' for c,d in layers)
     (root/f'site/art/{name}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 21 60 63">{svg}</svg>\n')
-    paths = ''.join(f'    <path android:fillColor="#{c}" android:pathData="{d}"/>\n' for c,d in layers)
-    (res/f'drawable/{name}.xml').write_text('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'+paths+'</vector>\n')
+# Android uses the hand-authored Constellation vector. The web landscapes
+# must never overwrite the mobile launcher or regenerate obsolete resources.
 (res/'mipmap-anydpi-v26/momento.xml').write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launch"/>
     <foreground android:drawable="@drawable/horizon"/>

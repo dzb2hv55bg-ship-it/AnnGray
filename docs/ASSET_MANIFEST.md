@@ -1,15 +1,19 @@
-# Библиотека «Горизонт»
+# Созвездие · Android
+
+Вектор значка хранится в app/src/main/res/drawable/horizon.xml. Сцену и орбиты строит Constellation.kt. Скрипт ниже копирует значок для старых Android и создаёт адаптивную обёртку. Исторические пейзажи для сайта хранятся отдельно.
+
+## Библиотека «Горизонт»
 
 Исходник scripts/render_art.py. Запуск из корня проекта через python3 scripts/render_art.py. Стандартная библиотека, без моделей и внешних ассетов. Координаты 108×108, SVG viewBox 24 21 60 63. Слои — арка, солнце, дальний хребет, ближний склон и тропа. Цвета и смещение солнца зафиксированы в исходнике.
 
 | Файл | Байт | Назначение |
 |---|---:|---|
-| app/src/main/res/drawable/dawn.xml | 661 | Пустое состояние |
-| app/src/main/res/drawable/dusk.xml | 661 | Пустое состояние |
-| app/src/main/res/drawable/forest.xml | 661 | Пустое состояние |
-| app/src/main/res/drawable/horizon.xml | 661 | Запуск и значок |
+| design/legacy/dawn.xml | 661 | Архив |
+| design/legacy/dusk.xml | 661 | Архив |
+| design/legacy/forest.xml | 661 | Архив |
+| app/src/main/res/drawable/horizon.xml | 583 | Запуск и значок |
 | app/src/main/res/drawable/splash_background.xml | 397 | Запуск и значок |
-| app/src/main/res/mipmap-anydpi/momento.xml | 661 | Запуск и значок |
+| app/src/main/res/mipmap-anydpi/momento.xml | 583 | Запуск и значок |
 | app/src/main/res/mipmap-anydpi-v26/momento.xml | 198 | Запуск и значок |
 | site/art/dawn.svg | 385 | Сайт |
 | site/art/dusk.svg | 385 | Сайт |

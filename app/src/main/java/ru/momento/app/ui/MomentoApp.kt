@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.credentials.CredentialManager
 import androidx.credentials.ClearCredentialStateRequest
 import com.vk.id.VKID
@@ -425,13 +424,6 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
 
     val captureSnackbar = remember(accountId) { androidx.compose.material3.SnackbarHostState() }
     val mainTabs = listOf(Tab.SPACES, Tab.CREATE, Tab.MINE, Tab.SEARCH, Tab.PROFILE)
-    val reduced = carouselMotionReduced()
-    val entrance = remember(selectedTab, reduced) {
-        androidx.compose.animation.core.Animatable(if (reduced || selectedTab !in mainTabs) 1f else 0f)
-    }
-    LaunchedEffect(entrance) {
-        if (entrance.value < 1f) entrance.animateTo(1f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { androidx.compose.material3.SnackbarHost(captureSnackbar) },
@@ -463,10 +455,8 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().then(if (selectedTab == Tab.RECORD) Modifier else Modifier.nightSky(MaterialTheme.colorScheme)).padding(padding).graphicsLayer {
-            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-            translationY = 8.dp.toPx() * (1f - entrance.value)
-        }) {
+        // A tab change animates only the navigation indicator. Keep the viewport stationary.
+        Column(Modifier.fillMaxSize().padding(padding)) {
             archiveError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(12.dp))
             }
