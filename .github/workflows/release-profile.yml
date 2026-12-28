@@ -24,8 +24,8 @@ jobs:
       - name: Extract only the offline catalog adapter for the historical build
         if: matrix.version == 'before'
         run: |
-          adapter=c533b1870dc103754bf4f109e5aa24e70b4dd053
-          git diff "$adapter^" "$adapter" -- app > "$RUNNER_TEMP/offline.patch"
+          adapter=d73cbf13298cc2504680338ab2e32e239656ab5b
+          git diff ca207d4b4df0e7467202ae1f57b487887d8c59c7 "$adapter" -- app > "$RUNNER_TEMP/offline.patch"
       - uses: actions/checkout@v4
         if: matrix.version == 'before'
         with:
@@ -42,7 +42,7 @@ jobs:
           git rev-parse HEAD > revision.txt
           if [[ "${{ matrix.version }}" == before ]]; then
             git apply --index "$RUNNER_TEMP/offline.patch"
-            echo "Plus offline billing adapter c533b1870dc103754bf4f109e5aa24e70b4dd053" >> revision.txt
+            echo "Plus offline billing adapter d73cbf13298cc2504680338ab2e32e239656ab5b" >> revision.txt
             git diff --cached --stat >> revision.txt
           fi
           export LINT_PRINT_STACKTRACE=true
