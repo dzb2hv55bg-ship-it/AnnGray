@@ -234,10 +234,7 @@ fun CameraScreen(
                                                 val filteredDuration = readCaptureDuration(filtered, effectiveMaxDurationMs)
                                                 try {
                                                     if (filteredDuration != null) {
-                                                        // Retain the source inode across atomic replacement.
-                                                        // If the link fails, the unfiltered file stays in place.
-                                                        val original = ru.momento.app.data.LocalMomentDatabase.originalOf(finalOutput)
-                                                        android.system.Os.link(finalOutput.path, original.path)
+                                                        preserveOriginal(finalOutput)
                                                         publishMomentoFileAtomically(filtered, finalOutput)
                                                     }
                                                     filteredDuration ?: duration

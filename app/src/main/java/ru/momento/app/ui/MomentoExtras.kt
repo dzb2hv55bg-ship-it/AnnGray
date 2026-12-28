@@ -46,6 +46,26 @@ internal fun publishMomentoFileAtomically(staged: File, destination: File) {
         try { android.system.Os.fsync(directory) } finally { android.system.Os.close(directory) }
     }
 }
+/** Copy before replacing the indexed path. Android may prohibit hard links in filesDir. */
+internal fun preserveOriginal(video: File): File {
+    val original = ru.momento.app.data.LocalMomentDatabase.originalOf(video)
+    check(!original.exists())
+    val directory = requireNotNull(video.parentFile)
+    val staging = File.createTempFile(".source-", ".tmp", directory)
+    try {
+        video.inputStream().use { input ->
+            staging.outputStream().use { output ->
+                check(input.copyTo(output) == video.length())
+            }
+        }
+        check(staging.length() == video.length())
+        publishMomentoFileAtomically(staging, original)
+        return original
+    } finally {
+        staging.delete()
+    }
+}
+
 /** Settings screen: hourly reminders toggle, quiet hours, streak nudge. */
 @Composable
 fun MomentoNotificationSettings(context: Context, accessToken: String, api: MomentoApiClient) {

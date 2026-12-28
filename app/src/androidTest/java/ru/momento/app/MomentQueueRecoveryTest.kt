@@ -83,7 +83,7 @@ class MomentQueueRecoveryTest {
         try {
             video.writeText("source")
             edited.writeText("render")
-            android.system.Os.link(video.path, original.path)
+            assertEquals(original, ru.momento.app.ui.preserveOriginal(video))
             publishMomentoFileAtomically(edited, video)
             LocalMomentDatabase(context, owner).use { db ->
                 val moment = db.insertMoment(video, 3000)
