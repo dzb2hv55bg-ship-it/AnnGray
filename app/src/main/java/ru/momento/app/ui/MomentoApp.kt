@@ -430,7 +430,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
         androidx.compose.animation.core.Animatable(if (reduced || selectedTab !in mainTabs) 1f else 0f)
     }
     LaunchedEffect(entrance) {
-        if (entrance.value < 1f) entrance.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+        if (entrance.value < 1f) entrance.animateTo(1f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -465,8 +465,7 @@ fun MomentoApp(dark: Boolean = true, toggleTheme: () -> Unit = {}) {
     ) { padding ->
         Column(Modifier.fillMaxSize().then(if (selectedTab == Tab.RECORD) Modifier else Modifier.nightSky(MaterialTheme.colorScheme)).padding(padding).graphicsLayer {
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-            alpha = .72f + .28f * entrance.value
-            translationY = 14.dp.toPx() * (1f - entrance.value)
+            translationY = 8.dp.toPx() * (1f - entrance.value)
         }) {
             archiveError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(12.dp))

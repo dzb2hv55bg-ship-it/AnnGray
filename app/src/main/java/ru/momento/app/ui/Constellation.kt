@@ -24,7 +24,7 @@ import kotlin.random.Random
 internal fun Modifier.nightSky(colors: ColorScheme, seed: Int = 0, cover: Boolean = false) = drawWithCache {
     val light = colors.background.luminance() > .5f
     val random = Random(seed)
-    val stars = List(if (cover) 44 else 64) { Offset(random.nextFloat()*size.width, random.nextFloat()*size.height) }
+    val stars = List(if (cover) 32 else 36) { Offset(random.nextFloat()*size.width, random.nextFloat()*size.height) }
     val ink = colors.primary
     val base = if (cover) colors.primaryContainer else colors.background
     val violet = if (light) Color(0xFFD8CCFE) else Color(0xFF49337F)
@@ -40,7 +40,7 @@ internal fun Modifier.nightSky(colors: ColorScheme, seed: Int = 0, cover: Boolea
         lineTo(size.width*.95f, size.height*.32f)
     }
     onDrawBehind {
-        drawRect(wash)
+        if (cover) drawRect(wash) else drawRect(base)
         stars.forEachIndexed { i, point ->
             drawCircle(ink.copy(alpha = if (cover) .60f else .24f), (.45f + (i%4)*.21f).dp.toPx(), point)
         }

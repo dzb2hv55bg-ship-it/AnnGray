@@ -61,7 +61,7 @@ internal fun ProfileExperience(
     ) {
         item {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.widthIn(max = 164.dp)) { heading() }
+                Box(Modifier.widthIn(max = 222.dp)) { heading() }
                 OutlinedButton(onClick = { settingsOpen = !settingsOpen }) {
                     Text(if (settingsOpen) "Скрыть настройки" else "Настройки")
                 }
